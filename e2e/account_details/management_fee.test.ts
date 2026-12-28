@@ -5,7 +5,7 @@
  *
  * Spec rules covered by this file:
  *   Design: #864's mock — "Management Fee" item in the header action row opens the modal
- *   FEE-011 — fee-schedule modal opened via the holding row's manage-fee action button
+ *   FEE-011 — fee-schedule modal opened from the list of the holding's row
  *   FEE-021 — form fields: asset selector, date, percentage
  *   FEE-022 — recording reduces the holding quantity; no cash movement
  *   FEE-025 — modal closes and snackbar appears on success (observable via form gone)
@@ -27,9 +27,8 @@
  *   reflects "9".
  *
  * Scenario 2 — create a recurring fee schedule:
- *   Open the holding row's per-asset "Manage fee schedule" action; create a 2%
- *   annual Monthly schedule; assert the modal closes and the holding row survives
- *   the FeeScheduleUpdated re-fetch.
+ *   Open the management fees from the list of the holding's row; create a 2% annual
+ *   Monthly schedule; assert the modal closes and the row shows the schedule's rate.
  *
  * Quantity math (FEE-022): removed_qty = floor(holding_as_of(date) × percent / 100)
  *   10 units at 10% → floor(10 × 0.10) = 1 unit removed → 9 remaining.
@@ -46,6 +45,7 @@ import { isoToDisplayDate } from "../helpers/date";
 import { dismissLeftoverModal } from "../helpers/modal";
 import {
   clickHeaderAction,
+  clickRowListAction,
   navigateToAccountDetails,
   navigateToAccounts,
 } from "../helpers/navigation";
@@ -203,30 +203,23 @@ describe("management_fee", () => {
 
   // -------------------------------------------------------------------------
   // FEE-030/032 — create a recurring fee schedule for the held asset.
-  //   Opens the per-holding "Manage fee schedule" action from the holding row;
+  //   Opens the management fees from the list of the holding's row;
   //   fills the 2% annual rate and submits. The modal's start date and frequency
   //   fields are pre-filled by useFeeSchedule (today + Monthly) and need no
-  //   manual entry. Assert: form closes and the holding row survives the
-  //   FeeScheduleUpdated-triggered re-fetch.
+  //   manual entry. Assert: form closes and the holding's row shows the rate.
   //
   //   Note: this scenario runs after FEE-022/026 above, so the holding has 9
   //   units (not 10). The fee-schedule modal does not filter by quantity, so
-  //   the manage-fee button is always present for any active non-cash holding.
+  //   the list always offers it for any active non-cash holding.
   // -------------------------------------------------------------------------
   it("FEE-030/032: create a recurring 2% annual monthly fee schedule for the held asset", async () => {
     await navigateToAccounts();
     await navigateToAccountDetails(accId);
 
     // -------------------------------------------------------------------
-    // Step 1 — Click the holding row's "Manage fee schedule" action (FEE-011).
-    //   Direct button click (not a <tr> click) — WebDriver can target the
-    //   button element by its stable id (E4) without the td:first-child workaround.
+    // Step 1 — Choose the management fees in the row's list (FEE-011).
     // -------------------------------------------------------------------
-    //   waitForClickable, not waitForExist: the previous scenario's success
-    //   snackbar can still cover the row's second line of actions for its 4 s.
-    const manageFeeBtn = await $(`#action-manage-fee-${astId}`);
-    await manageFeeBtn.waitForClickable({ timeout: 10000 });
-    await manageFeeBtn.click();
+    await clickRowListAction(astId, "action-manage-fee");
 
     // -------------------------------------------------------------------
     // Step 2 — Wait for the fee-schedule form (FEE-032).
@@ -262,10 +255,10 @@ describe("management_fee", () => {
     // FEE-030 — form must close on successful schedule creation.
     await form.waitForExist({ timeout: 8000, reverse: true });
 
-    // FEE-011/064 — the manage-fee action survives the FeeScheduleUpdated re-fetch.
+    // FEE-064/074 — the row, read again, shows the rate of the schedule recorded.
     // Re-query to avoid a stale element reference after the table re-renders;
     // waitForExist is itself the post-condition that the row came back.
-    const manageFeeAction = await $(`#action-manage-fee-${astId}`);
-    await manageFeeAction.waitForExist({ timeout: 8000 });
+    const feeRate = await $(`#holding-fee-rate-${astId}`);
+    await feeRate.waitForExist({ timeout: 8000 });
   });
 });

@@ -732,7 +732,6 @@
     "recorded_by_agent": "{{agent}} · Sitzung vom {{when}}",
     "recorded_by_session": "Sitzung vom {{when}}",
     "action_write_off": "Abschreiben",
-    "action_transfer": "Übertragen",
     "type_transferout": "Übertrag (Ausgang)",
     "type_transferin": "Übertrag (Eingang)",
     "type_shareexchangegiven": "Umtausch (Abgang)",
@@ -768,7 +767,6 @@
     "column_unrealized_pnl": "Nicht realisierter G/V",
     "column_performance_pct": "Performance",
     "total_unrealized_pnl": "Nicht realisierter G/V gesamt",
-    "action_price_history": "Kursverlauf",
     "open_edit_asset": "Anlage {{name}} bearbeiten",
     "action_open_balance": "Neue Position",
     "action_import": "Datei importieren",
@@ -784,11 +782,18 @@
     "action_record_free_shares": "Gratisaktien",
     "action_record_management_fee": "Verwaltungsgebühr",
     "action_record_interest": "Zinsen erfassen",
-    "action_manage_fee": "Gebührenplan verwalten",
     "column_management_fees": "Verw.-Gebühren",
     "archived_banner": "Dieses Konto ist archiviert: Der Verlauf bleibt einsehbar, es kann nichts darin erfasst werden.",
     "column_closed_on": "Geschlossen am",
     "realized_lost": "davon verloren: {{amount}}"
+  },
+  "holding_menu": {
+    "button": "Weitere Aktionen",
+    "dividend": "Dividende erfassen",
+    "transfer": "Auf ein anderes Konto übertragen",
+    "prices": "Kurs der Anlage",
+    "management_fees": "Verwaltungsgebühren",
+    "other_operations": "Weitere Vorgänge"
   },
   "account_performance": {
     "no_period_figure": "Kein Wert für diesen Zeitraum: Die Position wurde nicht während des ganzen Zeitraums gehalten oder hat zu Beginn keinen Kurs",
@@ -885,8 +890,6 @@
       "count_other": "{{count}} veraltete Kurse"
     },
     "typed_by_hand": {
-      "action_type_by_hand": "Kurs von Hand eingeben",
-      "action_fetch_automatically": "Kurs automatisch abrufen",
       "success_typed_by_hand": "Der Kurs dieser Anlage wird jetzt von Hand eingegeben.",
       "success_fetched_automatically": "Der Kurs dieser Anlage wird jetzt automatisch abgerufen.",
       "row_label": "Kurs von Hand eingegeben"
@@ -905,7 +908,8 @@
     "unrecorded_split": {
       "row_label": "Ein Aktiensplit {{new}} zu {{old}} am {{date}} wird gemeldet, nicht erfasst",
       "action_record": "Aktiensplit erfassen",
-      "action_mark": "Als erledigt markieren"
+      "action_mark": "Als erledigt markieren",
+      "chip": "Split"
     },
     "marked_split": {
       "title": "Gemeldete Aktiensplits, die in diesem Konto als erledigt markiert sind",
@@ -1344,7 +1348,7 @@
     "zero_cost_warning": "Gesamtkosten von 0 erklären keinen investierten Betrag für diese Position: Das kann verhindern, dass die Performance dieses Kontos seit Beginn berechnet wird, oder sie zu hoch ausweisen. Wenn Sie den Wert der Position an diesem Datum kennen, geben Sie ihn stattdessen ein."
   },
   "price_history": {
-    "title": "Kursverlauf",
+    "title": "Kurs",
     "empty": "Keine Kurse erfasst",
     "column_date": "Datum",
     "column_price": "Kurs",
@@ -1360,7 +1364,9 @@
     "edit_success": "Kurs aktualisiert",
     "delete_success": "Kurs entfernt",
     "fetch_error": "Der Kursverlauf konnte nicht geladen werden",
-    "delete_error": "Der Kurs konnte nicht gelöscht werden"
+    "delete_error": "Der Kurs konnte nicht gelöscht werden",
+    "fetch_automatically": "Kurs automatisch abrufen",
+    "fetch_automatically_hint": "Deaktivieren, wenn der abgerufene Kurs falsch ist oder fehlt: Dann zählt nur der Kurs, den Sie eingeben."
   },
   "price_modal": {
     "title": "Marktkurs eingeben",

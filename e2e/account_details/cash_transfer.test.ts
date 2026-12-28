@@ -18,12 +18,15 @@ import { $ } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
 import { waitForFigure } from "../helpers/figure";
 import { dismissLeftoverModal } from "../helpers/modal";
-import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
+import {
+  clickRowListAction,
+  navigateToAccountDetails,
+  navigateToAccounts,
+} from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
 import { seedAccount, seedCashTransfer, seedCurrencyRate, seedDeposit } from "../helpers/seed";
 
-const CASH_TRANSFER_ACTION = "#action-transfer-cash-system-cash-eur";
 const SUBMIT = 'button[type="submit"][form="cash-transfer-form"]';
 
 const DATES = {
@@ -35,9 +38,7 @@ const cashBalance = (currency: string) => `#holding-cash-balance-system-cash-${c
 
 /** Opens the cash transfer form of the account shown and waits for it. */
 async function openCashTransferForm() {
-  const action = await $(CASH_TRANSFER_ACTION);
-  await action.waitForClickable({ timeout: 8000 });
-  await action.click();
+  await clickRowListAction("system-cash-eur", "action-transfer-cash");
   const form = await $("form#cash-transfer-form");
   await form.waitForExist({ timeout: 8000 });
   return form;

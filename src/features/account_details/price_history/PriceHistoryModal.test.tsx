@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssetPrice, HoldingDetail } from "@/bindings";
 import { i18n } from "@/i18n";
@@ -13,8 +14,12 @@ const gateway = vi.hoisted(() => ({
   deleteAssetPrice: vi.fn(),
   recordAssetPrice: vi.fn(),
 }));
+const catalog = vi.hoisted(() => ({ typedByHand: false }));
 
-vi.mock("../gateway", () => ({ accountDetailsGateway: gateway }));
+vi.mock("../gateway", () => ({
+  accountDetailsGateway: gateway,
+  useCachedAssets: () => [{ id: "asset-1", price_refresh_blocked: catalog.typedByHand }],
+}));
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
@@ -41,7 +46,10 @@ const element = (id: string) => {
   return found as HTMLInputElement;
 };
 
-async function renderHistory(prices: AssetPrice[]) {
+async function renderHistory(
+  prices: AssetPrice[],
+  fetching: Partial<ComponentProps<typeof PriceHistoryModal>> = {},
+) {
   gateway.getAssetPrices.mockResolvedValue(ok(prices));
   render(
     <PriceHistoryModal
@@ -50,6 +58,7 @@ async function renderHistory(prices: AssetPrice[]) {
       holding={HOLDING}
       accountId="account-1"
       priceableAssets={[{ assetId: "asset-1", assetName: "Invented Corp", assetCurrency: "EUR" }]}
+      {...fetching}
     />,
   );
   await waitFor(() => expect(document.querySelector(".animate-pulse")).toBeNull());
@@ -66,6 +75,7 @@ const snackbar = () => useSnackbarStore.getState().message;
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  catalog.typedByHand = false;
   useSnackbarStore.setState({ message: "", isVisible: false });
   await i18n.changeLanguage("en");
 });
@@ -109,6 +119,51 @@ describe("PriceHistoryModal", () => {
     expect(await screen.findByText("No prices recorded")).toBeInTheDocument();
     expect(gateway.deleteAssetPrice).toHaveBeenCalledWith("asset-1", "2026-04-01");
     expect(snackbar()).toBe("Price removed");
+  });
+});
+
+// #1528 (the validated mock) — an asset's prices in one place (MKT-070).
+describe("PriceHistoryModal, where prices are fetched", () => {
+  const choice = () => element("price-history-fetch-automatically");
+
+  it.each([
+    ["fetched", false],
+    ["typed by hand", true],
+  ])("mkt_156 — a price %s says so, and the choice can change", async (_, typedByHand) => {
+    catalog.typedByHand = typedByHand;
+    const onTogglePriceRefreshBlocked = vi.fn();
+    await renderHistory([APRIL], { onTogglePriceRefreshBlocked });
+    expect(choice().checked).toBe(!typedByHand);
+    fireEvent.click(choice());
+    expect(onTogglePriceRefreshBlocked).toHaveBeenCalledWith("asset-1", typedByHand);
+  });
+
+  it("mkt_190 — stays offered for a price typed by hand, whose refusal says why", async () => {
+    catalog.typedByHand = true;
+    await renderHistory([APRIL], { onBackfillPriceHistory: vi.fn() });
+    expect(element("price-history-backfill")).toBeEnabled();
+  });
+
+  it("mkt_190 — the prices filled in show in the list", async () => {
+    const onBackfillPriceHistory = vi.fn(async () => {
+      gateway.getAssetPrices.mockResolvedValue(ok([APRIL, { ...APRIL, date: "2026-03-31" }]));
+    });
+    await renderHistory([APRIL], { onBackfillPriceHistory });
+    fireEvent.click(element("price-history-backfill"));
+    expect(onBackfillPriceHistory).toHaveBeenCalledWith("asset-1");
+    await waitFor(() => expect(element("price-history-edit-2026-03-31")).toBeInTheDocument());
+  });
+
+  it("mkt_198 — is not asked for twice, and turns, while it runs", async () => {
+    await renderHistory([APRIL], { onBackfillPriceHistory: vi.fn(), isBackfilling: true });
+    expect(element("price-history-backfill")).toBeDisabled();
+    expect(element("price-history-backfill").querySelector(".animate-spin")).not.toBeNull();
+  });
+
+  it("mkt_212 — neither shows where nothing can be fetched", async () => {
+    await renderHistory([APRIL]);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(document.getElementById("price-history-backfill")).toBeNull();
   });
 });
 

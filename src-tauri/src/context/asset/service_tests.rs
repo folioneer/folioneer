@@ -497,7 +497,6 @@ async fn cli_026_an_exchange_is_found_by_the_code_typed() {
     );
 }
 
-// R1 — empty name is rejected
 #[tokio::test]
 async fn ast_001_a_blank_isin_and_a_blank_exchange_count_as_none() {
     let mut ar = MockAssetRepository::new();
@@ -520,6 +519,7 @@ async fn ast_001_a_blank_isin_and_a_blank_exchange_count_as_none() {
     assert_eq!(asset.exchange, None);
 }
 
+// R1 — empty name is rejected
 #[tokio::test]
 async fn test_create_asset_rejects_empty_name() {
     let svc = make_svc(MockAssetRepository::new(), MockAssetPriceRepository::new());

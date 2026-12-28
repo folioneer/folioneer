@@ -3,8 +3,9 @@ import { type KeyboardEvent, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ManageProfilesDialog, ProfileChangeDialog, ProfileNameDialog } from "@/features/profiles";
 import { logger } from "@/lib/logger";
+import { menuItemForKey } from "@/ui/components/menu/useActionMenu";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
-import { chipProfileName, menuItemForKey } from "./presenter";
+import { chipProfileName } from "./presenter";
 import { useProfileChip } from "./useProfileChip";
 
 /**

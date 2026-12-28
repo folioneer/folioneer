@@ -15,12 +15,16 @@ const priced = {
   sourceLabel: null,
 } as unknown as HoldingRowViewModel;
 
-const show = (row: Partial<HoldingRowViewModel>) =>
+const show = (row: Partial<HoldingRowViewModel>, typedByHand = false) =>
   render(
     <table>
       <tbody>
         <tr>
-          <HoldingPriceCell row={{ ...priced, ...row }} isPriceRefreshBlocked={false} readOnly />
+          <HoldingPriceCell
+            row={{ ...priced, ...row }}
+            isPriceRefreshBlocked={typedByHand}
+            readOnly
+          />
         </tr>
       </tbody>
     </table>,
@@ -53,6 +57,19 @@ describe("HoldingPriceCell — an outdated price and a failed fetch, one warning
     expect(screen.getByText("48,95")).toBeInTheDocument();
     expect(outdatedChip()).toBeNull();
     expect(warningIcon()).toHaveAccessibleName(/^Provider unreachable \(tried on .*18.*\)$/);
+  });
+
+  it("mkt_158 says that the price is typed by hand, even with no price at all", () => {
+    const typedByHand = () => document.getElementById("holding-price-typed-by-hand-ardent");
+    const { unmount } = show(
+      { currentPrice: { kind: "no_price_available" }, staleness: null },
+      true,
+    );
+    expect(typedByHand()).toHaveAccessibleName("Price typed by hand");
+    expect(screen.getByText("No price available")).toBeInTheDocument();
+    unmount();
+    show({});
+    expect(typedByHand()).toBeNull();
   });
 
   it("mkt_222 warns under a missing price, and says nothing when the last fetch priced it", () => {

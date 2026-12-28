@@ -29,7 +29,11 @@ import assert from "node:assert";
 import { $, $$, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
 import { dismissLeftoverModal } from "../helpers/modal";
-import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
+import {
+  clickRowListAction,
+  navigateToAccountDetails,
+  navigateToAccounts,
+} from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
 import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
@@ -78,9 +82,7 @@ describe("split", () => {
     // -------------------------------------------------------------------
     // Step 1 — Open the split modal from the holding-row action (SPL-061).
     // -------------------------------------------------------------------
-    const splitBtn = await $(`#action-split-${astId}`);
-    await splitBtn.waitForExist({ timeout: 8000 });
-    await splitBtn.click();
+    await clickRowListAction(astId, "action-split", true);
 
     // -------------------------------------------------------------------
     // Step 2 — Wait for the split form (SPL-061).

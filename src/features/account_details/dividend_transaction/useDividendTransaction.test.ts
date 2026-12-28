@@ -65,6 +65,16 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
     expect(result.current.formData.note).toBe("");
   });
 
+  // DIV-013 — the paying asset is there at the opening, and can still be changed.
+  it("div_013 opens with the asset it is asked for, which can be changed", () => {
+    const { result } = renderHook(() =>
+      useDividendTransaction({ ...BASE_PROPS, initialAssetId: "asset-usd-1" }),
+    );
+    expect(result.current.formData.assetId).toBe("asset-usd-1");
+    act(() => result.current.handleChange("assetId", "asset-eur-1"));
+    expect(result.current.formData.assetId).toBe("asset-eur-1");
+  });
+
   // DIV-021 — form invalid when no asset selected
   it("isFormValid false when no asset is selected", () => {
     const { result } = renderHook(() => useDividendTransaction(BASE_PROPS));

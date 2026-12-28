@@ -732,7 +732,6 @@
     "recorded_by_agent": "{{agent}} · session du {{when}}",
     "recorded_by_session": "session du {{when}}",
     "action_write_off": "Sortie sans contrepartie",
-    "action_transfer": "Transférer",
     "type_transferout": "Transfert sortant",
     "type_transferin": "Transfert entrant",
     "type_shareexchangegiven": "Échange de titres (remis)",
@@ -768,7 +767,6 @@
     "column_unrealized_pnl": "P&L latent",
     "column_performance_pct": "Performance",
     "total_unrealized_pnl": "P&L latent total",
-    "action_price_history": "Historique des prix",
     "open_edit_asset": "Modifier l'actif {{name}}",
     "action_open_balance": "Nouvelle position",
     "action_import": "Importer un fichier",
@@ -784,11 +782,18 @@
     "action_record_free_shares": "Actions gratuites",
     "action_record_management_fee": "Frais de gestion",
     "action_record_interest": "Enregistrer des intérêts",
-    "action_manage_fee": "Gérer la planification des frais",
     "column_management_fees": "Frais gestion",
     "archived_banner": "Ce compte est clôturé : son historique reste consultable, rien ne peut y être enregistré.",
     "column_closed_on": "Clôturée le",
     "realized_lost": "dont perdu : {{amount}}"
+  },
+  "holding_menu": {
+    "button": "Autres actions",
+    "dividend": "Enregistrer un dividende",
+    "transfer": "Transférer vers un autre compte",
+    "prices": "Prix de l'actif",
+    "management_fees": "Frais de gestion",
+    "other_operations": "Autres opérations"
   },
   "account_performance": {
     "no_period_figure": "Pas de chiffre sur cette période : la position n'a pas été détenue tout du long, ou n'a pas de prix à son début",
@@ -885,8 +890,6 @@
       "count_other": "{{count}} prix périmés"
     },
     "typed_by_hand": {
-      "action_type_by_hand": "Saisir son prix à la main",
-      "action_fetch_automatically": "Récupérer son prix automatiquement",
       "success_typed_by_hand": "Le prix de cet actif est désormais saisi à la main.",
       "success_fetched_automatically": "Le prix de cet actif est désormais récupéré automatiquement.",
       "row_label": "Prix saisi à la main"
@@ -905,7 +908,8 @@
     "unrecorded_split": {
       "row_label": "Une division {{new}} pour {{old}} est signalée le {{date}}, non enregistrée",
       "action_record": "Enregistrer la division",
-      "action_mark": "Marquer comme traitée"
+      "action_mark": "Marquer comme traitée",
+      "chip": "Division"
     },
     "marked_split": {
       "title": "Divisions signalées marquées comme traitées dans ce compte",
@@ -1344,7 +1348,7 @@
     "zero_cost_warning": "Un coût total de 0 ne déclare aucun montant investi pour cette position : la performance depuis l’origine du compte pourrait ne pas être calculable, ou être surestimée. Si vous connaissez la valeur de la position à cette date, saisissez-la plutôt."
   },
   "price_history": {
-    "title": "Historique des prix",
+    "title": "Prix",
     "empty": "Aucun prix enregistré",
     "column_date": "Date",
     "column_price": "Prix",
@@ -1360,7 +1364,9 @@
     "edit_success": "Prix mis à jour",
     "delete_success": "Prix supprimé",
     "fetch_error": "Erreur lors du chargement de l'historique",
-    "delete_error": "Erreur lors de la suppression du prix"
+    "delete_error": "Erreur lors de la suppression du prix",
+    "fetch_automatically": "Récupérer le prix automatiquement",
+    "fetch_automatically_hint": "Décochez si le prix récupéré est faux ou absent : seul le prix que vous saisissez compte alors."
   },
   "price_modal": {
     "title": "Saisir le cours de marché",

@@ -6,12 +6,12 @@ import {
   PINNED_ASSET_HEADER,
 } from "./pinnedColumns";
 
-// #712 (the validated mock) — the actions column fits the twelve actions a row can show: six
-// grid columns of 32px buttons, five 4px gaps and the cell's 24px padding on each side.
-describe("pinned columns (#712)", () => {
-  const width = 6 * 32 + 5 * 4 + 2 * 24;
+// #1528 (the validated mock) — the actions column fits the four buttons of a row: 28px each,
+// three 2px gaps and the cell's 12px padding on each side make 142px.
+describe("pinned columns", () => {
+  const width = 148;
 
-  it("gives the actions column room for six columns of buttons", () => {
+  it("gives the actions column room for its four buttons", () => {
     for (const actions of [PINNED_ACTIONS_HEADER, PINNED_ACTIONS_CELL]) {
       expect(actions).toContain(`w-[${width}px]`);
       expect(actions).toContain(`max-w-[${width}px]`);

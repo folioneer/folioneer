@@ -266,8 +266,8 @@ describe("toClosedHoldingRow", () => {
 // ---------------------------------------------------------------------------
 
 describe("toHoldingRow — market price fields (MKT)", () => {
-  // MKT-010 — "Enter price" action available on active holding rows
-  it("MKT-010 — canEnterPrice is true on active holding rows", () => {
+  // MKT-070 — an asset's prices are reached from its active holding
+  it("MKT-070 — canEnterPrice is true on active holding rows", () => {
     const row = toHoldingRow(makeHolding());
     expect(row.canEnterPrice).toBe(true);
   });

@@ -38,7 +38,7 @@ export interface PayingAsset {
   assetCurrency: string;
 }
 
-/** A holding a price can be recorded against — active, non-cash (MKT-010/011). */
+/** A holding a price can be recorded against — active, non-cash (MKT-011, MKT-075). */
 export interface PriceableAsset {
   assetId: string;
   assetName: string;

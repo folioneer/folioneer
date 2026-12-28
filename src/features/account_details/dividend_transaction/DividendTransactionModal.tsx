@@ -19,6 +19,8 @@ interface DividendTransactionModalProps {
   accountCurrency: string;
   /** Open, then closed, non-cash positions the dividend can be attributed to (DIV-011, #734's mock). */
   heldAssets: PayingAsset[];
+  /** DIV-013 — the paying asset the form opens with; empty when it is still to choose. */
+  initialAssetId?: string;
   onSubmitSuccess: () => void;
   /** Refresh-only callback for "Record & add another" — keeps the modal open (#734's mock). */
   onRecorded: () => void;
@@ -30,6 +32,7 @@ export function DividendTransactionModal({
   accountId,
   accountCurrency,
   heldAssets,
+  initialAssetId = "",
   onSubmitSuccess,
   onRecorded,
 }: DividendTransactionModalProps) {
@@ -56,6 +59,7 @@ export function DividendTransactionModal({
     accountId,
     accountCurrency,
     heldAssets,
+    initialAssetId,
     onSubmitSuccess,
     onRecorded,
   });

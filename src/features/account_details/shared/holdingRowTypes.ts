@@ -25,7 +25,7 @@ export interface HoldingRowViewModel {
   realizedLost: string | null;
   /** Average price in raw micro-units, account currency — the write-off form's estimate (WOF-052). */
   averagePriceMicro: number;
-  /** Always true — active holding rows can trigger the price entry modal (MKT-010). */
+  /** Always true — from an active holding the user reaches its asset's prices (MKT-070). */
   canEnterPrice: boolean;
   /** Current price state — formatted price or typed diagnostic (MKT-030, MKT-032). */
   currentPrice: CurrentPriceState;

@@ -4,7 +4,7 @@
  * Spec:     docs/spec/market-price.md (MKT-190–199)
  *
  * Spec rules exercised by this file:
- *   MKT-190 — the active holding row carries the backfill action
+ *   MKT-190 — the history is filled from the prices of an active holding
  *   MKT-196 — an asset whose ticker cannot be resolved is rejected
  *   MKT-197 — the rejection surfaces as a snackbar, and no price is written
  *
@@ -18,7 +18,11 @@
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
 import { dismissLeftoverModal } from "../helpers/modal";
-import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
+import {
+  clickRowListAction,
+  navigateToAccountDetails,
+  navigateToAccounts,
+} from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
 import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
@@ -54,7 +58,8 @@ describe("price_history_backfill", () => {
     await navigateToAccounts();
     await navigateToAccountDetails(accountId);
 
-    const backfillButton = await $(`#action-backfill-price-history-${assetId}`);
+    await clickRowListAction(assetId, "action-price-history");
+    const backfillButton = await $("#price-history-backfill");
     await backfillButton.waitForClickable({ timeout: 10000 });
     await backfillButton.click();
 

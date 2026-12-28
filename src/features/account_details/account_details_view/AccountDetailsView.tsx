@@ -14,7 +14,7 @@ import { ManagementFeeModal } from "../management_fee_transaction/ManagementFeeM
 import { OpenBalanceModal } from "../open_balance/OpenBalanceModal";
 import { PriceHistoryModal } from "../price_history/PriceHistoryModal";
 import { SellTransactionModal } from "../sell_transaction/SellTransactionModal";
-import { PINNED_ACTIONS_HEADER, PINNED_ASSET_HEADER } from "../shared/pinnedColumns";
+import { FIGURE_HEADER, PINNED_ACTIONS_HEADER, PINNED_ASSET_HEADER } from "../shared/pinnedColumns";
 import { AccountDetailsHeader } from "./AccountDetailsHeader";
 import { CashActionForms } from "./CashActionForms";
 import { ClosedHoldingRow } from "./ClosedHoldingRow";
@@ -75,48 +75,38 @@ export function AccountDetailsView() {
                 <table id="holdings-table" className="w-full border-collapse">
                   <thead className="sticky top-0 bg-m3-surface-container z-20">
                     <tr>
-                      <th className={`m3-th ${PINNED_ACTIONS_HEADER}`}>
-                        {t("transaction.column_actions")}
-                      </th>
-                      <th className={`m3-th ${PINNED_ASSET_HEADER}`}>
-                        {t("account_details.column_asset")}
-                      </th>
-                      <th className="m3-th text-right">{t("account_details.column_quantity")}</th>
-                      <th className="m3-th text-right">{t("account_details.column_avg_price")}</th>
+                      <th className={PINNED_ACTIONS_HEADER}>{t("transaction.column_actions")}</th>
+                      <th className={PINNED_ASSET_HEADER}>{t("account_details.column_asset")}</th>
+                      <th className={FIGURE_HEADER}>{t("account_details.column_quantity")}</th>
+                      <th className={FIGURE_HEADER}>{t("account_details.column_avg_price")}</th>
                       {/* SEL-042 — Realized P&L column */}
-                      <th className="m3-th text-right">
-                        {t("account_details.column_realized_pnl")}
-                      </th>
+                      <th className={FIGURE_HEADER}>{t("account_details.column_realized_pnl")}</th>
                       {/* MKT-030 — Current price column */}
-                      <th className="m3-th text-right">
-                        {t("account_details.column_current_price")}
-                      </th>
+                      <th className={FIGURE_HEADER}>{t("account_details.column_current_price")}</th>
                       {/* MKT-143 — Current value column */}
-                      <th className="m3-th text-right">
-                        {t("account_details.column_current_value")}
-                      </th>
+                      <th className={FIGURE_HEADER}>{t("account_details.column_current_value")}</th>
                       {/* ACD-052 — Weight % column */}
-                      <th className="m3-th text-right">{t("account_details.column_weight_pct")}</th>
+                      <th className={FIGURE_HEADER}>{t("account_details.column_weight_pct")}</th>
                       {/* MKT-032/034 — Unrealized P&L column */}
-                      <th className="m3-th text-right">
+                      <th className={FIGURE_HEADER}>
                         {t("account_details.column_unrealized_pnl")}
                       </th>
                       {/* MKT-035 / ACD-059 — Performance % column, since the start */}
-                      <th className="m3-th text-right">
+                      <th className={FIGURE_HEADER}>
                         {t("account_details.column_performance_pct")}
                       </th>
                       {/* DIV-072 — Dividends received column */}
-                      <th className="m3-th text-right">
+                      <th className={FIGURE_HEADER}>
                         {t("account_details.column_dividends_received")}
                       </th>
                       {/* DIV-072 — Total return % column */}
-                      <th className="m3-th text-right">
+                      <th className={FIGURE_HEADER}>
                         {t("account_details.column_total_return_pct")}
                       </th>
                       {/* FEE-052 — Management fees deducted column; hidden when the
                           account has the mechanism disabled (FEE-076) */}
                       {view.managementFeesEnabled && (
-                        <th className="m3-th text-right">
+                        <th className={FIGURE_HEADER}>
                           {t("account_details.column_management_fees")}
                         </th>
                       )}
@@ -138,13 +128,7 @@ export function AccountDetailsView() {
                         onDeposit={view.handleDepositOpen}
                         onWithdraw={view.handleWithdrawalOpen}
                         onAccountFee={view.handleAccountFeeOpen}
-                        onTogglePriceRefreshBlocked={
-                          hasExternalProvider ? view.handleTogglePriceRefreshBlocked : undefined
-                        }
-                        onBackfillPriceHistory={
-                          hasExternalProvider ? view.handleBackfillPriceHistory : undefined
-                        }
-                        isBackfillingPriceHistory={view.backfillingAssetIds.includes(row.assetId)}
+                        onDividend={view.handleDividendOpenFor}
                         onManageFee={
                           view.managementFeesEnabled ? view.handleFeeScheduleOpen : undefined
                         }
@@ -205,27 +189,25 @@ export function AccountDetailsView() {
                     <table className="w-full border-collapse">
                       <thead className="sticky top-0 bg-m3-surface-container z-20">
                         <tr>
-                          <th className={`m3-th ${PINNED_ACTIONS_HEADER}`}>
+                          <th className={PINNED_ACTIONS_HEADER}>
                             {t("transaction.column_actions")}
                           </th>
                           {/* TODO-021 — as wide as its content, like the rows' Asset cell */}
-                          <th className={`m3-th ${PINNED_ASSET_HEADER} w-px whitespace-nowrap`}>
+                          <th className={`${PINNED_ASSET_HEADER} w-px whitespace-nowrap`}>
                             {t("account_details.column_asset")}
                           </th>
                           {/* ACD-049 — P&L and last sold date */}
-                          <th className="m3-th text-right">
+                          <th className={FIGURE_HEADER}>
                             {t("account_details.column_realized_pnl")}
                           </th>
                           {/* DIV-073 — dividends received + total revenues */}
-                          <th className="m3-th text-right">
+                          <th className={FIGURE_HEADER}>
                             {t("account_details.column_dividends_received")}
                           </th>
-                          <th className="m3-th text-right">
+                          <th className={FIGURE_HEADER}>
                             {t("account_details.column_total_revenues")}
                           </th>
-                          <th className="m3-th text-right">
-                            {t("account_details.column_closed_on")}
-                          </th>
+                          <th className={FIGURE_HEADER}>{t("account_details.column_closed_on")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -307,6 +289,11 @@ export function AccountDetailsView() {
           holding={view.historyTarget}
           accountId={accountId}
           priceableAssets={view.priceableAssets}
+          onTogglePriceRefreshBlocked={
+            hasExternalProvider ? view.handleTogglePriceRefreshBlocked : undefined
+          }
+          onBackfillPriceHistory={hasExternalProvider ? view.handleBackfillPriceHistory : undefined}
+          isBackfilling={view.backfillingAssetIds.includes(view.historyTarget.asset_id)}
         />
       )}
 

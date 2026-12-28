@@ -1,15 +1,10 @@
-import {
-  ArrowDownToLine,
-  ArrowRightLeft,
-  ArrowUpFromLine,
-  ReceiptText,
-  ScrollText,
-} from "lucide-react";
+import { CircleArrowDown, CircleArrowUp, ScrollText } from "lucide-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { otherAccounts } from "@/lib/accountChoices";
 import { isPositiveQuantity } from "@/lib/microUnits";
 import { IconButton } from "@/ui/components/button/IconButton";
+import { ActionMenu } from "@/ui/components/menu/ActionMenu";
 import { useCachedAccounts } from "../gateway";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import type { CashTransferTarget } from "../shared/types";
@@ -45,6 +40,7 @@ export function CashRowActions({
   const accounts = useCachedAccounts();
   const sendingAccount = accounts.find((a) => a.id === accountId);
   const hasOtherAccount = otherAccounts(accounts, accountId).length > 0;
+  const holdsCash = isPositiveQuantity(row.heldQuantity);
   const handleTransferCash = useCallback(() => {
     onTransferCash?.({
       heldCash: row.heldQuantity,
@@ -54,61 +50,68 @@ export function CashRowActions({
   }, [onTransferCash, row.heldQuantity, sendingAccount]);
 
   return (
-    <div className="grid grid-flow-col grid-rows-2 gap-1 justify-start">
+    <div className="flex gap-0.5">
       {/* Where nothing is recorded: Deposit/Withdraw are hidden (CSH-091). */}
       {!readOnly && (
         <>
           <IconButton
-            icon={<ArrowDownToLine size={16} />}
-            variant="success"
-            size="sm"
+            icon={<CircleArrowDown size={20} />}
+            variant="gain"
+            size="xs"
+            shape="round"
             tooltip
             id={`action-record-deposit-${row.assetId}`}
             aria-label={t("cash.action_record_deposit")}
             onClick={onDeposit}
           />
           <IconButton
-            icon={<ArrowUpFromLine size={16} />}
-            variant="error"
-            size="sm"
+            icon={<CircleArrowUp size={20} />}
+            variant="loss"
+            size="xs"
+            shape="round"
             tooltip
             id={`action-record-withdrawal-${row.assetId}`}
             aria-label={t("cash.action_record_withdrawal")}
             onClick={onWithdraw}
-            disabled={!isPositiveQuantity(row.heldQuantity)}
+            disabled={!holdsCash}
           />
-          <IconButton
-            icon={<ReceiptText size={16} />}
-            size="sm"
-            tooltip
-            id={`action-record-account-fee-${row.assetId}`}
-            aria-label={t("account_fee.action_record")}
-            onClick={onAccountFee}
-            disabled={!isPositiveQuantity(row.heldQuantity)}
-          />
-          {/* The cash transfer, after the account fee, while another account exists and
-              cash is held (window.md § cash-transfer-form). */}
-          {onTransferCash && hasOtherAccount && isPositiveQuantity(row.heldQuantity) && (
-            <IconButton
-              icon={<ArrowRightLeft size={16} />}
-              size="sm"
-              tooltip
-              id={`action-transfer-cash-${row.assetId}`}
-              aria-label={t("cash_transfer.modal_title")}
-              onClick={handleTransferCash}
-            />
-          )}
         </>
       )}
       {/* CSH-110 — view the cash transaction history (deposits/withdrawals) */}
       <IconButton
         icon={<ScrollText size={16} />}
-        size="sm"
+        size="xs"
+        shape="round"
         tooltip
         id={`action-view-transactions-${row.assetId}`}
         aria-label={t("transaction.list_title")}
         onClick={onViewTransactions}
       />
+      {!readOnly && (
+        <ActionMenu
+          id={`action-more-${row.assetId}`}
+          label={t("holding_menu.button")}
+          items={[
+            {
+              id: `action-record-account-fee-${row.assetId}`,
+              label: t("account_fee.action_record"),
+              onSelect: () => onAccountFee?.(),
+              disabled: !holdsCash,
+            },
+            // The cash transfer, while another account exists and cash is held
+            // (window.md § cash-transfer-form).
+            ...(onTransferCash && hasOtherAccount && holdsCash
+              ? [
+                  {
+                    id: `action-transfer-cash-${row.assetId}`,
+                    label: t("cash_transfer.modal_title"),
+                    onSelect: handleTransferCash,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
     </div>
   );
 }

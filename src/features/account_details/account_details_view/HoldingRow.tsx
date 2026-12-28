@@ -3,12 +3,19 @@ import { LinkButton } from "@/ui/components/button/LinkButton";
 import { useCachedAssets } from "../gateway";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import { PnlCell } from "../shared/PnlCell";
-import { PINNED_ACTIONS_CELL, PINNED_ASSET_CELL } from "../shared/pinnedColumns";
+import {
+  FIGURE_CELL,
+  HOLDING_ROW,
+  PINNED_ACTIONS_CELL,
+  PINNED_ASSET_CELL,
+} from "../shared/pinnedColumns";
 import type { CashTransferTarget } from "../shared/types";
+import { AssetLabel } from "./AssetLabel";
 import { CashHoldingRow } from "./CashHoldingRow";
 import { HoldingPriceCell } from "./HoldingPriceCell";
 import { HoldingRowActions } from "./HoldingRowActions";
-import { UnrecordedSplitWarnings } from "./UnrecordedSplitWarnings";
+import { HoverDetail } from "./HoverDetail";
+import { UnrecordedSplitChip } from "./UnrecordedSplitChip";
 import {
   type HoldingRowActionHandlers,
   useOpenAssetDetail,
@@ -26,10 +33,6 @@ type HoldingRowProps = HoldingRowActionHandlers & {
   onWithdraw?: () => void;
   /** Cash variant — open the Account Fee form (#1226's mock). */
   onAccountFee?: () => void;
-  /** MKT-190 — true while this holding's backfill runs. */
-  isBackfillingPriceHistory?: boolean;
-  /** MKT-235 — marks an unrecorded split of the holding as handled in the account. */
-  onSplitMark?: (assetId: string, date: string) => void;
   /** FEE-076 — render the Management Fees column; false when the account has the mechanism disabled. */
   showManagementFees?: boolean;
   /** Nothing is recorded here (an archived account, the demo): no action that records. */
@@ -43,8 +46,6 @@ export function HoldingRow({
   onDeposit,
   onWithdraw,
   onAccountFee,
-  isBackfillingPriceHistory = false,
-  onSplitMark,
   showManagementFees = true,
   readOnly = false,
   ...handlers
@@ -55,7 +56,6 @@ export function HoldingRow({
   const isPriceRefreshBlocked = asset?.price_refresh_blocked ?? false;
   const { handleOpenAssetDetail, handleRowKeyDown } = useOpenAssetDetail(row.assetId, isArchived);
   const handleRecordFxRate = useRecordFxRate(accountId, row.assetCurrency);
-  const { onSplit } = handlers;
 
   if (row.isCash) {
     return (
@@ -74,7 +74,7 @@ export function HoldingRow({
 
   return (
     <tr
-      className="group m3-tr"
+      className={HOLDING_ROW}
       id={`holding-row-${row.assetId}`}
       // Archived rows can't be edited (handleOpenAssetDetail no-ops), so they stay
       // out of the tab order rather than becoming an unlabeled keyboard dead-end.
@@ -87,46 +87,38 @@ export function HoldingRow({
       onDoubleClick={readOnly ? undefined : handleOpenAssetDetail}
       onKeyDown={readOnly ? undefined : handleRowKeyDown}
     >
-      {/* TODO-005 — actions first, filling two rows */}
-      <td className={`m3-td ${PINNED_ACTIONS_CELL}`}>
+      {/* TODO-005 — actions first */}
+      <td className={PINNED_ACTIONS_CELL}>
         <HoldingRowActions
           row={row}
           accountId={accountId}
-          isBackfillingPriceHistory={isBackfillingPriceHistory}
+          handlers={handlers}
           readOnly={readOnly}
-          {...handlers}
         />
       </td>
-      <td className={`m3-td ${PINNED_ASSET_CELL}`}>
-        <div className="flex flex-col">
-          <span className="font-medium text-m3-on-surface">{row.assetName}</span>
-          <span className="text-xs text-m3-on-surface-variant">{row.assetReference}</span>
-          <UnrecordedSplitWarnings
-            assetId={row.assetId}
-            splits={row.unrecordedSplits}
-            onRecord={!readOnly && !isArchived ? onSplit : undefined}
-            onMark={!readOnly && !isArchived ? onSplitMark : undefined}
-          />
-        </div>
+      <td className={PINNED_ASSET_CELL}>
+        <AssetLabel name={row.assetName} reference={row.assetReference}>
+          <UnrecordedSplitChip assetId={row.assetId} splits={row.unrecordedSplits} />
+        </AssetLabel>
       </td>
-      <td id={`holding-quantity-${row.assetId}`} className="m3-td text-right tabular-nums">
+      <td id={`holding-quantity-${row.assetId}`} className={FIGURE_CELL}>
         {row.quantity}
       </td>
-      <td id={`holding-avg-price-${row.assetId}`} className="m3-td text-right tabular-nums">
+      <td id={`holding-avg-price-${row.assetId}`} className={FIGURE_CELL}>
         {row.averagePrice}
       </td>
       {/* SEL-042 — Realized P&L */}
-      <td className="m3-td text-right">
-        <PnlCell value={row.realizedPnl} raw={row.realizedPnlRaw} />
-        {/* WOF-059 — the lost part of the realized P&L, when there is one */}
-        {row.realizedLost !== null && (
-          <div
-            id={`holding-realized-lost-${row.assetId}`}
-            className="text-xs text-m3-on-surface-variant"
-          >
-            {t("account_details.realized_lost", { amount: row.realizedLost })}
-          </div>
-        )}
+      <td className={FIGURE_CELL}>
+        {/* WOF-059 — the lost part of the realized P&L, when there is one, read on hover */}
+        <HoverDetail
+          id={`holding-realized-lost-${row.assetId}`}
+          detail={
+            row.realizedLost !== null &&
+            t("account_details.realized_lost", { amount: row.realizedLost })
+          }
+        >
+          <PnlCell value={row.realizedPnl} raw={row.realizedPnlRaw} />
+        </HoverDetail>
       </td>
       <HoldingPriceCell
         row={row}
@@ -134,25 +126,23 @@ export function HoldingRow({
         readOnly={readOnly}
       />
       {/* MKT-143 — Current value = current price × quantity (asset currency) */}
-      <td id={`holding-current-value-${row.assetId}`} className="m3-td text-right tabular-nums">
+      <td id={`holding-current-value-${row.assetId}`} className={FIGURE_CELL}>
         {row.currentValue}
       </td>
       {/* ACD-052 — Weight % of the account's Global Value */}
-      <td id={`holding-weight-pct-${row.assetId}`} className="m3-td text-right tabular-nums">
+      <td id={`holding-weight-pct-${row.assetId}`} className={FIGURE_CELL}>
         {row.weightPct}
       </td>
       {/* MKT-032/034 — Unrealized P&L; FXR-012 — foreign-currency holdings with a
           price but no usable rate show a Record-FX-rate shortcut instead of "—" */}
-      <td className="m3-td text-right">
+      <td className={FIGURE_CELL}>
         {row.unrealizedPnl !== "—" ? (
-          <div className="flex flex-col items-end gap-0.5">
+          <HoverDetail
+            id={`holding-fx-staleness-${row.assetId}`}
+            detail={row.fxStaleness && t(row.fxStaleness.key, row.fxStaleness.params)}
+          >
             <PnlCell value={row.unrealizedPnl} raw={row.unrealizedPnlRaw ?? 0} />
-            {row.fxStaleness && (
-              <span className="text-[10px] text-m3-on-surface-variant">
-                {t(row.fxStaleness.key, row.fxStaleness.params)}
-              </span>
-            )}
-          </div>
+          </HoverDetail>
         ) : row.currentPrice.kind === "present" && !readOnly ? (
           /* Where nothing is recorded: the Record-FX-rate shortcut (a write) is
              hidden. */
@@ -168,7 +158,7 @@ export function HoldingRow({
         )}
       </td>
       {/* MKT-035 / ACD-059 — Performance % since the start */}
-      <td id={`holding-performance-${row.assetId}`} className="m3-td text-right tabular-nums">
+      <td id={`holding-performance-${row.assetId}`} className={FIGURE_CELL}>
         {row.performancePct !== "—" ? (
           <span
             className={
@@ -184,14 +174,11 @@ export function HoldingRow({
         )}
       </td>
       {/* DIV-072 — Dividends received (always shown) */}
-      <td
-        id={`holding-dividends-received-${row.assetId}`}
-        className="m3-td text-right tabular-nums"
-      >
+      <td id={`holding-dividends-received-${row.assetId}`} className={FIGURE_CELL}>
         {row.dividendsReceived}
       </td>
       {/* DIV-072 — Total return % (price + dividends); "—" when not computable */}
-      <td className="m3-td text-right tabular-nums">
+      <td className={FIGURE_CELL}>
         {row.totalReturnPct !== "—" ? (
           <span
             className={
@@ -210,7 +197,7 @@ export function HoldingRow({
           rate rides along when one exists; FEE-076 — column absent when the account
           has the mechanism disabled */}
       {showManagementFees && (
-        <td id={`holding-management-fees-${row.assetId}`} className="m3-td text-right tabular-nums">
+        <td id={`holding-management-fees-${row.assetId}`} className={FIGURE_CELL}>
           {row.feeRatePct !== null ? (
             <>
               {row.managementFees}{" "}

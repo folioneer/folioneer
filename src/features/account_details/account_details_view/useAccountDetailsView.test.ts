@@ -227,6 +227,17 @@ describe("useAccountDetailsView — dividend modal state (#864's mock)", () => {
     expect(result.current.dividendOpen).toBe(true);
   });
 
+  // DIV-013 — from its holding's row, the form opens with the paying asset; from the header, not.
+  it("div_013 opens the dividend's form for the holding it is asked from", () => {
+    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+    act(() => result.current.handleDividendOpenFor("asset-1"));
+    expect(result.current.dividendOpen).toBe(true);
+    expect(result.current.dividendAssetId).toBe("asset-1");
+    act(() => result.current.handleDividendClose());
+    act(() => result.current.handleDividendOpen());
+    expect(result.current.dividendAssetId).toBe("");
+  });
+
   // #864's mock — handleDividendClose resets dividendOpen to false
   it("handleDividendClose resets dividendOpen to false (#864's mock)", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));

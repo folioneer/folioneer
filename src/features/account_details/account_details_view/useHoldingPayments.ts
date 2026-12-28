@@ -15,7 +15,8 @@ interface HoldingPaymentsInput {
   cachedAssets: Asset[];
 }
 
-/** The forms of what a holding pays, opened from the account's header (#864's mock). */
+/** The forms of what a holding pays, opened from the account's header (#864's mock)
+ * or, for a dividend, from the holding that pays it (DIV-013). */
 export function useHoldingPayments({
   isClosedToRecording,
   retry,
@@ -24,13 +25,23 @@ export function useHoldingPayments({
   cachedAssets,
 }: HoldingPaymentsInput) {
   const [dividendOpen, setDividendOpen] = useState(false);
+  const [dividendAssetId, setDividendAssetId] = useState("");
   const [returnOfCapitalOpen, setReturnOfCapitalOpen] = useState(false);
 
   // #864's mock — dividend modal state (entered from the header)
   const handleDividendOpen = useCallback(() => {
     if (isClosedToRecording) return;
+    setDividendAssetId("");
     setDividendOpen(true);
   }, [isClosedToRecording]);
+  const handleDividendOpenFor = useCallback(
+    (assetId: string) => {
+      if (isClosedToRecording) return;
+      setDividendAssetId(assetId);
+      setDividendOpen(true);
+    },
+    [isClosedToRecording],
+  );
   const handleDividendClose = useCallback(() => setDividendOpen(false), []);
   const handleDividendSuccess = useCallback(() => {
     setDividendOpen(false);
@@ -66,9 +77,11 @@ export function useHoldingPayments({
 
   return {
     dividendOpen,
+    dividendAssetId,
     returnOfCapitalOpen,
     payingAssets,
     handleDividendOpen,
+    handleDividendOpenFor,
     handleDividendClose,
     handleDividendSuccess,
     handleDividendRecorded,

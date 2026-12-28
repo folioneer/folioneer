@@ -6,7 +6,13 @@ import { IconButton } from "@/ui/components/button/IconButton";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { ClosedHoldingRowViewModel } from "../shared/holdingRowTypes";
 import { PnlCell } from "../shared/PnlCell";
-import { PINNED_ACTIONS_CELL, PINNED_ASSET_CELL } from "../shared/pinnedColumns";
+import {
+  FIGURE_CELL,
+  HOLDING_ROW,
+  PINNED_ACTIONS_CELL,
+  PINNED_ASSET_CELL,
+} from "../shared/pinnedColumns";
+import { AssetLabel } from "./AssetLabel";
 
 type ClosedHoldingRowProps = {
   row: ClosedHoldingRowViewModel;
@@ -42,13 +48,14 @@ export function ClosedHoldingRow({
   // Asset cell stays opaque — only its content is muted — so scrolled columns never show
   // through it.
   return (
-    <tr className="group m3-tr">
+    <tr className={HOLDING_ROW}>
       {/* ACD-049 / TODO-005 — actions first; Buy/Sell omitted for closed positions */}
-      <td className={`m3-td ${PINNED_ACTIONS_CELL}`}>
-        <div className="grid grid-flow-col grid-rows-2 gap-1 justify-start">
+      <td className={PINNED_ACTIONS_CELL}>
+        <div className="flex gap-0.5">
           <IconButton
             icon={<ScrollText size={16} />}
-            size="sm"
+            size="xs"
+            shape="round"
             tooltip
             id={`action-view-closed-transactions-${row.assetId}`}
             aria-label={t("transaction.list_title")}
@@ -58,7 +65,8 @@ export function ClosedHoldingRow({
           {onBackfillPriceHistory && (
             <IconButton
               icon={<CalendarSync size={16} />}
-              size="sm"
+              size="xs"
+              shape="round"
               tooltip
               id={`action-backfill-closed-price-history-${row.assetId}`}
               aria-label={t("mkt.backfill.action")}
@@ -70,22 +78,21 @@ export function ClosedHoldingRow({
         </div>
       </td>
       {/* TODO-021 — as wide as its content; the spare width goes to the unpinned columns */}
-      <td className={`m3-td ${PINNED_ASSET_CELL} w-px whitespace-nowrap`}>
-        <div className="flex flex-col opacity-70">
-          <span className="font-medium text-m3-on-surface">{row.assetName}</span>
-          <span className="text-xs text-m3-on-surface-variant">{row.assetReference}</span>
+      <td className={`${PINNED_ASSET_CELL} w-px`}>
+        <div className="opacity-70">
+          <AssetLabel name={row.assetName} reference={row.assetReference} />
         </div>
       </td>
-      <td className="m3-td text-right opacity-70">
+      <td className={`${FIGURE_CELL} opacity-70`}>
         <PnlCell value={row.realizedPnl} raw={row.realizedPnlRaw} />
       </td>
       {/* DIV-073 — dividends received over the position's life */}
-      <td className="m3-td text-right text-m3-on-surface opacity-70">{row.dividendsReceived}</td>
+      <td className={`${FIGURE_CELL} text-m3-on-surface opacity-70`}>{row.dividendsReceived}</td>
       {/* Total revenues = realized P&L + dividends */}
-      <td className="m3-td text-right opacity-70">
+      <td className={`${FIGURE_CELL} opacity-70`}>
         <PnlCell value={row.totalRevenues} raw={row.totalRevenuesRaw} />
       </td>
-      <td className="m3-td text-right text-m3-on-surface-variant opacity-70">
+      <td className={`${FIGURE_CELL} text-m3-on-surface-variant opacity-70`}>
         {formatIsoDateNumeric(row.lastSoldDate, i18n.language)}
       </td>
     </tr>

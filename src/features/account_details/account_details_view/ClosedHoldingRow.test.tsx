@@ -84,7 +84,7 @@ describe("ClosedHoldingRow", () => {
       actionsCell?.querySelector("#action-view-closed-transactions-asset-1"),
     ).toBeInTheDocument();
     expect(assetCell).toHaveTextContent("Apple Inc");
-    expect(actionsCell?.firstElementChild).toHaveClass("grid-rows-2", "grid-flow-col");
+    expect(actionsCell?.firstElementChild).toHaveClass("flex");
   });
 
   // TODO-019 — a closed line is set apart by muting its figures, never its actions: an
@@ -134,7 +134,7 @@ describe("ClosedHoldingRow", () => {
       actionsCell?.querySelector("#action-view-closed-transactions-asset-1"),
     ).toBeInTheDocument();
     expect(actionsCell).toHaveClass("sticky", "left-0", "bg-m3-surface-container-low");
-    expect(assetCell).toHaveClass("sticky", "left-[260px]", "bg-m3-surface-container-low");
+    expect(assetCell).toHaveClass("sticky", "left-[148px]", "bg-m3-surface-container-low");
     expect(document.querySelector("tr > td:nth-child(3)")).not.toHaveClass("sticky");
   });
 });

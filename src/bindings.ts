@@ -6265,7 +6265,7 @@ export type PriceFetchFailuresError =
 /**
  * Use-case composite for `backfill_holding_price_history`: the account and asset
  * context rejections propagated verbatim, plus the use case's own guards. The two
- * context enums share some codes (`DatabaseError`, `InvalidCurrency`, `DateInFuture`)
+ * context enums share some codes (`DatabaseError`, `DateInFuture`)
  * with identical payloads, so either leaf produces the same wire value.
  */
 export type PriceHistoryBackfillError = 

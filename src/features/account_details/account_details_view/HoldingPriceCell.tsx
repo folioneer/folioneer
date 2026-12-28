@@ -7,6 +7,8 @@ import { LinkButton } from "@/ui/components/button/LinkButton";
 import { WarningChip } from "@/ui/components/chip/WarningChip";
 import { formatIsoDayMonth } from "@/ui/format/date";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
+import { FIGURE_CELL } from "../shared/pinnedColumns";
+import { HoverDetail } from "./HoverDetail";
 
 type HoldingPriceCellProps = {
   row: HoldingRowViewModel;
@@ -16,7 +18,10 @@ type HoldingPriceCellProps = {
   readOnly: boolean;
 };
 
-/** MKT-030 — Current price; MKT-032 diagnostic states; MKT-140 staleness; MKT-142 source badge */
+/**
+ * MKT-030 — the current price on one line, or why there is none (MKT-032). Its source and its
+ * age are read on hover (MKT-140, MKT-142); what to watch comes before it.
+ */
 export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: HoldingPriceCellProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -38,56 +43,23 @@ export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: Holdi
           date: formatIsoDayMonth(row.fetchFailure.failedOn, i18n.language),
         });
 
+  const source = row.sourceLabel ? t(row.sourceLabel) : "";
+  const age = row.staleness ? t(row.staleness.key, row.staleness.params) : "";
+  const sourceAndAge = source && age ? `${source} · ${age}` : source || age;
+
   return (
-    <td id={`holding-current-price-${row.assetId}`} className="m3-td text-right tabular-nums">
-      <div className="flex flex-col items-end gap-0.5">
-        {row.currentPrice.kind === "present" ? (
-          <>
-            <span>{row.currentPrice.formatted}</span>
-            <div className="flex items-center gap-1.5">
-              {row.sourceLabel && (
-                <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-m3-surface-container-highest text-m3-on-surface-variant">
-                  {t(row.sourceLabel)}
-                </span>
-              )}
-              {/* MKT-207 — an outdated price says so in place of its quiet age */}
-              {row.staleness &&
-                (isOutdated ? (
-                  <span title={failureHint}>
-                    <WarningChip
-                      id={`holding-price-outdated-${row.assetId}`}
-                      label={t("mkt.outdated.row_label", {
-                        age: t(row.staleness.key, row.staleness.params),
-                      })}
-                    />
-                    {failureHint && <span className="sr-only">{failureHint}</span>}
-                  </span>
-                ) : (
-                  <span className="text-[10px] text-m3-on-surface-variant">
-                    {t(row.staleness.key, row.staleness.params)}
-                  </span>
-                ))}
-            </div>
-          </>
-        ) : row.currentPrice.kind === "missing_ticker" ? (
-          /* Where nothing is recorded: the edit-missing-ticker shortcut (a write)
-           is hidden; the plain state text shows instead. */
-          !readOnly ? (
-            <LinkButton
-              id={`action-edit-missing-ticker-${row.assetId}`}
-              onClick={handleEditMissingTicker}
-              className="text-sm"
-            >
-              {t("mkt.price_state.missing_ticker")}
-            </LinkButton>
-          ) : (
-            <span className="text-m3-on-surface-variant text-sm">
-              {t("mkt.price_state.missing_ticker")}
-            </span>
-          )
-        ) : (
-          <span className="text-m3-on-surface-variant text-sm">
-            {t("mkt.price_state.no_price_available")}
+    <td id={`holding-current-price-${row.assetId}`} className={FIGURE_CELL}>
+      <div className="flex items-center justify-end gap-1.5">
+        {/* MKT-207 — an outdated price says so, with its age */}
+        {isOutdated && row.staleness && (
+          <span title={failureHint}>
+            <WarningChip
+              id={`holding-price-outdated-${row.assetId}`}
+              label={t("mkt.outdated.row_label", {
+                age: t(row.staleness.key, row.staleness.params),
+              })}
+            />
+            {failureHint && <span className="sr-only">{failureHint}</span>}
           </span>
         )}
         {/* MKT-222 — said by the outdated chip when there is one: one warning, never two */}
@@ -102,15 +74,35 @@ export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: Holdi
             <AlertTriangle size={14} aria-hidden="true" />
           </span>
         )}
-        {/* MKT-158 — a price typed by hand says so, under the price or under the
-          diagnostic of a missing one */}
+        {/* MKT-158 — a price typed by hand says so, even with no price at all */}
         {isPriceRefreshBlocked && (
           <span
             id={`holding-price-typed-by-hand-${row.assetId}`}
-            className="flex items-center gap-1 text-[10px] text-m3-on-surface-variant"
+            role="img"
+            aria-label={t("mkt.typed_by_hand.row_label")}
+            title={t("mkt.typed_by_hand.row_label")}
           >
-            <Hand size={11} aria-hidden="true" />
-            {t("mkt.typed_by_hand.row_label")}
+            <Hand size={14} aria-hidden="true" />
+          </span>
+        )}
+        {row.currentPrice.kind === "present" ? (
+          <HoverDetail id={`holding-price-source-${row.assetId}`} detail={sourceAndAge}>
+            <span>{row.currentPrice.formatted}</span>
+          </HoverDetail>
+        ) : row.currentPrice.kind === "missing_ticker" && !readOnly ? (
+          <LinkButton
+            id={`action-edit-missing-ticker-${row.assetId}`}
+            onClick={handleEditMissingTicker}
+            className="text-sm"
+          >
+            {t("mkt.price_state.missing_ticker")}
+          </LinkButton>
+        ) : (
+          /* Where nothing is recorded, the edit-missing-ticker shortcut is plain text. */
+          <span>
+            {row.currentPrice.kind === "missing_ticker"
+              ? t("mkt.price_state.missing_ticker")
+              : t("mkt.price_state.no_price_available")}
           </span>
         )}
       </div>

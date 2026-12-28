@@ -104,11 +104,33 @@ export async function closeSettings(): Promise<void> {
  * Clicks an Account Details header record action by its stable id
  * (`add-menu-open-balance`, `add-menu-dividend`, `add-menu-free-shares`). These are
  * direct big square buttons (#864's mock). Cash
- * Deposit/Withdraw are NOT here — they live on the always-present cash row's inline
+ * Deposit/Withdraw are NOT here — they live on the always-present cash row's
  * actions (CSH-019).
  */
 export async function clickHeaderAction(actionId: string): Promise<void> {
   const btn = await $(`#${actionId}`);
   await btn.waitForExist({ timeout: 15000 });
   await btn.click();
+}
+
+/**
+ * Clicks an action of a holding's or the cash line's named list, by its stable id: opens the
+ * row's list, and its folded group when the action is in it (`isRare`).
+ */
+export async function clickRowListAction(
+  assetId: string,
+  actionId: string,
+  isRare = false,
+): Promise<void> {
+  const list = await $(`#action-more-${assetId}`);
+  await list.waitForClickable({ timeout: 10000 });
+  await list.click();
+  if (isRare) {
+    const group = await $(`#action-more-${assetId}-more`);
+    await group.waitForClickable({ timeout: 8000 });
+    await group.click();
+  }
+  const action = await $(`#${actionId}-${assetId}`);
+  await action.waitForClickable({ timeout: 8000 });
+  await action.click();
 }
