@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { openAccounts } from "@/lib/accountChoices";
+import { useAssetCreationRequest } from "@/lib/assetCreationRequest";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
@@ -39,10 +40,7 @@ export function AddTransactionPage() {
         params: { accountId: prefillAccountId },
       });
     } else {
-      navigate({
-        to: "/assets",
-        search: { createNew: undefined, returnPath: undefined },
-      });
+      navigate({ to: "/assets" });
     }
   }, [navigate, prefillAccountId]);
 
@@ -78,17 +76,12 @@ export function AddTransactionPage() {
     }),
   );
 
-  const handleCreateNewAsset = useCallback(
-    (query: string) => {
-      const returnPath = prefillAccountId
-        ? `/transactions/new?prefillAccountId=${prefillAccountId}`
-        : "/transactions/new";
-      navigate({
-        to: "/assets",
-        search: { createNew: query, returnPath },
-      });
-    },
-    [navigate, prefillAccountId],
+  // WEB-010A / WEB-010B — a new asset is asked over this form, which takes the one created.
+  const requestAsset = useAssetCreationRequest((state) => state.open);
+  const createAsset = useCallback(
+    (keyword: string) =>
+      requestAsset({ keyword, onCreated: (assetId) => handleChange("assetId", assetId) }),
+    [requestAsset, handleChange],
   );
 
   // F34 — the picker's entries by name.
@@ -149,7 +142,7 @@ export function AddTransactionPage() {
                 error={messageText(t, fieldErrors.asset)}
                 searchKeys={["name", "reference"]}
                 placeholder={t("transaction.form_asset_placeholder")}
-                onCreateNew={handleCreateNewAsset}
+                onCreateNew={createAsset}
                 createLabel={t("asset.create_new")}
               />
             )}

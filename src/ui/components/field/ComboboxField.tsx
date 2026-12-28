@@ -61,7 +61,7 @@ export function ComboboxField<T extends object>({
   onCreateNew,
   createLabel,
 }: ComboboxFieldProps<T>) {
-  const { query, setQuery, filteredItems } = useComboboxField(items, displayKey, searchKeys);
+  const { query, setQuery, filteredItems } = useComboboxField(items, displayKey, value, searchKeys);
 
   const labels = useMemo(
     () => new Map(items.map((item) => [String(item[idKey]), String(item[displayKey])])),

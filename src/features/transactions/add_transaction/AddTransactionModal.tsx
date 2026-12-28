@@ -1,6 +1,7 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { openAccounts } from "@/lib/accountChoices";
+import { useAssetCreationRequest } from "@/lib/assetCreationRequest";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
@@ -25,8 +26,6 @@ interface AddTransactionModalProps {
   prefillAssetId?: string;
   /** Pre-fill the account (TRX-011). */
   prefillAccountId?: string;
-  /** Called when the user wants to create a new asset not yet in the catalog. */
-  onCreateNewAsset?: (query: string) => void;
 }
 
 export function AddTransactionModal({
@@ -34,7 +33,6 @@ export function AddTransactionModal({
   onClose,
   prefillAssetId,
   prefillAccountId,
-  onCreateNewAsset,
 }: AddTransactionModalProps) {
   const { t, i18n } = useTranslation();
   useEffect(() => {
@@ -63,6 +61,14 @@ export function AddTransactionModal({
     prefillAccountId,
     onSubmitSuccess: onClose,
   });
+
+  // WEB-010A / WEB-010B — a new asset is asked over this form, which takes the one created.
+  const requestAsset = useAssetCreationRequest((state) => state.open);
+  const createAsset = useCallback(
+    (keyword: string) =>
+      requestAsset({ keyword, onCreated: (assetId) => handleChange("assetId", assetId) }),
+    [requestAsset, handleChange],
+  );
 
   const selectedAsset = assets.find((a) => a.id === formData.assetId);
 
@@ -137,8 +143,8 @@ export function AddTransactionModal({
             error={messageText(t, fieldErrors.asset)}
             searchKeys={["name", "reference"]}
             placeholder={t("transaction.form_asset_placeholder")}
-            onCreateNew={onCreateNewAsset}
-            createLabel={onCreateNewAsset ? t("asset.create_new") : undefined}
+            onCreateNew={createAsset}
+            createLabel={t("asset.create_new")}
           />
 
           {/* Date */}

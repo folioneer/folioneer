@@ -4,6 +4,8 @@ import { useAssetCreationRequest } from "@/lib/assetCreationRequest";
 import { AssetCreationMount } from "./AssetCreationMount";
 
 const onCreated = vi.fn();
+const { mockLookupAsset } = vi.hoisted(() => ({ mockLookupAsset: vi.fn() }));
+vi.mock("@/features/assets/gateway", () => ({ assetGateway: { lookupAsset: mockLookupAsset } }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn() } }));
 vi.mock("@/features/assets/add_asset/AddAsset", () => ({
   AddAssetModal: ({
@@ -13,7 +15,7 @@ vi.mock("@/features/assets/add_asset/AddAsset", () => ({
     onSuccess,
     onClose,
   }: {
-    prefill: { name: string };
+    prefill?: { name: string };
     kind: string;
     onKindChange: (kind: string) => void;
     onSuccess: (id: string) => void;
@@ -30,7 +32,7 @@ vi.mock("@/features/assets/add_asset/AddAsset", () => ({
           onClose();
         }}
       >
-        {prefill.name}
+        {prefill?.name}
       </button>
     </>
   ),
@@ -61,6 +63,19 @@ describe("AssetCreationMount", () => {
     render(<AssetCreationMount />);
     act(() => useAssetCreationRequest.getState().open({ prefill, onCreated }));
     act(() => screen.getByText("Exemple").click());
+    expect(onCreated).toHaveBeenCalledWith("created");
+    expect(useAssetCreationRequest.getState().request).toBeNull();
+  });
+
+  // WEB-010A, WEB-013 — a form's request opens the lookup on what was typed, not searched yet;
+  // filled in by hand, the asset starts with that name.
+  it("opens the lookup on the keyword typed, then the form with that name", () => {
+    render(<AssetCreationMount />);
+    act(() => useAssetCreationRequest.getState().open({ keyword: "Newco", onCreated }));
+    expect(document.getElementById("web-lookup-keyword-input")).toHaveValue("Newco");
+    expect(mockLookupAsset).not.toHaveBeenCalled();
+    fireEvent.click(document.getElementById("web-lookup-fill-manually") as HTMLElement);
+    act(() => screen.getByText("Newco").click());
     expect(onCreated).toHaveBeenCalledWith("created");
     expect(useAssetCreationRequest.getState().request).toBeNull();
   });

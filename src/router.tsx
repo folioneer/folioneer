@@ -29,12 +29,6 @@ const indexRoute = createRoute({
   path: "/",
   beforeLoad: () => {
     const path = getLastPath();
-    if (path === "/assets") {
-      throw redirect({
-        to: "/assets",
-        search: { createNew: undefined, returnPath: undefined },
-      });
-    }
     throw redirect({ to: path });
   },
 });
@@ -43,10 +37,6 @@ const assetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/assets",
   component: AssetManager,
-  validateSearch: (search: Record<string, unknown>) => ({
-    createNew: typeof search.createNew === "string" ? search.createNew : undefined,
-    returnPath: typeof search.returnPath === "string" ? search.returnPath : undefined,
-  }),
 });
 
 const accountsRoute = createRoute({
@@ -87,13 +77,7 @@ const transactionListRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/accounts/$accountId/transactions/$assetId",
   component: TransactionListPage,
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { pendingTransactionAssetId?: string; selectedAccountId?: string } => ({
-    pendingTransactionAssetId:
-      typeof search.pendingTransactionAssetId === "string"
-        ? search.pendingTransactionAssetId
-        : undefined,
+  validateSearch: (search: Record<string, unknown>): { selectedAccountId?: string } => ({
     // TXL-015 — the account the filter selected, when it differs from the route's: Back goes there.
     selectedAccountId:
       typeof search.selectedAccountId === "string" ? search.selectedAccountId : undefined,

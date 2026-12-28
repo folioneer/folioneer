@@ -56,10 +56,7 @@ export function useHeaderConfig(): HeaderConfig {
             params: { accountId: prefillAccountId },
           });
         } else {
-          navigate({
-            to: "/assets",
-            search: { createNew: undefined, returnPath: undefined },
-          });
+          navigate({ to: "/assets" });
         }
       },
     };

@@ -1,6 +1,6 @@
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
 import { isArchivedAccount } from "@/lib/accountChoices";
@@ -18,12 +18,6 @@ import { useTransactionList } from "./useTransactionList";
 export function TransactionListPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { accountId: routeAccountId, assetId: routeAssetId } = useParams({
-    from: "/accounts/$accountId/transactions/$assetId",
-  });
-  const { pendingTransactionAssetId } = useSearch({
-    from: "/accounts/$accountId/transactions/$assetId",
-  });
 
   useEffect(() => {
     logger.info("[TransactionListPage] mounted");
@@ -56,33 +50,6 @@ export function TransactionListPage() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [deletingTransactionId, setDeletingTransactionId] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [pendingAssetId, setPendingAssetId] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    if (pendingTransactionAssetId) {
-      setPendingAssetId(pendingTransactionAssetId);
-      setIsAddModalOpen(true);
-      navigate({
-        to: "/accounts/$accountId/transactions/$assetId",
-        params: { accountId: routeAccountId, assetId: routeAssetId },
-        search: { pendingTransactionAssetId: undefined },
-        replace: true,
-      });
-    }
-  }, [pendingTransactionAssetId, routeAccountId, routeAssetId, navigate]);
-
-  const handleCreateNewAsset = useCallback(
-    (query: string) => {
-      navigate({
-        to: "/assets",
-        search: {
-          createNew: query,
-          returnPath: `/accounts/${selectedAccountId}/transactions/${selectedAssetId ?? ""}`,
-        },
-      });
-    },
-    [navigate, selectedAccountId, selectedAssetId],
-  );
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-hidden py-2 px-2">
@@ -217,13 +184,9 @@ export function TransactionListPage() {
       {/* Add transaction modal — empty state CTA */}
       <AddTransactionModal
         isOpen={isAddModalOpen}
-        onClose={() => {
-          setIsAddModalOpen(false);
-          setPendingAssetId(undefined);
-        }}
+        onClose={() => setIsAddModalOpen(false)}
         prefillAccountId={selectedAccountId}
-        prefillAssetId={pendingAssetId ?? selectedAssetId ?? undefined}
-        onCreateNewAsset={handleCreateNewAsset}
+        prefillAssetId={selectedAssetId ?? undefined}
       />
     </div>
   );

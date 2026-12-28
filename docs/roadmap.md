@@ -18,16 +18,16 @@ This document maps every operation needed to cover the full lifecycle of a finan
 
 Manage the list of tradable instruments the user can reference in transactions.
 
-| Operation                 | Status  | Notes                                                                                                                                                                                |
-| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Create asset              | ✅ Done | Name, ticker, class, category, currency, risk level                                                                                                                                  |
-| Edit asset                | ✅ Done |                                                                                                                                                                                      |
-| Archive asset             | ✅ Done | Soft delete; preserves history                                                                                                                                                       |
-| Unarchive asset           | ✅ Done |                                                                                                                                                                                      |
-| Delete asset              | ✅ Done | Hard delete; only safe when no holdings exist                                                                                                                                        |
-| Archive eligibility guard | ✅ Done | Block archiving if `Holding.quantity > 0` (OQ-6) — `ArchiveAssetUseCase`                                                                                                             |
-| Delete eligibility guard  | ✅ Done | Block hard delete if any transaction exists for the asset                                                                                                                            |
-| Inline asset creation     | ✅ Done | From `/transactions/new`, `ComboboxField` `onCreateNew` navigates to `/assets?createNew=<query>&returnPath=...`; on success returns to `/transactions/new` with new asset pre-filled |
+| Operation                 | Status  | Notes                                                                                                                    |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Create asset              | ✅ Done | Name, ticker, class, category, currency, risk level                                                                      |
+| Edit asset                | ✅ Done |                                                                                                                          |
+| Archive asset             | ✅ Done | Soft delete; preserves history                                                                                           |
+| Unarchive asset           | ✅ Done |                                                                                                                          |
+| Delete asset              | ✅ Done | Hard delete; only safe when no holdings exist                                                                            |
+| Archive eligibility guard | ✅ Done | Block archiving if `Holding.quantity > 0` (OQ-6) — `ArchiveAssetUseCase`                                                 |
+| Delete eligibility guard  | ✅ Done | Block hard delete if any transaction exists for the asset                                                                |
+| Inline asset creation     | ✅ Done | A purchase asks for the asset over its own form, which keeps its values and takes the asset created (WEB-010A, WEB-010B) |
 
 Spec: `docs/spec/asset.md`
 

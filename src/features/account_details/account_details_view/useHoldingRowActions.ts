@@ -48,7 +48,6 @@ export function useViewTransactions(accountId: string, assetId: string) {
     navigate({
       to: "/accounts/$accountId/transactions/$assetId",
       params: { accountId, assetId },
-      search: { pendingTransactionAssetId: undefined },
     });
   }, [navigate, accountId, assetId]);
 }

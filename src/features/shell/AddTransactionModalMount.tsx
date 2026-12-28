@@ -1,4 +1,4 @@
-import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import { AddTransactionModal } from "@/features/transactions/add_transaction/AddTransactionModal";
 import { logger } from "@/lib/logger";
@@ -18,7 +18,6 @@ import { patchModalSearch } from "@/lib/modalSearch";
 export function AddTransactionModalMount() {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const navigate = useNavigate();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   useEffect(() => {
     logger.info("[AddTransactionModalMount] mounted");
@@ -37,21 +36,7 @@ export function AddTransactionModalMount() {
     );
   }, [navigate]);
 
-  const handleCreateNewAsset = useCallback(
-    (query: string) => {
-      navigate({ to: "/assets", search: { createNew: query, returnPath: pathname } });
-    },
-    [navigate, pathname],
-  );
-
   if (!active) return null;
 
-  return (
-    <AddTransactionModal
-      isOpen
-      onClose={handleClose}
-      prefillAccountId={prefillAccountId}
-      onCreateNewAsset={handleCreateNewAsset}
-    />
-  );
+  return <AddTransactionModal isOpen onClose={handleClose} prefillAccountId={prefillAccountId} />;
 }

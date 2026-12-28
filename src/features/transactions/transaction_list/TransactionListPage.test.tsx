@@ -12,8 +12,6 @@ const { mockNavigate, mockUseTransactionList, mockCancelTransaction, mockShowSna
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mockNavigate,
-  useParams: () => ({ accountId: "acc-1", assetId: "system-cash-eur" }),
-  useSearch: () => ({ pendingTransactionAssetId: undefined }),
 }));
 
 vi.mock("./useTransactionList", () => ({

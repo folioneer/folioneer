@@ -11,8 +11,8 @@ import { useWebLookupModal } from "./useWebLookupModal";
 interface WebLookupModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** When set (from URL `createNew` param), skips search and opens form directly. */
-  prefillName?: string;
+  /** WEB-010A — the lookup's keyword, and the name of the form filled in by hand (WEB-013). */
+  initialKeyword?: string;
   onSuccess?: (assetId: string) => void;
 }
 
@@ -20,7 +20,12 @@ interface WebLookupModalProps {
  * AST-040 — the "New asset" dialog: the kind first, then the lookup for a kind that starts
  * from it (WEB-010), or that kind's form.
  */
-export function WebLookupModal({ isOpen, onClose, prefillName, onSuccess }: WebLookupModalProps) {
+export function WebLookupModal({
+  isOpen,
+  onClose,
+  initialKeyword,
+  onSuccess,
+}: WebLookupModalProps) {
   const { t } = useTranslation();
   const {
     kind,
@@ -38,18 +43,17 @@ export function WebLookupModal({ isOpen, onClose, prefillName, onSuccess }: WebL
     fillManually,
     back,
     canGoBack,
-  } = useWebLookupModal();
+  } = useWebLookupModal(initialKeyword);
 
   useEffect(() => {
     logger.info("[WebLookupModal] mounted");
   }, []);
 
-  // Stable identity — only recreated when prefillName changes (WEB-010 URL shortcut)
   const namePrefill = useMemo<AssetLookupResult | undefined>(
     () =>
-      prefillName
+      initialKeyword
         ? {
-            name: prefillName,
+            name: initialKeyword,
             reference: null,
             isin: null,
             currency: null,
@@ -57,13 +61,12 @@ export function WebLookupModal({ isOpen, onClose, prefillName, onSuccess }: WebL
             exchange: null,
           }
         : undefined,
-    [prefillName],
+    [initialKeyword],
   );
 
   if (!isOpen) return null;
 
-  // URL-originated shortcut: a name is already known, so the form opens directly (WEB-010)
-  if (modalStep.step !== "search" || namePrefill) {
+  if (modalStep.step !== "search") {
     return (
       <AddAssetModal
         isOpen={isOpen}
