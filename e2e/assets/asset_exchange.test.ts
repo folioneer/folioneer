@@ -27,7 +27,7 @@ import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAssets } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAsset } from "../helpers/seed";
+import { assetIdOf, seedAsset } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Suite
@@ -85,10 +85,10 @@ describe("asset_exchange", () => {
     await $("#fab-add-account").waitForExist({ timeout: 10000 });
     await navigateToAssets();
 
+    const assetId = await assetIdOf(ASSET_NAME);
+
     // Open the Edit form for the newly created asset to verify exchange persisted.
-    const editBtn = await $(
-      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
-    );
+    const editBtn = await $(`#action-edit-asset-${assetId}`);
     await editBtn.waitForExist({ timeout: 10000 });
     await editBtn.click();
 
@@ -142,9 +142,7 @@ describe("asset_exchange", () => {
     await navigateToAssets();
 
     // Open Edit for the seeded asset.
-    const editBtn = await $(
-      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
-    );
+    const editBtn = await $(`#action-edit-asset-${assetId}`);
     await editBtn.waitForExist({ timeout: 10000 });
     await editBtn.click();
 
@@ -172,9 +170,7 @@ describe("asset_exchange", () => {
     await editForm.waitForExist({ timeout: 8000, reverse: true });
 
     // Reopen Edit and verify the new exchange is persisted.
-    const editBtnAfter = await $(
-      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
-    );
+    const editBtnAfter = await $(`#action-edit-asset-${assetId}`);
     await editBtnAfter.waitForExist({ timeout: 10000 });
     await editBtnAfter.click();
 
@@ -225,9 +221,7 @@ describe("asset_exchange", () => {
     await navigateToAssets();
 
     // Open Edit.
-    const editBtn = await $(
-      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
-    );
+    const editBtn = await $(`#action-edit-asset-${assetId}`);
     await editBtn.waitForExist({ timeout: 10000 });
     await editBtn.click();
 
@@ -255,9 +249,7 @@ describe("asset_exchange", () => {
     await editForm.waitForExist({ timeout: 8000, reverse: true });
 
     // Reopen Edit and verify exchange is cleared (picker value = "").
-    const editBtnAfter = await $(
-      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
-    );
+    const editBtnAfter = await $(`#action-edit-asset-${assetId}`);
     await editBtnAfter.waitForExist({ timeout: 10000 });
     await editBtnAfter.click();
 

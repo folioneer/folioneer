@@ -13,7 +13,7 @@ import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAssets } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAsset } from "../helpers/seed";
+import { assetIdOf, seedAsset } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Suite
@@ -69,12 +69,12 @@ describe("assets", () => {
     });
     await navigateToAssets();
 
-    // Use XPath for reliable text matching — WebdriverIO `*=` selector is flaky in WebKit.
-    const assetCell = await $(`//td[.//text()[normalize-space()="${ASSET_NAME}"]]`);
-    await assetCell.waitForExist({ timeout: 10000 });
+    const assetId = await assetIdOf(ASSET_NAME);
+    const assetRow = await $(`#asset-row-${assetId}`);
+    await assetRow.waitForExist({ timeout: 10000 });
     await captureScreen("assets-list");
     assert.ok(
-      await assetCell.isExisting(),
+      await assetRow.isExisting(),
       `Asset "${ASSET_NAME}" must appear in table after creation`,
     );
   });
@@ -97,10 +97,10 @@ describe("assets", () => {
     await confirmBtn.click();
 
     // Asset disappears from the active (default) list.
-    const assetCell = await $(`*=${ASSET_NAME}`);
-    await assetCell.waitForExist({ timeout: 8000, reverse: true });
+    const assetRow = await $(`#asset-row-${assetId}`);
+    await assetRow.waitForExist({ timeout: 8000, reverse: true });
     assert.ok(
-      !(await assetCell.isExisting()),
+      !(await assetRow.isExisting()),
       `Asset "${ASSET_NAME}" must be hidden from active list after archiving`,
     );
   });
@@ -130,9 +130,8 @@ describe("assets", () => {
     await showArchivedCheckbox.waitForExist({ timeout: 5000 });
     await showArchivedCheckbox.click();
 
-    // Use XPath for reliable text matching — WebdriverIO `*=` selector is flaky in WebKit.
-    const assetCell = await $(`//td[.//text()[normalize-space()="${ASSET_NAME}"]]`);
-    await assetCell.waitForExist({ timeout: 10000 });
+    const assetRow = await $(`#asset-row-${assetId}`);
+    await assetRow.waitForExist({ timeout: 10000 });
 
     const unarchiveBtn = await $(`#action-unarchive-asset-${assetId}`);
     await unarchiveBtn.waitForExist({ timeout: 5000 });
@@ -154,10 +153,10 @@ describe("assets", () => {
     );
     await showArchivedCheckboxAfter.waitForExist({ timeout: 5000 });
     await showArchivedCheckboxAfter.click();
-    const activeAssetCell = await $(`//td[.//text()[normalize-space()="${ASSET_NAME}"]]`);
-    await activeAssetCell.waitForExist({ timeout: 8000 });
+    const activeAssetRow = await $(`#asset-row-${assetId}`);
+    await activeAssetRow.waitForExist({ timeout: 8000 });
     assert.ok(
-      await activeAssetCell.isExisting(),
+      await activeAssetRow.isExisting(),
       `Asset "${ASSET_NAME}" must appear in active list after unarchiving`,
     );
   });
