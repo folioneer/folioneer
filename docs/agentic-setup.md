@@ -100,6 +100,12 @@ The pieces only this repository has: the tools of its build.
   `licence-allowlist.json`. Never: extends the allowlist.
 - `scripts/publish-release.sh` — the owner publishes the newest draft release, after
   checking its tag and release run, on a yes. Never: run by the agent, or without a terminal.
+- `.claude/skills/usage-review/` — before a release, the built application used by an agent that
+  does not know it, and its report for the owner. Never: files a finding, nor calls complete a
+  review with a journey not played.
+- `scripts/usage-review.py` — drives the application for that review (clicks, keys, pictures,
+  an AI agent's calls) and checks that its report covers every journey.
+  Never: reaches the owner's session, settings or data.
 - `scripts/mutants-report.py` — writes the mutation sweep's sticky issue from its shards'
   output and finds that issue. Never: counts a shard that measured nothing, nor calls
   complete a sweep with a shard stopped at its time limit.
