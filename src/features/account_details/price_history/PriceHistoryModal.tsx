@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarSync, Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AssetPrice, HoldingDetail } from "@/bindings";
@@ -14,6 +14,7 @@ import { PriceModal } from "../account_details_view/PriceModal";
 import { formatSource } from "../shared/presenter";
 import type { PriceableAsset } from "../shared/types";
 import { EditPriceForm } from "./EditPriceForm";
+import { PriceSourceChoice } from "./PriceSourceChoice";
 import { usePriceHistory } from "./usePriceHistory";
 
 interface PriceHistoryModalProps {
@@ -24,6 +25,12 @@ interface PriceHistoryModalProps {
   accountId: string;
   /** Active non-cash holdings selectable when adding a price. */
   priceableAssets: PriceableAsset[];
+  /** MKT-156 — price fetched or typed by hand; absent when nothing can be fetched (MKT-212). */
+  onTogglePriceRefreshBlocked?: (assetId: string, currentlyBlocked: boolean) => void;
+  /** MKT-190 — fills the history over the period held; absent when nothing can be fetched. */
+  onBackfillPriceHistory?: (assetId: string) => Promise<void>;
+  /** MKT-190 — true while this asset's history is filled. */
+  isBackfilling?: boolean;
 }
 
 export function PriceHistoryModal({
@@ -32,6 +39,9 @@ export function PriceHistoryModal({
   holding,
   accountId,
   priceableAssets,
+  onTogglePriceRefreshBlocked,
+  onBackfillPriceHistory,
+  isBackfilling = false,
 }: PriceHistoryModalProps) {
   const { t, i18n } = useTranslation();
   const showSnackbar = useSnackbar();
@@ -59,6 +69,12 @@ export function PriceHistoryModal({
     setShowAddPrice(false);
     refetch();
   }, [refetch]);
+
+  // MKT-190 — the prices written show once the history is filled.
+  const handleBackfill = useCallback(async () => {
+    await onBackfillPriceHistory?.(holding.asset_id);
+    refetch();
+  }, [onBackfillPriceHistory, holding.asset_id, refetch]);
 
   // MKT-086 — snackbar + refetch after successful edit
   const handleEditSuccess = useCallback(() => {
@@ -101,7 +117,19 @@ export function PriceHistoryModal({
         maxWidth="max-w-2xl"
         footer={
           /* MKT-075 — always-visible "Add price" action */
-          <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
+            {onBackfillPriceHistory && (
+              <Button
+                id="price-history-backfill"
+                variant="secondary"
+                size="sm"
+                icon={<CalendarSync size={14} />}
+                onClick={handleBackfill}
+                loading={isBackfilling}
+              >
+                {t("mkt.backfill.action")}
+              </Button>
+            )}
             <Button
               id="price-history-add"
               variant="primary"
@@ -114,6 +142,9 @@ export function PriceHistoryModal({
           </div>
         }
       >
+        {onTogglePriceRefreshBlocked && (
+          <PriceSourceChoice assetId={holding.asset_id} onToggle={onTogglePriceRefreshBlocked} />
+        )}
         {/* MKT-096 */}
         {deleteError && (
           <p

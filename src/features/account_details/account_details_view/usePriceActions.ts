@@ -22,7 +22,7 @@ export function usePriceActions({ accountId, isClosedToRecording }: PriceActions
   const showSnackbar = useSnackbar();
   const { t } = useTranslation();
 
-  // MKT-153/156/157 — toggle whether an asset's price is typed by hand. Calls the
+  // MKT-156/157 — toggle whether an asset's price is typed by hand. Calls the
   // block/unblock command, then re-reads the asset list (so the row's typed-by-hand
   // icon flips from the store, mirroring archive/unarchive) and confirms
   // with a snackbar. Errors surface via the snackbar's i18n pipeline.

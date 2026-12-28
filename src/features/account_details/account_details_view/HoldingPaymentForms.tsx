@@ -7,7 +7,8 @@ interface HoldingPaymentFormsProps {
   view: ReturnType<typeof useAccountDetailsView>;
 }
 
-/** The forms of what a holding pays, opened from the account's header. */
+/** The forms of what a holding pays, opened from the account's header or, for a dividend, from
+ * the holding that pays it (DIV-013). */
 export function HoldingPaymentForms({ accountId, view }: HoldingPaymentFormsProps) {
   return (
     <>
@@ -19,6 +20,7 @@ export function HoldingPaymentForms({ accountId, view }: HoldingPaymentFormsProp
           accountId={accountId}
           accountCurrency={view.accountCurrency}
           heldAssets={view.payingAssets}
+          initialAssetId={view.dividendAssetId}
           onSubmitSuccess={view.handleDividendSuccess}
           onRecorded={view.handleDividendRecorded}
         />

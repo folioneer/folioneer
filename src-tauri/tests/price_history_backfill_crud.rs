@@ -441,6 +441,41 @@ async fn mkt_196_a_backfill_is_refused_before_any_request() {
     assert!(ctx.provider.split_requests().is_empty());
 }
 
+/// MKT-S13, MKT-152 — a price typed by hand stays the user's: filling its history is refused, no
+/// price added, while the user still records, corrects and removes one.
+#[tokio::test]
+async fn mkt_s13_the_history_of_a_price_typed_by_hand_is_not_filled() {
+    let ctx = build_ctx("2024-01-10", "2024-06-30", ScriptedProvider::default()).await;
+    let (account, asset) = (ctx.account_id.as_str(), ctx.asset_id.as_str());
+    let assets = &ctx.asset_service;
+    let day = date("2024-03-01");
+    assets
+        .block_price_refresh(asset)
+        .await
+        .expect("typed by hand");
+
+    assert_eq!(ctx.refusal(account, asset).await, "PriceRefreshBlocked");
+    let prices = assets.get_asset_prices(asset).await.expect("prices");
+    assert!(prices.is_empty(), "no price may be added, got {prices:?}");
+    assert_eq!(ctx.provider.windows(), []);
+
+    assets
+        .record_asset_price(asset, day, 12.5)
+        .await
+        .expect("mkt_152: recorded");
+    assets
+        .update_asset_price(asset, day, day, 13.0)
+        .await
+        .expect("mkt_152: corrected");
+    let prices = assets.get_asset_prices(asset).await.expect("prices");
+    let recorded: Vec<i64> = prices.iter().map(|price| price.price).collect();
+    assert_eq!(recorded, [13_000_000]);
+    assets
+        .delete_asset_price(asset, day)
+        .await
+        .expect("mkt_152: removed");
+}
+
 /// MKT-196 — a symbol the provider does not know, and a known one served no close over a held
 /// period of a week or more, are refused as unresolvable: nothing is recorded, no split read.
 #[tokio::test]

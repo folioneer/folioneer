@@ -74,11 +74,10 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
     navigateMock.mockClear();
   });
 
-  it("renders the current price and the source + staleness sub-line", () => {
+  it("mkt_140, mkt_142 shows the current price, its source and its age on hover", () => {
     renderInTable(baseRow);
-    expect(screen.getByText("150.00")).toBeInTheDocument();
-    expect(screen.getByText("mkt.source_yahoo")).toBeInTheDocument();
-    expect(screen.getByText("mkt.staleness_today")).toBeInTheDocument();
+    const price = screen.getByTitle("mkt.source_yahoo · mkt.staleness_today");
+    expect(price).toHaveTextContent("150.00");
   });
 
   // ACD-052 — weight % cell renders after the current value
@@ -107,170 +106,6 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
     expect(container.querySelector("#holding-fee-rate-asset-1")).toBeNull();
   });
 
-  // WOF-050 — the write-off action opens the form with the holding's figures; the
-  // read-only view and an archived asset have none.
-  it("offers the write-off action with the holding's figures", () => {
-    const onWriteOff = vi.fn();
-    const row = (readOnly: boolean) => (
-      <table>
-        <tbody>
-          <HoldingRow
-            row={baseRow}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onWriteOff={onWriteOff}
-            onPriceHistory={vi.fn()}
-            readOnly={readOnly}
-          />
-        </tbody>
-      </table>
-    );
-    const live = render(row(false));
-    fireEvent.click(live.container.querySelector("#action-write-off-asset-1") as Element);
-    expect(onWriteOff).toHaveBeenCalledWith({
-      assetId: "asset-1",
-      assetName: "Apple Inc",
-      assetReference: "AAPL",
-      heldQuantity: "2",
-      averagePriceMicro: 100_000_000,
-    });
-    live.unmount();
-    const readOnly = render(row(true));
-    expect(readOnly.container.querySelector("#action-write-off-asset-1")).toBeNull();
-    readOnly.unmount();
-    useAppStore.setState({
-      assets: [{ id: "asset-1", is_archived: true } as Asset],
-      accounts: [],
-    });
-    const archived = render(row(false));
-    expect(archived.container.querySelector("#action-write-off-asset-1")).toBeNull();
-  });
-
-  // TRF-050 — the transfer action opens the form with the holding and the sending account;
-  // with no other account, or for an archived asset, there is none.
-  it("offers the transfer action while another account exists", () => {
-    const onTransfer = vi.fn();
-    const row = () => (
-      <table>
-        <tbody>
-          <HoldingRow
-            row={baseRow}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onTransfer={onTransfer}
-            onPriceHistory={vi.fn()}
-          />
-        </tbody>
-      </table>
-    );
-    const accounts = [
-      { id: "account-1", name: "Broker", currency: "EUR" },
-      { id: "account-2", name: "Wallet", currency: "USD" },
-    ] as never;
-    useAppStore.setState({ assets: [], accounts });
-    const live = render(row());
-    fireEvent.click(live.container.querySelector("#action-transfer-asset-1") as Element);
-    expect(onTransfer).toHaveBeenCalledWith({
-      assetId: "asset-1",
-      assetName: "Apple Inc",
-      assetReference: "AAPL",
-      heldQuantity: "2",
-      averagePriceMicro: 100_000_000,
-      accountName: "Broker",
-      accountCurrency: "EUR",
-    });
-    live.unmount();
-    useAppStore.setState({ assets: [], accounts: [accounts[0]] as never });
-    const alone = render(row());
-    expect(alone.container.querySelector("#action-transfer-asset-1")).toBeNull();
-    alone.unmount();
-    useAppStore.setState({ assets: [{ id: "asset-1", is_archived: true } as Asset], accounts });
-    const archived = render(row());
-    expect(archived.container.querySelector("#action-transfer-asset-1")).toBeNull();
-  });
-
-  // window.md § cash-transfer-form — the Cash row's transfer action opens the form with the
-  // cash held and the sending account; with no other account, no cash held, or in the read-only
-  // view, there is none.
-  it("offers the cash transfer while another account exists and cash is held", () => {
-    const onTransferCash = vi.fn();
-    const cash = { ...baseRow, assetId: "system-cash-eur", isCash: true, heldQuantity: "500" };
-    const row = (held: string, readOnly = false) => (
-      <table>
-        <tbody>
-          <HoldingRow
-            row={{ ...cash, heldQuantity: held }}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onTransferCash={onTransferCash}
-            onPriceHistory={vi.fn()}
-            readOnly={readOnly}
-          />
-        </tbody>
-      </table>
-    );
-    const accounts = [
-      { id: "account-1", name: "Broker", currency: "EUR" },
-      { id: "account-2", name: "Savings", currency: "EUR" },
-    ] as never;
-    useAppStore.setState({ assets: [], accounts });
-    const live = render(row("500"));
-    fireEvent.click(
-      live.container.querySelector("#action-transfer-cash-system-cash-eur") as Element,
-    );
-    expect(onTransferCash).toHaveBeenCalledWith({
-      heldCash: "500",
-      accountName: "Broker",
-      accountCurrency: "EUR",
-    });
-    live.unmount();
-    const empty = render(row("0"));
-    expect(empty.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
-    empty.unmount();
-    const readOnly = render(row("500", true));
-    expect(readOnly.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
-    readOnly.unmount();
-    useAppStore.setState({ assets: [], accounts: [accounts[0]] as never });
-    const alone = render(row("500"));
-    expect(alone.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
-  });
-
-  // #521 (window.md § share-exchange-form) — the exchange action, after Transfer, with its
-  // tooltip; none on an archived asset.
-  it("opens the share exchange form from the holding's row", () => {
-    const onShareExchange = vi.fn();
-    const row = () => (
-      <table>
-        <tbody>
-          <HoldingRow
-            row={baseRow}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onShareExchange={onShareExchange}
-            onPriceHistory={vi.fn()}
-          />
-        </tbody>
-      </table>
-    );
-    const accounts = [{ id: "account-1", name: "Broker", currency: "EUR" }] as never;
-    useAppStore.setState({ assets: [], accounts });
-    const live = render(row());
-    const action = live.container.querySelector("#action-share-exchange-asset-1") as Element;
-    expect(action.getAttribute("aria-label")).toBe("share_exchange.action");
-    fireEvent.click(action);
-    expect(onShareExchange).toHaveBeenCalledWith(
-      expect.objectContaining({ assetId: "asset-1", accountCurrency: "EUR" }),
-    );
-    live.unmount();
-    useAppStore.setState({ assets: [{ id: "asset-1", is_archived: true } as Asset], accounts });
-    const archived = render(row());
-    expect(archived.container.querySelector("#action-share-exchange-asset-1")).toBeNull();
-  });
-
   // WOF-059 — the lost part of the realized P&L shows under it only when there is one.
   it("shows the lost amount under the realized P&L when there is one", () => {
     const none = renderInTable(baseRow);
@@ -280,30 +115,6 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
     expect(lost.container.querySelector("#holding-realized-lost-asset-1")?.textContent).toBe(
       "account_details.realized_lost",
     );
-  });
-
-  // FEE-011 — the row offers "Manage fee" only when it is given a handler (the view gives
-  // none when the account's parameter is off, FEE-076: AccountDetailsView.test.tsx)
-  it("offers the Manage fee action only when a handler is given", () => {
-    const row = (onManageFee?: () => void) => (
-      <table>
-        <tbody>
-          <HoldingRow
-            row={baseRow}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onPriceHistory={vi.fn()}
-            onManageFee={onManageFee}
-          />
-        </tbody>
-      </table>
-    );
-    const off = render(row());
-    expect(off.container.querySelector("#action-manage-fee-asset-1")).toBeNull();
-    off.unmount();
-    const on = render(row(vi.fn()));
-    expect(on.container.querySelector("#action-manage-fee-asset-1")).not.toBeNull();
   });
 
   // FEE-076 — the fees cell is absent when the account has the mechanism disabled
@@ -342,8 +153,7 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
     });
     expect(screen.getByText("mkt.price_state.missing_ticker")).toBeInTheDocument();
     // No source or staleness when there's no price
-    expect(screen.queryByText("mkt.source_yahoo")).not.toBeInTheDocument();
-    expect(screen.queryByText("mkt.staleness_today")).not.toBeInTheDocument();
+    expect(document.getElementById("holding-price-source-asset-1")).toBeNull();
   });
 
   it("renders 'No price available' diagnostic when reference present but no price (MKT-032)", () => {
@@ -354,8 +164,7 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
       sourceLabel: null,
     });
     expect(screen.getByText("mkt.price_state.no_price_available")).toBeInTheDocument();
-    expect(screen.queryByText("mkt.source_yahoo")).not.toBeInTheDocument();
-    expect(screen.queryByText("mkt.staleness_today")).not.toBeInTheDocument();
+    expect(document.getElementById("holding-price-source-asset-1")).toBeNull();
   });
 
   it("'Missing ticker' is a clickable button with stable id (MKT-032 / E1)", () => {
@@ -400,6 +209,22 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
     });
     expect(screen.queryByRole("button", { name: "mkt.price_state.no_price_available" })).toBeNull();
     expect(screen.queryByRole("link", { name: "mkt.price_state.no_price_available" })).toBeNull();
+  });
+});
+
+describe("HoldingRow — a price typed by hand (MKT-158)", () => {
+  it.each([
+    [true, "says so beside the price"],
+    [false, "says nothing when it is fetched"],
+  ])("typed by hand: %s — %s", (typedByHand) => {
+    useAppStore.setState({
+      assets: [{ id: "asset-1", price_refresh_blocked: typedByHand } as Asset],
+      accounts: [],
+    });
+    renderInTable(baseRow);
+    expect(screen.getByText("150.00")).toBeInTheDocument();
+    const mark = document.getElementById("holding-price-typed-by-hand-asset-1");
+    expect(mark !== null).toBe(typedByHand);
   });
 });
 
@@ -473,121 +298,6 @@ describe("HoldingRow — double-click opens Edit Asset modal", () => {
   });
 });
 
-// MKT-153/156 — the typed-by-hand toggle on the holding row (TODO-109).
-describe("HoldingRow — price typed by hand toggle", () => {
-  const renderWithToggle = (
-    row: HoldingRowViewModel,
-    onTogglePriceRefreshBlocked: (assetId: string, currentlyBlocked: boolean) => void,
-  ) =>
-    render(
-      <table>
-        <tbody>
-          <HoldingRow
-            row={row}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onPriceHistory={vi.fn()}
-            onTogglePriceRefreshBlocked={onTogglePriceRefreshBlocked}
-          />
-        </tbody>
-      </table>,
-    );
-
-  beforeEach(() => {
-    useAppStore.setState({ assets: [], accounts: [] });
-  });
-
-  it("offers to type the price by hand and calls the handler with currentlyBlocked=false when the price is fetched", () => {
-    useAppStore.setState({
-      assets: [
-        { id: "asset-1", is_archived: false, price_refresh_blocked: false, currency: "USD" },
-      ] as unknown as Asset[],
-      accounts: [],
-    });
-    const toggle = vi.fn();
-    renderWithToggle(baseRow, toggle);
-    const button = screen.getByRole("button", { name: "mkt.typed_by_hand.action_type_by_hand" });
-    expect(button.id).toBe("action-toggle-price-refresh-asset-1");
-    fireEvent.click(button);
-    expect(toggle).toHaveBeenCalledWith("asset-1", false);
-  });
-
-  it("offers to fetch the price automatically and calls the handler with currentlyBlocked=true when the price is typed by hand", () => {
-    useAppStore.setState({
-      assets: [
-        { id: "asset-1", is_archived: false, price_refresh_blocked: true, currency: "USD" },
-      ] as unknown as Asset[],
-      accounts: [],
-    });
-    const toggle = vi.fn();
-    renderWithToggle(baseRow, toggle);
-    const button = screen.getByRole("button", {
-      name: "mkt.typed_by_hand.action_fetch_automatically",
-    });
-    fireEvent.click(button);
-    expect(toggle).toHaveBeenCalledWith("asset-1", true);
-  });
-
-  it("says under the price that it is typed by hand, only when it is (TODO-109)", () => {
-    useAppStore.setState({
-      assets: [
-        { id: "asset-1", is_archived: false, price_refresh_blocked: true, currency: "USD" },
-      ] as unknown as Asset[],
-      accounts: [],
-    });
-    const { unmount } = renderWithToggle(baseRow, vi.fn());
-    expect(document.getElementById("holding-price-typed-by-hand-asset-1")).toHaveTextContent(
-      "mkt.typed_by_hand.row_label",
-    );
-    unmount();
-    useAppStore.setState({
-      assets: [
-        { id: "asset-1", is_archived: false, price_refresh_blocked: false, currency: "USD" },
-      ] as unknown as Asset[],
-      accounts: [],
-    });
-    renderWithToggle(baseRow, vi.fn());
-    expect(document.getElementById("holding-price-typed-by-hand-asset-1")).toBeNull();
-  });
-
-  it("says the price is typed by hand under the diagnostic when there is no price (MKT-158)", () => {
-    useAppStore.setState({
-      assets: [
-        { id: "asset-1", is_archived: false, price_refresh_blocked: true, currency: "USD" },
-      ] as unknown as Asset[],
-      accounts: [],
-    });
-    renderWithToggle({ ...baseRow, currentPrice: { kind: "no_price_available" } }, vi.fn());
-    expect(screen.getByText("mkt.price_state.no_price_available")).toBeInTheDocument();
-    expect(document.getElementById("holding-price-typed-by-hand-asset-1")).toHaveTextContent(
-      "mkt.typed_by_hand.row_label",
-    );
-  });
-
-  it("omits the toggle entirely when no handler is provided", () => {
-    render(
-      <table>
-        <tbody>
-          <HoldingRow
-            row={baseRow}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onPriceHistory={vi.fn()}
-          />
-        </tbody>
-      </table>,
-    );
-    expect(
-      screen.queryByRole("button", { name: "mkt.typed_by_hand.action_type_by_hand" }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "mkt.typed_by_hand.action_fetch_automatically" }),
-    ).toBeNull();
-  });
-});
-
 describe("HoldingRow — outdated price (MKT-207)", () => {
   beforeEach(() => {
     useAppStore.setState({ assets: [], accounts: [] });
@@ -601,77 +311,7 @@ describe("HoldingRow — outdated price (MKT-207)", () => {
     unmount();
     renderInTable({ ...baseRow, priceOutdated: false });
     expect(document.getElementById("holding-price-outdated-asset-1")).toBeNull();
-    expect(screen.getByText("mkt.staleness_today")).toBeInTheDocument();
-  });
-});
-
-describe("HoldingRow — price history backfill (MKT-190)", () => {
-  const renderWithBackfill = ({
-    row = baseRow,
-    onBackfillPriceHistory,
-    isBackfillingPriceHistory,
-    readOnly,
-  }: {
-    row?: HoldingRowViewModel;
-    onBackfillPriceHistory?: (assetId: string) => void;
-    isBackfillingPriceHistory?: boolean;
-    readOnly?: boolean;
-  }) =>
-    render(
-      <table>
-        <tbody>
-          <HoldingRow
-            row={row}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onPriceHistory={vi.fn()}
-            onBackfillPriceHistory={onBackfillPriceHistory}
-            isBackfillingPriceHistory={isBackfillingPriceHistory}
-            readOnly={readOnly}
-          />
-        </tbody>
-      </table>,
-    );
-
-  beforeEach(() => {
-    useAppStore.setState({ assets: [], accounts: [] });
-    navigateMock.mockClear();
-  });
-
-  it("calls the handler with the asset id from the button placed right after Price history", () => {
-    const onBackfill = vi.fn();
-    renderWithBackfill({ onBackfillPriceHistory: onBackfill });
-    const button = document.querySelector("#action-backfill-price-history-asset-1");
-    expect(button).toBeInTheDocument();
-    expect(button?.getAttribute("aria-label")).toBe("mkt.backfill.action");
-    expect(button?.previousElementSibling?.id).toBe("action-price-history-asset-1");
-    fireEvent.click(button as Element);
-    expect(onBackfill).toHaveBeenCalledWith("asset-1");
-  });
-
-  it("disables the button while the backfill runs", () => {
-    renderWithBackfill({ onBackfillPriceHistory: vi.fn(), isBackfillingPriceHistory: true });
-    expect(document.querySelector("#action-backfill-price-history-asset-1")).toBeDisabled();
-  });
-
-  // WOF-050 — the Cash Holding row has no write-off action.
-  it("renders no write-off action on the cash row", () => {
-    renderInTable({ ...baseRow, isCash: true, assetName: "Cash", assetReference: "EUR" });
-    expect(document.querySelector("#action-write-off-asset-1")).toBeNull();
-  });
-
-  it("renders no button on the cash row", () => {
-    renderWithBackfill({
-      row: { ...baseRow, isCash: true, assetName: "Cash", assetReference: "EUR" },
-      onBackfillPriceHistory: vi.fn(),
-    });
-    expect(document.querySelector("#action-backfill-price-history-asset-1")).toBeNull();
-  });
-
-  it("renders no button where nothing is recorded", () => {
-    renderWithBackfill({ onBackfillPriceHistory: vi.fn(), readOnly: true });
-    expect(document.querySelector("#action-backfill-price-history-asset-1")).toBeNull();
+    expect(screen.getByTitle(/mkt.staleness_today$/)).toBeInTheDocument();
   });
 });
 
@@ -961,18 +601,6 @@ describe("HoldingRow — management fees column + action (FEE-052/011)", () => {
     const cell = document.querySelector("#holding-management-fees-asset-1");
     expect(cell).toHaveTextContent("12.34");
   });
-
-  it("opens the fee-schedule modal with asset id + name on manage-fee click (FEE-011)", () => {
-    const onManageFee = vi.fn();
-    renderWithManageFee(baseRow, onManageFee);
-    fireEvent.click(document.querySelector("#action-manage-fee-asset-1")!);
-    expect(onManageFee).toHaveBeenCalledWith("asset-1", "Apple Inc");
-  });
-
-  it("hides the manage-fee action where nothing is recorded", () => {
-    renderWithManageFee(baseRow, vi.fn(), true);
-    expect(document.querySelector("#action-manage-fee-asset-1")).toBeNull();
-  });
 });
 
 describe("HoldingRow — performance since the start (MKT-035, ACD-059)", () => {
@@ -992,148 +620,32 @@ describe("HoldingRow — performance since the start (MKT-035, ACD-059)", () => 
   });
 });
 
-// SPL-061 — Split action on the holding row (non-cash active rows; hidden for
-// archived assets and where nothing is recorded).
-describe("HoldingRow — split action (SPL-061)", () => {
-  const renderWithSplit = (
-    row: HoldingRowViewModel,
-    onSplit: (assetId: string) => void,
-    readOnly = false,
-  ) =>
-    render(
-      <table>
-        <tbody>
-          <HoldingRow
-            row={row}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onPriceHistory={vi.fn()}
-            onSplit={onSplit}
-            readOnly={readOnly}
-          />
-        </tbody>
-      </table>,
-    );
-
+describe("HoldingRow — its first cells", () => {
   beforeEach(() => {
     useAppStore.setState({ assets: [], accounts: [] });
   });
 
-  it("renders the split button with its stable id and calls onSplit with the asset id", () => {
-    const onSplit = vi.fn();
-    renderWithSplit(baseRow, onSplit);
-    const button = screen.getByRole("button", { name: "transaction.action_split" });
-    expect(button.id).toBe("action-split-asset-1");
-    fireEvent.click(button);
-    expect(onSplit).toHaveBeenCalledWith("asset-1");
-  });
-
-  it("hides the split button when the asset is archived", () => {
-    useAppStore.setState({
-      assets: [{ id: "asset-1", is_archived: true, currency: "USD" }] as unknown as Asset[],
-      accounts: [],
-    });
-    renderWithSplit(baseRow, vi.fn());
-    expect(document.querySelector("#action-split-asset-1")).toBeNull();
-  });
-
-  it("hides the split button where nothing is recorded", () => {
-    renderWithSplit(baseRow, vi.fn(), true);
-    expect(document.querySelector("#action-split-asset-1")).toBeNull();
-  });
-
-  it("does not render the split button on the cash row", () => {
-    const cashRow: HoldingRowViewModel = {
-      ...baseRow,
-      assetId: "system-cash-eur",
-      assetReference: "EUR",
-      isCash: true,
-    };
-    renderWithSplit(cashRow, vi.fn());
-    expect(document.querySelector("#action-split-system-cash-eur")).toBeNull();
-  });
-
-  // FRA-010 — a fraction sold for cash is recorded on its own from the row, where Split is.
-  it("renders the fraction button after Split and calls onFraction with the asset id", () => {
-    const onFraction = vi.fn();
-    render(
-      <table>
-        <tbody>
-          <HoldingRow
-            row={baseRow}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onPriceHistory={vi.fn()}
-            onSplit={vi.fn()}
-            onFraction={onFraction}
-          />
-        </tbody>
-      </table>,
-    );
-    const button = screen.getByRole("button", { name: "fraction.action" });
-    expect(button.id).toBe("action-fraction-asset-1");
-    expect(button.previousElementSibling?.id).toBe("action-split-asset-1");
-    fireEvent.click(button);
-    expect(onFraction).toHaveBeenCalledWith("asset-1");
-  });
-
-  it("hides the fraction button for an archived asset, the cash row and where nothing is recorded", () => {
-    const renderWithFraction = (row: HoldingRowViewModel, readOnly = false) =>
-      render(
-        <table>
-          <tbody>
-            <HoldingRow
-              row={row}
-              accountId="account-1"
-              onBuy={vi.fn()}
-              onSell={vi.fn()}
-              onPriceHistory={vi.fn()}
-              onFraction={vi.fn()}
-              readOnly={readOnly}
-            />
-          </tbody>
-        </table>,
-      );
-    renderWithFraction(baseRow, true);
-    expect(document.querySelector("#action-fraction-asset-1")).toBeNull();
-    renderWithFraction({
-      ...baseRow,
-      assetId: "system-cash-eur",
-      assetReference: "EUR",
-      isCash: true,
-    });
-    expect(document.querySelector("#action-fraction-system-cash-eur")).toBeNull();
-    useAppStore.setState({
-      assets: [{ id: "asset-1", is_archived: true, currency: "USD" }] as unknown as Asset[],
-      accounts: [],
-    });
-    renderWithFraction(baseRow);
-    expect(document.querySelector("#action-fraction-asset-1")).toBeNull();
-  });
-
-  // TODO-005 — the actions come first on the asset line, before the asset name, and
-  // their buttons fill two rows.
-  it("TODO-005 puts the asset line's actions in the first cell, before the asset, on two rows", () => {
+  // TODO-005 — the actions come first on the asset line, before the asset name,
+  // their buttons on one line (#1528).
+  it("TODO-005 puts the asset line's actions in the first cell, before the asset, on one line", () => {
     renderInTable(baseRow);
     const actionsCell = document.querySelector("tr > td:first-child");
     const assetCell = document.querySelector("tr > td:nth-child(2)");
     expect(actionsCell?.querySelector("#action-buy-asset-1")).toBeInTheDocument();
     expect(actionsCell?.querySelector("#action-view-transactions-asset-1")).toBeInTheDocument();
     expect(assetCell).toHaveTextContent("Apple Inc");
-    expect(actionsCell?.firstElementChild).toHaveClass("grid-rows-2", "grid-flow-col");
+    expect(actionsCell?.firstElementChild).toHaveClass("flex");
   });
 
   // TODO-005 — the cash line follows the same order: deposit, withdrawal and history first.
-  it("TODO-005 puts the cash line's actions in the first cell, before the asset, on two rows", () => {
+  it("TODO-005 puts the cash line's actions in the first cell, before the asset, on one line", () => {
     renderInTable({ ...baseRow, isCash: true, assetName: "Cash", assetReference: "EUR" });
     const actionsCell = document.querySelector("tr > td:first-child");
     const assetCell = document.querySelector("tr > td:nth-child(2)");
     expect(actionsCell?.querySelector("#action-record-deposit-asset-1")).toBeInTheDocument();
     expect(actionsCell?.querySelector("#action-view-transactions-asset-1")).toBeInTheDocument();
     expect(assetCell).toHaveTextContent("Cash");
-    expect(actionsCell?.firstElementChild).toHaveClass("grid-rows-2", "grid-flow-col");
+    expect(actionsCell?.firstElementChild).toHaveClass("flex");
   });
 
   // TODO-001 — jsdom has no layout: these assert the pinning classes; the scrolling
@@ -1146,7 +658,7 @@ describe("HoldingRow — split action (SPL-061)", () => {
     const assetCell = document.querySelector("tr > td:nth-child(2)");
     expect(actionsCell?.querySelector("#action-buy-asset-1")).toBeInTheDocument();
     expect(actionsCell).toHaveClass("sticky", "left-0", "bg-m3-surface-container-low");
-    expect(assetCell).toHaveClass("sticky", "left-[260px]", "bg-m3-surface-container-low");
+    expect(assetCell).toHaveClass("sticky", "left-[148px]", "bg-m3-surface-container-low");
     expect(document.querySelector("tr > td:nth-child(3)")).not.toHaveClass("sticky");
   });
 
@@ -1156,139 +668,8 @@ describe("HoldingRow — split action (SPL-061)", () => {
     const assetCell = document.querySelector("tr > td:nth-child(2)");
     expect(actionsCell?.querySelector("#action-record-deposit-asset-1")).toBeInTheDocument();
     expect(actionsCell).toHaveClass("sticky", "left-0");
-    expect(assetCell).toHaveClass("sticky", "left-[260px]");
+    expect(assetCell).toHaveClass("sticky", "left-[148px]");
     expect(document.querySelector("tr > td:nth-child(3)")).not.toHaveClass("sticky");
-  });
-});
-
-describe("HoldingRow — an unrecorded split (MKT-233)", () => {
-  beforeEach(() => {
-    useAppStore.setState({ assets: [], accounts: [] });
-    navigateMock.mockClear();
-  });
-
-  const withSplits: HoldingRowViewModel = {
-    ...baseRow,
-    unrecordedSplits: [
-      { date: "2022-07-18", new: 20, old: 1 },
-      { date: "2024-03-04", new: 1, old: 10 },
-    ],
-  };
-
-  const renderWithSplit = (
-    row: HoldingRowViewModel,
-    onSplit = vi.fn(),
-    readOnly = false,
-    onSplitMark = vi.fn(),
-  ) =>
-    render(
-      <table>
-        <tbody>
-          <HoldingRow
-            row={row}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onPriceHistory={vi.fn()}
-            onSplit={onSplit}
-            onSplitMark={onSplitMark}
-            readOnly={readOnly}
-          />
-        </tbody>
-      </table>,
-    );
-
-  it("says each unrecorded split under the asset name", () => {
-    renderWithSplit(withSplits);
-    expect(document.getElementById("holding-unrecorded-split-asset-1-2022-07-18")).toBeTruthy();
-    expect(document.getElementById("holding-unrecorded-split-asset-1-2024-03-04")).toBeTruthy();
-  });
-
-  it("opens the split form filled with the split's date and ratio", () => {
-    const onSplit = vi.fn();
-    renderWithSplit(withSplits, onSplit);
-    const record = document.getElementById("action-record-unrecorded-split-asset-1-2024-03-04");
-    if (!record) throw new Error("the record action is missing");
-    fireEvent.click(record);
-    expect(onSplit).toHaveBeenCalledWith("asset-1", { date: "2024-03-04", new: 1, old: 10 });
-  });
-
-  it("says nothing without an unrecorded split", () => {
-    renderWithSplit(baseRow);
-    expect(document.querySelector("[id^='holding-unrecorded-split-']")).toBeNull();
-  });
-
-  it("keeps the line but offers no shortcut where nothing is recorded", () => {
-    renderWithSplit(withSplits, vi.fn(), true);
-    expect(document.getElementById("holding-unrecorded-split-asset-1-2022-07-18")).toBeTruthy();
-    expect(document.querySelector("[id^='action-record-unrecorded-split-']")).toBeNull();
-    expect(document.querySelector("[id^='action-dismiss-unrecorded-split-']")).toBeNull();
-  });
-
-  // Mock #878, MKT-235 — the warning's second way out.
-  it("marks the split of its own line as handled", () => {
-    const onSplitMark = vi.fn();
-    renderWithSplit(withSplits, vi.fn(), false, onSplitMark);
-    const mark = document.getElementById("action-dismiss-unrecorded-split-asset-1-2024-03-04");
-    if (!mark) throw new Error("the mark action is missing");
-    fireEvent.click(mark);
-    expect(onSplitMark).toHaveBeenCalledWith("asset-1", "2024-03-04");
-  });
-
-  it("names each action by the sentence of its own warning", () => {
-    renderWithSplit(withSplits);
-    for (const action of ["action-record", "action-dismiss"]) {
-      const link = document.getElementById(`${action}-unrecorded-split-asset-1-2024-03-04`);
-      const described = link?.getAttribute("aria-describedby") ?? "";
-      expect(described).toBe("holding-unrecorded-split-label-asset-1-2024-03-04");
-      expect(document.getElementById(described)).toHaveTextContent(
-        "mkt.unrecorded_split.row_label",
-      );
-    }
-  });
-
-  // Mock #878 — the mark follows the split action: an archived asset offers neither.
-  it("keeps the line but offers neither action on an archived asset", () => {
-    useAppStore.setState({
-      assets: [{ id: "asset-1", is_archived: true } as Asset],
-      accounts: [],
-    });
-    renderWithSplit(withSplits);
-    expect(document.getElementById("holding-unrecorded-split-asset-1-2022-07-18")).toBeTruthy();
-    expect(document.querySelector("[id^='action-record-unrecorded-split-']")).toBeNull();
-    expect(document.querySelector("[id^='action-dismiss-unrecorded-split-']")).toBeNull();
-  });
-});
-
-describe("HoldingRow — lots (#515, the validated mock)", () => {
-  beforeEach(() => {
-    useAppStore.setState({ assets: [], accounts: [] });
-  });
-
-  // The Lots action shows only when the account offers lots, and opens this holding's.
-  it("offers the holding's lots only when the account has them", () => {
-    const onLots = vi.fn();
-    const { container, unmount } = render(
-      <table>
-        <tbody>
-          <HoldingRow
-            row={baseRow}
-            accountId="account-1"
-            onBuy={vi.fn()}
-            onSell={vi.fn()}
-            onPriceHistory={vi.fn()}
-            onLots={onLots}
-          />
-        </tbody>
-      </table>,
-    );
-    const action = container.querySelector("#action-lots-asset-1");
-    expect(action).not.toBeNull();
-    fireEvent.click(action as Element);
-    expect(onLots).toHaveBeenCalledWith("asset-1");
-    unmount();
-    const { container: without } = renderInTable(baseRow);
-    expect(without.querySelector("#action-lots-asset-1")).toBeNull();
   });
 });
 

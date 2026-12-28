@@ -732,7 +732,6 @@
     "recorded_by_agent": "{{agent}} · session of {{when}}",
     "recorded_by_session": "session of {{when}}",
     "action_write_off": "Write off",
-    "action_transfer": "Transfer",
     "type_transferout": "Transfer out",
     "type_transferin": "Transfer in",
     "type_shareexchangegiven": "Share exchange (given)",
@@ -768,7 +767,6 @@
     "column_unrealized_pnl": "Unrealized P&L",
     "column_performance_pct": "Performance",
     "total_unrealized_pnl": "Total Unrealized P&L",
-    "action_price_history": "Price history",
     "open_edit_asset": "Edit asset {{name}}",
     "action_open_balance": "New position",
     "action_import": "Import a file",
@@ -784,11 +782,18 @@
     "action_record_free_shares": "Free shares",
     "action_record_management_fee": "Management fee",
     "action_record_interest": "Record interest",
-    "action_manage_fee": "Manage fee schedule",
     "column_management_fees": "Mgmt Fees",
     "archived_banner": "This account is archived: its history can still be read, nothing can be recorded in it.",
     "column_closed_on": "Closed on",
     "realized_lost": "of which lost: {{amount}}"
+  },
+  "holding_menu": {
+    "button": "Other actions",
+    "dividend": "Record a dividend",
+    "transfer": "Transfer to another account",
+    "prices": "Asset's price",
+    "management_fees": "Management fees",
+    "other_operations": "Other operations"
   },
   "account_performance": {
     "no_period_figure": "No figure for this period: the holding was not held throughout it, or has no price at its start",
@@ -885,8 +890,6 @@
       "count_other": "{{count}} outdated prices"
     },
     "typed_by_hand": {
-      "action_type_by_hand": "Type its price by hand",
-      "action_fetch_automatically": "Fetch its price automatically",
       "success_typed_by_hand": "This asset's price is now typed by hand.",
       "success_fetched_automatically": "This asset's price is now fetched automatically.",
       "row_label": "Price typed by hand"
@@ -905,7 +908,8 @@
     "unrecorded_split": {
       "row_label": "{{new}}-for-{{old}} split reported on {{date}}, not recorded",
       "action_record": "Record the split",
-      "action_mark": "Mark as handled"
+      "action_mark": "Mark as handled",
+      "chip": "Split"
     },
     "marked_split": {
       "title": "Reported splits marked as handled in this account",
@@ -1344,7 +1348,7 @@
     "zero_cost_warning": "A total cost of 0 declares no invested amount for this position: it may prevent this account’s lifetime performance from being computed, or overstate it. If you know the position’s value on this date, enter it instead."
   },
   "price_history": {
-    "title": "Price History",
+    "title": "Price",
     "empty": "No prices recorded",
     "column_date": "Date",
     "column_price": "Price",
@@ -1360,7 +1364,9 @@
     "edit_success": "Price updated",
     "delete_success": "Price removed",
     "fetch_error": "Failed to load price history",
-    "delete_error": "Failed to delete price"
+    "delete_error": "Failed to delete price",
+    "fetch_automatically": "Fetch the price automatically",
+    "fetch_automatically_hint": "Untick it if the price fetched is wrong or missing: only the price you type then counts."
   },
   "price_modal": {
     "title": "Enter Market Price",

@@ -1,6 +1,13 @@
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
-import { PINNED_ACTIONS_CELL, PINNED_ASSET_CELL } from "../shared/pinnedColumns";
+import {
+  FIGURE_CELL,
+  HOLDING_CELL,
+  HOLDING_ROW,
+  PINNED_ACTIONS_CELL,
+  PINNED_ASSET_CELL,
+} from "../shared/pinnedColumns";
 import type { CashTransferTarget } from "../shared/types";
+import { AssetLabel } from "./AssetLabel";
 import { CashRowActions } from "./CashRowActions";
 import { useViewTransactions } from "./useHoldingRowActions";
 
@@ -34,9 +41,9 @@ export function CashHoldingRow({
 }: CashHoldingRowProps) {
   const handleViewTransactions = useViewTransactions(accountId, row.assetId);
   return (
-    <tr className="group m3-tr">
-      {/* TODO-005 — actions first, filling two rows */}
-      <td className={`m3-td ${PINNED_ACTIONS_CELL}`}>
+    <tr className={HOLDING_ROW}>
+      {/* TODO-005 — actions first */}
+      <td className={PINNED_ACTIONS_CELL}>
         <CashRowActions
           row={row}
           accountId={accountId}
@@ -48,33 +55,27 @@ export function CashHoldingRow({
           onViewTransactions={handleViewTransactions}
         />
       </td>
-      <td className={`m3-td ${PINNED_ASSET_CELL}`}>
-        <div className="flex flex-col">
-          <span className="font-medium text-m3-on-surface">{row.assetName}</span>
-          <span className="text-xs text-m3-on-surface-variant">{row.assetReference}</span>
-        </div>
+      <td className={PINNED_ASSET_CELL}>
+        <AssetLabel name={row.assetName} reference={row.assetReference} />
       </td>
-      <td
-        id={`holding-cash-balance-${row.assetId}`}
-        className="m3-td text-right tabular-nums font-medium"
-      >
+      <td id={`holding-cash-balance-${row.assetId}`} className={`${FIGURE_CELL} font-medium`}>
         {row.quantity}
       </td>
-      <td className="m3-td" />
-      <td className="m3-td" />
-      <td className="m3-td" />
-      <td className="m3-td" />
+      <td className={HOLDING_CELL} />
+      <td className={HOLDING_CELL} />
+      <td className={HOLDING_CELL} />
+      <td className={HOLDING_CELL} />
       {/* ACD-052 — cash weight % of the account's Global Value */}
-      <td id={`holding-weight-pct-${row.assetId}`} className="m3-td text-right tabular-nums">
+      <td id={`holding-weight-pct-${row.assetId}`} className={FIGURE_CELL}>
         {row.weightPct}
       </td>
-      <td className="m3-td" />
-      <td className="m3-td" />
+      <td className={HOLDING_CELL} />
+      <td className={HOLDING_CELL} />
       {/* DIV-072 — dividends / total-return columns are blank for the cash row */}
-      <td className="m3-td" />
-      <td className="m3-td" />
+      <td className={HOLDING_CELL} />
+      <td className={HOLDING_CELL} />
       {/* FEE-052 — management fees column is blank for the cash row (FEE-076: absent when disabled) */}
-      {showManagementFees && <td className="m3-td" />}
+      {showManagementFees && <td className={HOLDING_CELL} />}
     </tr>
   );
 }

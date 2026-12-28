@@ -17,6 +17,8 @@ import type {
 export type HoldingRowActionHandlers = {
   onBuy: (target: ModalTarget) => void;
   onSell: (target: SellTarget) => void;
+  /** DIV-013 — open the dividend's form, this holding the paying asset. */
+  onDividend?: (assetId: string) => void;
   /** WOF-050 — open the write-off form for this holding. */
   onWriteOff?: (target: WriteOffTarget) => void;
   /** TRF-050 — open the transfer form for this holding. */
@@ -24,15 +26,13 @@ export type HoldingRowActionHandlers = {
   /** #521 (window.md § share-exchange-form) — open the share exchange form for this holding. */
   onShareExchange?: (target: TransferTarget) => void;
   onPriceHistory: (assetId: string) => void;
-  /** MKT-153/156 — toggle whether the asset's price is typed by hand (`price_refresh_blocked`). */
-  onTogglePriceRefreshBlocked?: (assetId: string, currentlyBlocked: boolean) => void;
-  /** MKT-190 — fill the asset's price history over the period the account held it. */
-  onBackfillPriceHistory?: (assetId: string) => void;
   /** FEE-011 — open the recurring fee-schedule modal for this holding. */
   onManageFee?: (assetId: string, assetName: string) => void;
   /** SPL-061 — open the stock-split modal for this holding; MKT-233 — filled with an
    *  unrecorded split's date and ratio when one is given. */
   onSplit?: (assetId: string, prefill?: SplitTarget["prefill"]) => void;
+  /** MKT-235 — marks an unrecorded split of the holding as handled in the account. */
+  onSplitMark?: (assetId: string, date: string) => void;
   /** FRA-010 — open the form of a fraction sold for cash, recorded on its own. */
   onFraction?: (assetId: string) => void;
   /** #515 (the validated mock) — open this holding's lots; absent when the account has none. */
@@ -105,11 +105,11 @@ export function useHoldingRowActions(
     onTransfer,
     onShareExchange,
     onPriceHistory,
-    onTogglePriceRefreshBlocked,
-    onBackfillPriceHistory,
     onManageFee,
     onSplit,
     onFraction,
+    onDividend,
+    onLots,
   }: HoldingRowActionHandlers,
 ) {
   const assets = useCachedAssets();
@@ -180,10 +180,6 @@ export function useHoldingRowActions(
     onPriceHistory(row.assetId);
   }, [onPriceHistory, row.assetId]);
 
-  const handleBackfillPriceHistory = useCallback(() => {
-    onBackfillPriceHistory?.(row.assetId);
-  }, [onBackfillPriceHistory, row.assetId]);
-
   const handleManageFee = useCallback(() => {
     onManageFee?.(row.assetId, row.assetName);
   }, [onManageFee, row.assetId, row.assetName]);
@@ -196,17 +192,18 @@ export function useHoldingRowActions(
     onFraction?.(row.assetId);
   }, [onFraction, row.assetId]);
 
+  const handleDividend = useCallback(() => {
+    onDividend?.(row.assetId);
+  }, [onDividend, row.assetId]);
+
+  const handleLots = useCallback(() => {
+    onLots?.(row.assetId);
+  }, [onLots, row.assetId]);
+
   const asset = assets.find((a) => a.id === row.assetId);
   const isArchived = asset?.is_archived ?? false;
-  const isPriceRefreshBlocked = asset?.price_refresh_blocked ?? false;
-
-  const handleTogglePriceRefreshBlocked = useCallback(() => {
-    onTogglePriceRefreshBlocked?.(row.assetId, isPriceRefreshBlocked);
-  }, [onTogglePriceRefreshBlocked, row.assetId, isPriceRefreshBlocked]);
-
   return {
     isArchived,
-    isPriceRefreshBlocked,
     hasOtherAccount,
     handleBuy,
     handleSell,
@@ -215,10 +212,10 @@ export function useHoldingRowActions(
     handleShareExchange,
     handleViewTransactions,
     handlePriceHistory,
-    handleBackfillPriceHistory,
     handleManageFee,
     handleSplit,
     handleFraction,
-    handleTogglePriceRefreshBlocked,
+    handleDividend,
+    handleLots,
   };
 }

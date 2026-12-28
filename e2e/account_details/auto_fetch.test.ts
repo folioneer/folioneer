@@ -4,7 +4,7 @@
  * Spec rules covered:
  *   MKT-111 + MKT-131 — AccountDetailsView "Refresh prices" on cash-only account → NoFetchableHoldings snackbar
  *   MKT-120            — Settings auto-fetch toggle persists value to localStorage
- *   MKT-141 + MKT-142  — After IPC-seeding a Manual price, HoldingRow shows MANUAL badge; PriceHistoryModal shows Source column with "Manual"
+ *   MKT-141 + MKT-142  — After IPC-seeding a Manual price, the HoldingRow's price says so on hover; PriceHistoryModal shows Source column with "Manual"
  *
  * Deliberately NOT covered at this layer (and why):
  *
@@ -52,6 +52,7 @@ import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
 import { dismissLeftoverModal } from "../helpers/modal";
 import {
+  clickRowListAction,
   closeSettings,
   navigateToAccountDetails,
   navigateToAccounts,
@@ -157,14 +158,14 @@ describe("MKT auto-fetch", () => {
   // -------------------------------------------------------------------------
   // MKT-141 + MKT-142
   // After seeding a manual price via IPC (source=Manual), the HoldingRow
-  // Current Price cell shows the MANUAL source badge, and the PriceHistoryModal
+  // current price says its source on hover, and the PriceHistoryModal
   // shows the Source column with the "Manual" label.
   //
   // No fetch is invoked; we seed via record_asset_price which hardcodes
   // source=Manual (MKT-101). This exercises the full presenter → DOM path
   // without touching the network.
   // -------------------------------------------------------------------------
-  it("MKT-141+MKT-142: Manual-seeded price shows MANUAL badge in HoldingRow and Source column in PriceHistoryModal", async () => {
+  it("MKT-141+MKT-142: a price typed by hand says its source on hover in HoldingRow and in the Source column of PriceHistoryModal", async () => {
     const ACCOUNT_NAME = "E2E MKT-142 Manual Badge";
     const assetId = await seedAsset("E2E MKT-142 Asset", {
       reference: "MKT142",
@@ -183,31 +184,20 @@ describe("MKT auto-fetch", () => {
     await navigateToAccountDetails(accountId);
 
     // -----------------------------------------------------------------------
-    // MKT-142 — source badge in the Current Price cell of the HoldingRow
+    // MKT-142 — the source of the current price, read on hover in the HoldingRow
     // -----------------------------------------------------------------------
-    // The badge renders t("mkt.source_manual") = "Manual" inside a span with
-    // `uppercase` Tailwind class. Tauri WebDriver's getText() returns CSS-rendered
-    // visible text, so we assert the uppercase variant "MANUAL".
+    const source = await $(`#holding-price-source-${assetId}`);
+    await source.waitForExist({ timeout: 10000 });
     await browser.waitUntil(
-      async () => {
-        const bodyText = await $("body").getText();
-        return bodyText.includes("E2E MKT-142 Asset") && bodyText.includes("MANUAL");
-      },
-      {
-        timeout: 10000,
-        timeoutMsg:
-          'HoldingRow must contain the asset name and "MANUAL" source badge after seedAssetPrice',
-      },
+      async () => String(await source.getProperty("textContent")).startsWith("Manual"),
+      { timeout: 10000, timeoutMsg: "The price's source must read Manual (MKT-142)" },
     );
 
     // -----------------------------------------------------------------------
     // MKT-141 — Source column in PriceHistoryModal
     // -----------------------------------------------------------------------
-    // Open the Price History modal via the History (clock) icon button in the
-    // holding row (stable id `action-price-history-{assetId}`).
-    const priceHistoryBtn = await $(`#action-price-history-${assetId}`);
-    await priceHistoryBtn.waitForExist({ timeout: 10000 });
-    await priceHistoryBtn.click();
+    // Open the asset's prices from the holding row's list.
+    await clickRowListAction(assetId, "action-price-history");
 
     // ModalContainer renders inline (no portal) with role="dialog".
     const dialog = await $('[role="dialog"]');

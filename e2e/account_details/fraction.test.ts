@@ -23,7 +23,11 @@
 import { $, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
 import { dismissLeftoverModal } from "../helpers/modal";
-import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
+import {
+  clickRowListAction,
+  navigateToAccountDetails,
+  navigateToAccounts,
+} from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
 import { seedAccount, seedAsset, seedBuy, seedSplit } from "../helpers/seed";
@@ -58,9 +62,7 @@ describe("fraction", () => {
     await navigateToAccountDetails(accId);
 
     // Step 1 — open the form from the holding row's action (#993's mock).
-    const fractionBtn = await $(`#action-fraction-${astId}`);
-    await fractionBtn.waitForExist({ timeout: 8000 });
-    await fractionBtn.click();
+    await clickRowListAction(astId, "action-fraction", true);
 
     const form = await $("form#fraction-trx-form");
     await form.waitForExist({ timeout: 8000 });

@@ -49,13 +49,20 @@ vi.mock("../withdrawal_transaction/WithdrawalTransactionModal", () => ({
   WithdrawalTransactionModal: () => <div data-testid="withdrawal-modal-mounted" />,
 }));
 vi.mock("../open_balance/OpenBalanceModal", () => ({ OpenBalanceModal: () => null }));
-vi.mock("../price_history/PriceHistoryModal", () => ({ PriceHistoryModal: () => null }));
+vi.mock("../price_history/PriceHistoryModal", () => ({
+  PriceHistoryModal: (props: Record<string, unknown>) => {
+    priceWindowProps.push(props);
+    return null;
+  },
+}));
 vi.mock("../return_of_capital_transaction/ReturnOfCapitalModal", () => ({
   ReturnOfCapitalModal: () => <div data-testid="return-of-capital-modal-mounted" />,
 }));
 
 vi.mock("../dividend_transaction/DividendTransactionModal", () => ({
-  DividendTransactionModal: () => <div data-testid="dividend-modal-mounted" />,
+  DividendTransactionModal: ({ initialAssetId }: { initialAssetId: string }) => (
+    <div data-testid="dividend-modal-mounted" data-paying={initialAssetId} />
+  ),
 }));
 vi.mock("../management_fee_transaction/ManagementFeeModal", () => ({
   ManagementFeeModal: () => <div data-testid="management-fee-modal-mounted" />,
@@ -68,7 +75,8 @@ vi.mock("../fee_schedule/FeeScheduleModal", () => ({
 }));
 // The rows are stubbed; they record the callbacks the view hands them, since a row
 // renders an action only when its callback is there (MKT-212).
-const { rowProps, closedRowProps } = vi.hoisted(() => ({
+const { rowProps, closedRowProps, priceWindowProps } = vi.hoisted(() => ({
+  priceWindowProps: [] as Record<string, unknown>[],
   rowProps: [] as Record<string, unknown>[],
   closedRowProps: [] as Record<string, unknown>[],
 }));
@@ -247,9 +255,12 @@ describe("AccountDetailsView — header actions (#864's mock)", () => {
     const { rerender } = render(<AccountDetailsView />);
     expect(screen.queryByTestId("dividend-modal-mounted")).toBeNull();
 
-    mockUseAccountDetailsView.mockReturnValue(makeView({ dividendOpen: true }));
+    mockUseAccountDetailsView.mockReturnValue(
+      makeView({ dividendOpen: true, dividendAssetId: "asset-1" }),
+    );
     rerender(<AccountDetailsView />);
-    expect(screen.getByTestId("dividend-modal-mounted")).toBeInTheDocument();
+    // DIV-013 — with the asset it was asked from
+    expect(screen.getByTestId("dividend-modal-mounted")).toHaveAttribute("data-paying", "asset-1");
   });
 
   it("mounts the deposit modal only while depositOpen is true (CSH-022)", () => {
@@ -402,7 +413,7 @@ describe("AccountDetailsView — pinned columns (TODO-001)", () => {
     for (const table of tables) {
       const headers = table.querySelectorAll("thead th");
       expect(headers[0]).toHaveClass("sticky", "left-0");
-      expect(headers[1]).toHaveClass("sticky", "left-[260px]");
+      expect(headers[1]).toHaveClass("sticky", "left-[148px]");
       expect(headers[2]).not.toHaveClass("left-0");
       // Above the pinned body cells (z-10), which scroll up under the header.
       expect(table.querySelector("thead")).toHaveClass("z-20");
@@ -655,6 +666,7 @@ describe("AccountDetailsView — without an External provider (MKT-212)", () => 
   const withHoldings = () =>
     makeView({
       holdings: [{ assetId: "a1" }],
+      historyTarget: { asset_id: "a1" },
       closedHoldings: [{ assetId: "c1" }],
       summary: { ...makeView().summary, hasClosedHoldings: true },
       hasClosedHoldings: true,
@@ -671,13 +683,13 @@ describe("AccountDetailsView — without an External provider (MKT-212)", () => 
     useAppStore.setState({ hasExternalProvider: true });
   });
 
-  it("offers the account refresh, the backfill and the lock with an External provider", () => {
+  it("offers the account refresh, the backfill and the choice of a price typed by hand with an External provider", () => {
     mockUseAccountDetailsView.mockReturnValue(withHoldings());
     render(<AccountDetailsView />);
 
     expect(document.querySelector("#account-details-refresh-prices")).toBeInTheDocument();
-    expect(rowProps.at(-1)?.onBackfillPriceHistory).toBeTypeOf("function");
-    expect(rowProps.at(-1)?.onTogglePriceRefreshBlocked).toBeTypeOf("function");
+    expect(priceWindowProps.at(-1)?.onBackfillPriceHistory).toBeTypeOf("function");
+    expect(priceWindowProps.at(-1)?.onTogglePriceRefreshBlocked).toBeTypeOf("function");
     expect(closedRowProps.at(-1)?.onBackfillPriceHistory).toBeTypeOf("function");
   });
 
@@ -687,8 +699,8 @@ describe("AccountDetailsView — without an External provider (MKT-212)", () => 
     render(<AccountDetailsView />);
 
     expect(document.querySelector("#account-details-refresh-prices")).toBeNull();
-    expect(rowProps.at(-1)?.onBackfillPriceHistory).toBeUndefined();
-    expect(rowProps.at(-1)?.onTogglePriceRefreshBlocked).toBeUndefined();
+    expect(priceWindowProps.at(-1)?.onBackfillPriceHistory).toBeUndefined();
+    expect(priceWindowProps.at(-1)?.onTogglePriceRefreshBlocked).toBeUndefined();
     expect(closedRowProps.at(-1)?.onBackfillPriceHistory).toBeUndefined();
   });
 });

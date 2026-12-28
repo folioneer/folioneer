@@ -15,6 +15,8 @@ interface UseDividendTransactionProps {
   accountId: string;
   accountCurrency: string;
   heldAssets: PayingAsset[];
+  /** DIV-013 — the paying asset the form opens with; empty when it is still to choose. */
+  initialAssetId?: string;
   /** Called after a successful record via the primary button (caller closes + refreshes). */
   onSubmitSuccess?: () => void;
   /** Called after a successful record via "add another" (caller refreshes, modal stays open). */
@@ -33,6 +35,7 @@ export function useDividendTransaction({
   accountId,
   accountCurrency,
   heldAssets,
+  initialAssetId = "",
   onSubmitSuccess,
   onRecorded,
 }: UseDividendTransactionProps) {
@@ -40,7 +43,7 @@ export function useDividendTransaction({
   const showSnackbar = useSnackbar();
 
   const [formData, setFormData] = useState<DividendFormData>(() => ({
-    assetId: "",
+    assetId: initialAssetId,
     date: getLastOperationDate(accountId),
     amount: "",
     exchangeRate: "",

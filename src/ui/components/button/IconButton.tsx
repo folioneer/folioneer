@@ -9,9 +9,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-type IconButtonVariant = "filled" | "outlined" | "tonal" | "ghost" | "danger" | "success" | "error";
+type IconButtonVariant =
+  "filled" | "outlined" | "tonal" | "ghost" | "danger" | "gain" | "loss" | "error";
 type IconButtonShape = "round" | "square";
-type IconButtonSize = "sm" | "md" | "lg";
+type IconButtonSize = "xs" | "sm" | "md" | "lg";
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: ReactNode;
@@ -71,6 +72,7 @@ export function IconButton({
   }, [props.disabled]);
 
   const sizeClasses: Record<IconButtonSize, string> = {
+    xs: "h-7 w-7 focus-visible:outline-2 focus-visible:outline-m3-primary",
     sm: "h-8 w-8",
     md: "h-10 w-10",
     lg: "h-12 w-12",
@@ -90,7 +92,10 @@ export function IconButton({
     ghost: "bg-transparent text-m3-on-surface-variant hover:enabled:bg-m3-surface-variant/40",
     danger:
       "bg-transparent text-m3-on-surface-variant hover:enabled:text-m3-error hover:enabled:bg-m3-error/10",
-    success: "bg-m3-success-container text-m3-on-success-container hover:enabled:brightness-105",
+    // #1528 (the validated mock) — what comes in and what goes out: the colour at rest, the fill
+    // on hover.
+    gain: "bg-transparent text-m3-gain hover:enabled:bg-m3-success-container hover:enabled:text-m3-on-success-container",
+    loss: "bg-transparent text-m3-loss hover:enabled:bg-m3-error-container hover:enabled:text-m3-on-error-container",
     error: "bg-m3-error-container text-m3-on-error-container hover:enabled:brightness-105",
   };
 
