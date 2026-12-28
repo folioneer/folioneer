@@ -39,8 +39,6 @@ mod end_to_end_tests;
 #[cfg(test)]
 mod exchange_rate_tests;
 #[cfg(all(test, any(unix, windows)))]
-mod holding_note_tests;
-#[cfg(all(test, any(unix, windows)))]
 mod outdated_price_tests;
 #[cfg(all(test, any(unix, windows)))]
 mod removal_request_tests;

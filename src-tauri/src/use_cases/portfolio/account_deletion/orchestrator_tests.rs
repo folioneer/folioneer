@@ -2,8 +2,7 @@ use super::*;
 use crate::context::account::entered;
 use crate::context::account::TradeOp;
 use crate::context::account::{
-    AccountService, HoldingNote, HoldingNoteRepository, SqliteAccountRepository,
-    SqliteHoldingNoteRepository, SqliteHoldingRepository, SqliteTransactionRepository,
+    AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use crate::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
@@ -46,12 +45,7 @@ fn deletion(
     accounts: Arc<AccountService>,
 ) -> AccountDeletionUseCase {
     let services = AppContainer::build(pool.clone(), None, None, None);
-    AccountDeletionUseCase::new(
-        accounts,
-        unit_manager(pool),
-        services.fee_schedules,
-        services.holding_notes,
-    )
+    AccountDeletionUseCase::new(accounts, unit_manager(pool), services.fee_schedules)
 }
 
 fn fee_schedules(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<FeeScheduleService> {
@@ -126,31 +120,6 @@ async fn acc_005_acc_006_an_account_is_deleted_with_its_holdings_and_transaction
         .await
         .unwrap();
     assert_eq!(cash, 1, "the cash asset stays");
-}
-
-// ACC-006A — the account's holding notes are deleted by name, not by the database's cascade,
-// turned off here.
-#[tokio::test]
-async fn acc_006a_an_account_is_deleted_with_its_holding_notes() {
-    let pool = setup_pool().await;
-    let (account_svc, account_id) = funded_account(&pool).await;
-    sqlx::query("PRAGMA foreign_keys = OFF")
-        .execute(&pool)
-        .await
-        .unwrap();
-    let note = HoldingNote::new(account_id.clone(), "acm".into(), "Keep".into(), None, None);
-    SqliteHoldingNoteRepository::new(pool.clone())
-        .upsert(&note.unwrap())
-        .await
-        .unwrap();
-    assert_eq!(rows_of(&pool, "holding_notes", &account_id).await, 1);
-
-    deletion(&pool, account_svc)
-        .delete_account(&account_id)
-        .await
-        .unwrap();
-
-    assert_eq!(rows_of(&pool, "holding_notes", &account_id).await, 0);
 }
 
 // ACC-006A — the account's fee schedules and their cursors are deleted by name, not by the

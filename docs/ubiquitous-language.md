@@ -198,15 +198,6 @@ It is not the Mark of what an AI agent recorded. In code: `SplitMark`, `marked_s
 
 > Status: confirmed
 
-### Holding Note
-
-A free-text reminder the user pins to a position they hold, optionally carrying a price
-alarm — a share-price threshold and direction. The alarm is live: it rings while the
-current price is across the threshold and re-arms by itself when the price comes back.
-Distinct from a transaction's note.
-
-> Status: confirmed
-
 ---
 
 ## Asset Context

@@ -13,7 +13,6 @@ import {
   Scissors,
   ScrollText,
   Slice,
-  StickyNote,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@/ui/components/button/IconButton";
@@ -47,7 +46,6 @@ export function HoldingRowActions({
     onManageFee,
     onSplit,
     onFraction,
-    onNote,
     onLots,
   } = handlers;
   const {
@@ -65,7 +63,6 @@ export function HoldingRowActions({
     handleManageFee,
     handleSplit,
     handleFraction,
-    handleNote,
     handleTogglePriceRefreshBlocked,
   } = useHoldingRowActions(row, accountId, handlers);
 
@@ -148,17 +145,6 @@ export function HoldingRowActions({
               id={`action-fraction-${row.assetId}`}
               aria-label={t("fraction.action")}
               onClick={handleFraction}
-            />
-          )}
-          {/* HNO-042 — Note action (non-cash rows, archived ones included) */}
-          {onNote && (
-            <IconButton
-              icon={<StickyNote size={16} />}
-              size="sm"
-              tooltip
-              id={`action-note-${row.assetId}`}
-              aria-label={t("account_details.action_note")}
-              onClick={handleNote}
             />
           )}
           {/* #515 (the validated mock) — the holding's lots, on an account under FIFO */}

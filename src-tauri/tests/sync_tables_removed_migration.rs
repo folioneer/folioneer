@@ -22,6 +22,9 @@ const SYNC_TABLES: [&str; 7] = [
     "tombstones",
 ];
 
+/// The table the migrations after the one under test remove: the holdings' notes (#1539).
+const REMOVED_SINCE: &str = "holding_notes";
+
 /// The tables the migrations after the one under test add: empty in a portfolio just opened.
 const ADDED_SINCE: [&str; 1] = ["split_marks"];
 
@@ -195,6 +198,8 @@ async fn opens_with_everything_but_sync(seeds: &[&'static str], rows_of_sync: us
         let (_, rows) = opened_with.remove(table).expect(table);
         assert!(rows.is_empty(), "{table} is added empty");
     }
+    let (_, notes) = expected.remove(REMOVED_SINCE).expect(REMOVED_SINCE);
+    assert_eq!(notes.len(), 1, "the note the seed gave");
     assert_eq!(opened_with, expected);
     assert_eq!(copy_before_the_update(folder.path()).await, written);
 }

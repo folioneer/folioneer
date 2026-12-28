@@ -1,12 +1,10 @@
 mod account;
 mod holding;
-mod holding_note;
 mod split_mark;
 mod transaction;
 
 pub use account::SqliteAccountRepository;
 pub use holding::SqliteHoldingRepository;
-pub use holding_note::SqliteHoldingNoteRepository;
 pub use split_mark::SqliteSplitMarkRepository;
 pub use transaction::SqliteTransactionRepository;
 

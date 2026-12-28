@@ -367,7 +367,6 @@ export const useAppStore = create<AppState>((set, get) => {
       const locallyHandledEvents = new Set([
         "CurrencyRateUpdated",
         "CurrencyPairUpdated",
-        "HoldingNoteUpdated",
         "AgentConnectionChanged",
       ]);
 

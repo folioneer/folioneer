@@ -336,13 +336,7 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         | AccountError::NegativeQuantity
         | AccountError::NegativeAveragePrice
         | AccountError::TransactionNotFound
-        | AccountError::NoteTextEmpty
-        | AccountError::NoteTextTooLong
-        | AccountError::ThresholdNotPositive
-        | AccountError::ThresholdIncomplete
-        | AccountError::NoteOnCashAsset
         | AccountError::TradeOnCashAsset
-        | AccountError::NoteOnUnheldAsset
         | AccountError::SplitNotUnrecorded
         | AccountError::SplitNotMarked
         | AccountError::NameAlreadyExists

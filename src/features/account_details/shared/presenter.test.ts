@@ -41,10 +41,6 @@ const makeHolding = (overrides: Partial<HoldingDetail> = {}): HoldingDetail => (
   management_fees: 0,
   market_value: 0,
   fee_rate_percent_micros: null,
-  note_text: null,
-  note_threshold_price: null,
-  note_threshold_direction: null,
-  note_alarm_triggered: false,
   current_value: null,
   weight_pct: null,
   period_performance: {
@@ -615,60 +611,6 @@ describe("toHoldingRow — fee schedule rate (FEE-074)", () => {
   it("is null when the holding has no active schedule", () => {
     const row = toHoldingRow(makeHolding({ fee_rate_percent_micros: null }));
     expect(row.feeRatePct).toBeNull();
-  });
-});
-
-describe("toHoldingRow — note fields (HNO-041)", () => {
-  it("passes through a null note as no note and no alarm", () => {
-    const row = toHoldingRow(makeHolding());
-    expect(row.noteText).toBeNull();
-    expect(row.noteHasAlarm).toBe(false);
-    expect(row.noteAlarmTriggered).toBe(false);
-  });
-
-  it("carries the note text without an alarm when no threshold is stored", () => {
-    const row = toHoldingRow(makeHolding({ note_text: "plain reminder" }));
-    expect(row.noteText).toBe("plain reminder");
-    expect(row.noteHasAlarm).toBe(false);
-    expect(row.noteAlarmTriggered).toBe(false);
-  });
-
-  it("flags an armed alarm from the threshold pair (not triggered)", () => {
-    const row = toHoldingRow(
-      makeHolding({
-        note_text: "alert note",
-        note_threshold_price: 150_000_000,
-        note_threshold_direction: "Below",
-        note_alarm_triggered: false,
-        current_value: null,
-        weight_pct: null,
-      }),
-    );
-    expect(row.noteText).toBe("alert note");
-    expect(row.noteHasAlarm).toBe(true);
-    expect(row.noteAlarmTriggered).toBe(false);
-  });
-
-  it("flags a triggered alarm (HNO-030)", () => {
-    const row = toHoldingRow(
-      makeHolding({
-        note_text: "alert note",
-        note_threshold_price: 150_000_000,
-        note_threshold_direction: "Above",
-        note_alarm_triggered: true,
-        current_value: null,
-        weight_pct: null,
-      }),
-    );
-    expect(row.noteHasAlarm).toBe(true);
-    expect(row.noteAlarmTriggered).toBe(true);
-  });
-
-  it("cash row never carries a note (HNO-011)", () => {
-    const row = toHoldingRow(makeCashHolding());
-    expect(row.noteText).toBeNull();
-    expect(row.noteHasAlarm).toBe(false);
-    expect(row.noteAlarmTriggered).toBe(false);
   });
 });
 

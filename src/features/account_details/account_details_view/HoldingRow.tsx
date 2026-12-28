@@ -1,4 +1,3 @@
-import { Bell, BellRing } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { LinkButton } from "@/ui/components/button/LinkButton";
 import { useCachedAssets } from "../gateway";
@@ -108,35 +107,6 @@ export function HoldingRow({
             onRecord={!readOnly && !isArchived ? onSplit : undefined}
             onMark={!readOnly && !isArchived ? onSplitMark : undefined}
           />
-          {/* HNO-041 — pinned note: optional bell (armed / triggered) + single
-              truncated line, full text as tooltip */}
-          {row.noteText !== null && (
-            <span
-              id={`holding-note-${row.assetId}`}
-              title={row.noteText}
-              className="flex items-center gap-1 max-w-56 text-xs text-m3-on-surface-variant"
-            >
-              {row.noteHasAlarm &&
-                (row.noteAlarmTriggered ? (
-                  <BellRing
-                    id={`holding-note-bell-${row.assetId}`}
-                    size={12}
-                    className="shrink-0 text-m3-error fill-current"
-                    role="img"
-                    aria-label={t("holding_note.bell_triggered")}
-                  />
-                ) : (
-                  <Bell
-                    id={`holding-note-bell-${row.assetId}`}
-                    size={12}
-                    className="shrink-0 text-m3-on-surface-variant"
-                    role="img"
-                    aria-label={t("holding_note.bell_armed")}
-                  />
-                ))}
-              <span className="truncate">{row.noteText}</span>
-            </span>
-          )}
         </div>
       </td>
       <td id={`holding-quantity-${row.assetId}`} className="m3-td text-right tabular-nums">

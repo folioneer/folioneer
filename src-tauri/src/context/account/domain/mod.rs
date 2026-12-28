@@ -12,7 +12,6 @@ mod fraction;
 /// The rate a transaction gives the holdings of its pair (FXR-038).
 mod given_rate;
 mod holding;
-mod holding_note;
 mod journal;
 mod period_window;
 mod profile_source;
@@ -41,7 +40,6 @@ pub use country::{rules_of, CostBasisMethod, CountryRules, COUNTRY_RULES};
 pub use fraction::*;
 pub(crate) use given_rate::CorrectedRate;
 pub use holding::*;
-pub use holding_note::*;
 pub use journal::*;
 pub use period_window::*;
 #[cfg(test)]

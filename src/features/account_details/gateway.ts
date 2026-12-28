@@ -10,7 +10,6 @@ import type {
   CorrectShareExchangeDTO,
   CorrectTransferDTO,
   CorrectWriteOffDTO,
-  DeleteHoldingNoteDTO,
   DepositDTO,
   DividendDTO,
   DividendError,
@@ -21,7 +20,6 @@ import type {
   FreeSharesDTO,
   FreeSharesError,
   HoldingLots,
-  HoldingNote,
   HoldingSnapshot,
   InterestError,
   ManagementFeeDTO,
@@ -49,7 +47,6 @@ import type {
   TransferDTO,
   TransferError,
   TransferView,
-  UpsertHoldingNoteDTO,
   WithdrawalDTO,
   WriteOffDTO,
   WriteOffError,
@@ -261,16 +258,6 @@ export const accountDetailsGateway = {
   },
 
   ...feeScheduleGateway,
-
-  // HNO-020 — create or fully replace the note pinned to an (account, asset) pair.
-  async upsertHoldingNote(dto: UpsertHoldingNoteDTO): Promise<Result<HoldingNote, AccountError>> {
-    return commands.upsertHoldingNote(dto);
-  },
-
-  // HNO-021 — delete the note for an (account, asset) pair (no-op success when absent).
-  async deleteHoldingNote(dto: DeleteHoldingNoteDTO): Promise<Result<null, AccountError>> {
-    return commands.deleteHoldingNote(dto);
-  },
 
   // CSH-111 — editing a cash Deposit/Withdrawal persists via correct_transaction.
   async correctTransaction(

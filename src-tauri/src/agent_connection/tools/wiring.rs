@@ -2,7 +2,7 @@
 //! through, built from the services the window uses.
 
 use super::*;
-use crate::context::account::{HoldingNoteService, SplitMarkService};
+use crate::context::account::SplitMarkService;
 use crate::context::fee_schedule::FeeScheduleService;
 use crate::use_cases::shared::by_name::PortfolioNames;
 
@@ -14,7 +14,6 @@ impl AgentTools {
         currency_service: Arc<CurrencyService>,
         transactions: Arc<dyn TransactionManager>,
         fee_schedules: Arc<FeeScheduleService>,
-        holding_notes: Arc<HoldingNoteService>,
         connections: Arc<AgentConnections>,
     ) -> Self {
         Self {
@@ -92,9 +91,7 @@ impl AgentTools {
                 Arc::clone(&asset_service),
                 Arc::clone(&currency_service),
             )
-            .with_fee_schedules(fee_schedules)
-            // HNO-040 — the holdings an AI agent reads carry their notes, as the window's do.
-            .with_holding_notes(holding_notes),
+            .with_fee_schedules(fee_schedules),
             performance: GlobalPerformanceUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

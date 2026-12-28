@@ -628,7 +628,6 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
     let before = ctx.written(&[&old]).await;
 
     let service = &ctx.services.account_service;
-    let notes = &ctx.services.holding_notes;
     let uc = &ctx.recording;
     let nowhere = || NOWHERE.to_string();
     let never = || day("1800-01-01");
@@ -667,7 +666,6 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         Arc::clone(&ctx.accounts),
         Arc::clone(&ctx.services.transactions),
         Arc::clone(&ctx.services.fee_schedules),
-        Arc::clone(&ctx.services.holding_notes),
     );
     let schedules = ctx.schedules();
     let split_day = jiff::civil::date(2019, 1, 10);
@@ -881,14 +879,6 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             said!(schedules.delete_fee_schedule(&old, NOWHERE)),
         ),
         (
-            "holding note",
-            said!(notes.upsert_holding_note(&old, nowhere(), String::new(), None, None)),
-        ),
-        (
-            "holding note removal",
-            said!(notes.delete_holding_note(&old, NOWHERE)),
-        ),
-        (
             "split mark",
             said!(details.add_split_mark(&old, NOWHERE, split_day)),
         ),
@@ -980,7 +970,6 @@ async fn acc_061a_an_account_linked_to_an_archived_one_is_deleted() {
         Arc::clone(&ctx.accounts),
         Arc::clone(&ctx.services.transactions),
         Arc::clone(&ctx.services.fee_schedules),
-        Arc::clone(&ctx.services.holding_notes),
     )
     .delete_account(&bank)
     .await

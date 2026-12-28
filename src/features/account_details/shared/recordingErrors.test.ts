@@ -5,7 +5,6 @@ import { splitErrorToI18n, splitMarkErrorToI18n } from "../split_transaction/pre
 import { dividendErrorToI18n, interestErrorToI18n } from "./incomeErrors";
 import {
   freeSharesErrorToI18n,
-  holdingNoteErrorToI18n,
   managementFeeErrorToI18n,
   transactionDraftErrorToI18n,
 } from "./recordingErrors";
@@ -133,29 +132,6 @@ describe("managementFeeErrorToI18n (FEE-021/011/027)", () => {
   });
 });
 
-describe("holdingNoteErrorToI18n (HNO-011/020/021)", () => {
-  it.each([
-    "NoteTextEmpty",
-    "NoteTextTooLong",
-    "ThresholdNotPositive",
-    "ThresholdIncomplete",
-    "NoteOnCashAsset",
-    "NoteOnUnheldAsset",
-    "AccountNotFound",
-    "AssetNotFound",
-    "DatabaseError",
-  ] as const)("%s maps to its flat error key", (code) => {
-    expect(holdingNoteErrorToI18n({ code } as never)).toEqual({ key: `error.${code}` });
-  });
-
-  it.each(["NegativeQuantity", "NegativeAveragePrice"] as const)(
-    "keyless holding-internal code %s falls back to error.Unknown",
-    (code) => {
-      expect(holdingNoteErrorToI18n({ code } as never)).toEqual({ key: "error.Unknown" });
-    },
-  );
-});
-
 // WOF-055 / #607 — a refusal for lack of units under the quantity, naming what was held on
 // the date; the rest below the form.
 describe("writeOffErrorToI18n", () => {
@@ -213,7 +189,6 @@ describe("an archived account (ACC-061, ACC-061A)", () => {
     ["free shares", freeSharesErrorToI18n],
     ["split", splitErrorToI18n],
     ["management fee", managementFeeErrorToI18n],
-    ["holding note", holdingNoteErrorToI18n],
     ["dividend", dividendErrorToI18n],
     ["interest", interestErrorToI18n],
     ["split mark", splitMarkErrorToI18n],

@@ -83,21 +83,6 @@ export function managementFeeErrorToI18n(
   return { key: `error.${err.code}` };
 }
 
-/**
- * F27 — Maps the holding-note error surface to an i18n key (HNO-011/020/021).
- * Both commands (`upsert_holding_note` / `delete_holding_note`) reject with the
- * BC-wide `AccountError`. Every reachable code resolves to `error.{code}`; the
- * two holding-internal codes that never reach the wire (`NegativeQuantity`,
- * `NegativeAveragePrice`) have no i18n key, so they fall back to `error.Unknown`.
- */
-export function holdingNoteErrorToI18n(err: AccountError): I18nMessage {
-  if (err.code === "ArchivedAccount") return archivedAccountToI18n(err);
-  if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
-    return { key: "error.Unknown" };
-  }
-  return { key: `error.${err.code}` };
-}
-
 /** FRA-024 — a refusal of an operation with its Fraction: an oversell says both quantities. */
 export function fractionRefusalToI18n<E extends FreeSharesError | SplitError>(
   err: E,

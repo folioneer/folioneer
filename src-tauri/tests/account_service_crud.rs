@@ -127,7 +127,6 @@ async fn test_delete_account_removes_it_from_get_all() {
         Arc::clone(&svc) as _,
         Arc::new(SqliteTransactionManager::new(pool.clone())),
         services.fee_schedules,
-        services.holding_notes,
     )
     .delete_account(&account.id)
     .await

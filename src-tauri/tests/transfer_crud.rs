@@ -110,7 +110,6 @@ async fn build_ctx() -> Ctx {
             account_service.clone(),
             Arc::new(SqliteTransactionManager::new(pool.clone())),
             services.fee_schedules,
-            services.holding_notes,
         ),
         account_service,
         asset_service,

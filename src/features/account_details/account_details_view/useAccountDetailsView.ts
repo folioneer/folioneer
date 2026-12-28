@@ -14,7 +14,6 @@ import type {
   CashTransferTarget,
   FractionTarget,
   HoldingLotsTarget,
-  HoldingNoteTarget,
   ModalTarget,
   SellTarget,
   TransferTarget,
@@ -71,7 +70,6 @@ export function useAccountDetailsView(accountId: string) {
   const [transferTarget, setTransferTarget] = useState<TransferTarget | null>(null);
   const [cashTransferTarget, setCashTransferTarget] = useState<CashTransferTarget | null>(null);
   const [shareExchangeTarget, setShareExchangeTarget] = useState<ShareExchangeTarget | null>(null);
-  const [holdingNoteTarget, setHoldingNoteTarget] = useState<HoldingNoteTarget | null>(null);
   const [lotsTarget, setLotsTarget] = useState<HoldingLotsTarget | null>(null);
 
   // ---------------------------------------------------------------------------
@@ -278,32 +276,6 @@ export function useAccountDetailsView(accountId: string) {
     data.retry();
   }, [data]);
 
-  // HNO-042 — note modal, opened per holding from its row action. The holding
-  // detail supplies the stored note (text + alarm) the modal prefills from
-  // (HNO-020); no note yet → create mode.
-  const handleHoldingNoteOpen = useCallback(
-    (assetId: string) => {
-      if (archived) return;
-      const holding = data.holdingDetails.find((h) => h.asset_id === assetId);
-      if (!holding) return;
-      setHoldingNoteTarget({
-        assetId: holding.asset_id,
-        assetName: holding.asset_name,
-        assetCurrency: holding.asset_currency,
-        existing:
-          holding.note_text !== null
-            ? {
-                text: holding.note_text,
-                thresholdPrice: holding.note_threshold_price,
-                thresholdDirection: holding.note_threshold_direction,
-              }
-            : null,
-      });
-    },
-    [archived, data.holdingDetails],
-  );
-  const handleHoldingNoteClose = useCallback(() => setHoldingNoteTarget(null), []);
-
   // #515 (the validated mock), CBM-034 — the lots of a holding, on an account under FIFO
   // (under the weighted average there are none).
   const showsLots = accounts.find((a) => a.id === accountId)?.cost_basis_method === "Fifo";
@@ -316,12 +288,6 @@ export function useAccountDetailsView(accountId: string) {
     [data.holdingDetails, accountCurrency],
   );
   const handleLotsClose = useCallback(() => setLotsTarget(null), []);
-  // HNO-022 — the success path re-fetches the read so the row's note + bell update.
-  const handleHoldingNoteSuccess = useCallback(() => {
-    setHoldingNoteTarget(null);
-    data.retry();
-  }, [data]);
-
   const priceActions = usePriceActions({ accountId, isClosedToRecording: archived });
 
   // ---------------------------------------------------------------------------
@@ -413,7 +379,6 @@ export function useAccountDetailsView(accountId: string) {
     transferDestinations,
     cashTransferTarget,
     shareExchangeTarget,
-    holdingNoteTarget,
     lotsTarget,
     showsLots,
     // Deposit, withdrawal and account fee forms
@@ -463,11 +428,8 @@ export function useAccountDetailsView(accountId: string) {
     handleShareExchangeOpen,
     handleShareExchangeClose,
     handleShareExchangeSuccess,
-    handleHoldingNoteOpen,
-    handleHoldingNoteClose,
     handleLotsOpen,
     handleLotsClose,
-    handleHoldingNoteSuccess,
     ...priceActions,
   };
 }

@@ -2,7 +2,7 @@
 
 use super::period_performance::HoldingPeriodPerformance;
 use super::UnrecordedSplit;
-use crate::context::account::{AgentRecording, ThresholdDirection};
+use crate::context::account::AgentRecording;
 use crate::context::asset::AssetPriceSource;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use jiff::civil::Date;
@@ -92,22 +92,6 @@ pub struct HoldingDetail {
     /// Windowed position returns (YTD / 1y / 2y / 5y / 10y) ending today
     /// (ACD-054–057). All fields None for the cash row and in the as-of view.
     pub period_performance: HoldingPeriodPerformance,
-    /// Text of the holding note pinned to this (account, asset) pair (HNO-040).
-    /// None when no note exists; always None in the as-of view — notes are a
-    /// live-view affordance.
-    pub note_text: Option<String>,
-    /// Alarm threshold of the note as a nominal asset-currency share price in
-    /// micros (HNO-031). None when no note or no alarm; always None in the
-    /// as-of view (HNO-040).
-    pub note_threshold_price: Option<i64>,
-    /// Alarm direction of the note relative to its threshold (HNO-030). None
-    /// when no note or no alarm; always None in the as-of view (HNO-040).
-    pub note_threshold_direction: Option<ThresholdDirection>,
-    /// Whether the note's price alarm is currently triggered, computed
-    /// statelessly from `current_price` on every live read (HNO-030). False
-    /// when no note, no alarm, or no price; always false in the as-of view
-    /// (HNO-040).
-    pub note_alarm_triggered: bool,
 }
 
 /// Enriched view of a fully-closed position (quantity == 0, ACD-044).

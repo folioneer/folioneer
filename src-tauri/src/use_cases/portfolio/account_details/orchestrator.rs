@@ -1,7 +1,7 @@
 use super::unrecorded_split::UnrecordedSplit;
 use crate::context::account::{
-    AccountError, AccountService, AgentRecording, HoldingNoteService, SplitMarkService,
-    Transaction, TransactionType, WriteOffReason,
+    AccountError, AccountService, AgentRecording, SplitMarkService, Transaction, TransactionType,
+    WriteOffReason,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
@@ -15,8 +15,6 @@ use std::sync::Arc;
 mod as_of;
 /// FEE-074 — the annual rate of each holding's active fee schedule.
 mod fee_rate;
-/// HNO-040 — the holdings' notes.
-mod holding_note;
 /// The account as it stands today.
 mod live;
 /// FEE-051 to FEE-054 — what the management fees took from each holding.
@@ -40,8 +38,6 @@ pub struct AccountDetailsUseCase {
     /// are: a use case built without them (the demo, a test of another rule) reads no split
     /// as marked and refuses to mark one.
     split_marks: Option<Arc<SplitMarkService>>,
-    /// The holding notes (HNO-040); without them, no holding shows one.
-    holding_notes: Option<Arc<HoldingNoteService>>,
     /// The fee schedules (FEE-074); without them, no holding shows a rate.
     fee_schedules: Option<Arc<FeeScheduleService>>,
 }
@@ -59,7 +55,6 @@ impl AccountDetailsUseCase {
             asset_service,
             currency_service,
             split_marks: None,
-            holding_notes: None,
             fee_schedules: None,
         }
     }

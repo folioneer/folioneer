@@ -4,7 +4,7 @@
 use super::domain::date_entered;
 use super::domain::{
     all_wrappers, countries_by_code, country_offers, generic_wrapper_ids, Account, AccountEntry,
-    CostBasisMethod, HoldingNote, ThresholdDirection, Wrapper,
+    CostBasisMethod, Wrapper,
 };
 use crate::context::account::{
     AccountError, AccountJournal, HoldingLots, HoldingSnapshotView, ImpliedCostBasis,
@@ -249,66 +249,6 @@ pub async fn get_account_journal(
             .get_account_journal(&account_id, &filter)
             .await
     })
-}
-
-// =============================================================================
-// Holding Note — DTOs + commands (HNO-020/021)
-// =============================================================================
-
-/// Parameters for creating or replacing a holding note (HNO-020).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
-pub struct UpsertHoldingNoteDTO {
-    /// Account the note belongs to.
-    pub account_id: String,
-    /// The noted asset (identifies the note together with `account_id`).
-    pub asset_id: String,
-    /// Note text, 1-500 chars after trimming (HNO-011).
-    pub text: String,
-    /// Optional alarm threshold as a nominal asset-currency share price in micros (HNO-031).
-    pub threshold_price: Option<i64>,
-    /// Optional alarm direction; both alarm fields or neither (HNO-011).
-    pub threshold_direction: Option<ThresholdDirection>,
-}
-
-/// Parameters for deleting a holding note (HNO-021).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
-pub struct DeleteHoldingNoteDTO {
-    /// Account the note belongs to.
-    pub account_id: String,
-    /// The noted asset (identifies the note together with `account_id`).
-    pub asset_id: String,
-}
-
-/// Creates or fully replaces the note for an (account, asset) pair (HNO-020).
-#[tauri::command]
-#[specta::specta]
-pub async fn upsert_holding_note(
-    state: State<'_, AppState>,
-    dto: UpsertHoldingNoteDTO,
-) -> Result<HoldingNote, AccountError> {
-    state
-        .holding_notes
-        .upsert_holding_note(
-            &dto.account_id,
-            dto.asset_id,
-            dto.text,
-            dto.threshold_price,
-            dto.threshold_direction,
-        )
-        .await
-}
-
-/// Deletes the note for an (account, asset) pair (HNO-021, silent if absent).
-#[tauri::command]
-#[specta::specta]
-pub async fn delete_holding_note(
-    state: State<'_, AppState>,
-    dto: DeleteHoldingNoteDTO,
-) -> Result<(), AccountError> {
-    state
-        .holding_notes
-        .delete_holding_note(&dto.account_id, &dto.asset_id)
-        .await
 }
 
 /// ACC-050 — puts an account in a holder's name; none, or an empty one, clears it.
