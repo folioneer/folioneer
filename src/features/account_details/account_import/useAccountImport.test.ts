@@ -522,7 +522,7 @@ describe("useAccountImport", () => {
       const { result } = await previewed();
       act(() => result.current.step.createAsset("FR0001", asset));
       const { request } = useAssetCreationRequest.getState();
-      expect(request?.prefill).toEqual({
+      expect(request && "prefill" in request && request.prefill).toEqual({
         name: "Exemple",
         reference: null,
         isin: "FR0001",

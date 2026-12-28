@@ -30,7 +30,6 @@ export function ClosedHoldingRow({
     navigate({
       to: "/accounts/$accountId/transactions/$assetId",
       params: { accountId, assetId: row.assetId },
-      search: { pendingTransactionAssetId: undefined },
     });
   }, [navigate, accountId, row.assetId]);
 

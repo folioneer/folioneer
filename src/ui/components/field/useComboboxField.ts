@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFuzzySearch } from "@/lib/useFuzzySearch";
 
 /**
@@ -9,9 +9,14 @@ import { useFuzzySearch } from "@/lib/useFuzzySearch";
 export function useComboboxField<T extends object>(
   items: T[],
   displayKey: keyof T,
+  value: string,
   searchKeys?: (keyof T)[],
 ) {
   const [query, setQuery] = useState("");
+
+  // The item chosen names the field, also when the caller chooses it (the item just created).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what was typed goes when the value changes
+  useEffect(() => setQuery(""), [value]);
 
   const keys = searchKeys ? searchKeys.map(String) : [String(displayKey)];
   const fuzzyResults = useFuzzySearch(query, items, keys);

@@ -66,6 +66,31 @@ function CreateHarness({ onCreateNew }: { onCreateNew: () => void }) {
 }
 
 describe("ComboboxField", () => {
+  // WEB-010B — the item created from the field is chosen by its caller: its name replaces what
+  // was typed to look for it.
+  it("shows the item its caller chooses over what was typed", async () => {
+    const user = userEvent.setup();
+    const field = (value: string) => (
+      <ComboboxField
+        id="asset"
+        label="Asset"
+        items={items}
+        displayKey="assetName"
+        idKey="assetId"
+        value={value}
+        onChange={vi.fn()}
+        onCreateNew={vi.fn()}
+        createLabel="+ New asset"
+      />
+    );
+    const { rerender } = render(field(""));
+    await user.type(screen.getByLabelText("Asset"), "Bana");
+    await user.click(await screen.findByRole("option", { name: "+ New asset" }));
+    expect(screen.getByLabelText("Asset")).toHaveValue("Bana");
+    rerender(field("2"));
+    await waitFor(() => expect(screen.getByLabelText("Asset")).toHaveValue("Banana Corp"));
+  });
+
   it("shows the selected item's display value", () => {
     render(<Harness initial="2" />);
     expect(screen.getByLabelText("Asset")).toHaveValue("Banana Corp");

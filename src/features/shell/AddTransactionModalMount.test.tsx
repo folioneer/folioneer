@@ -7,7 +7,6 @@ const { mockUseSearch } = vi.hoisted(() => ({ mockUseSearch: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   useSearch: () => mockUseSearch(),
   useNavigate: () => vi.fn(),
-  useRouterState: () => "/accounts/acc-1",
 }));
 
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn() } }));

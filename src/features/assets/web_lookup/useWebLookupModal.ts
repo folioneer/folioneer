@@ -33,10 +33,11 @@ function firstStepOf(kind: AssetKind): ModalStep {
   return kindFormOf(kind)?.has_lookup ? { step: "search" } : { step: "form-manual" };
 }
 
-export function useWebLookupModal(): UseWebLookupModalReturn {
+/** @param initialKeyword WEB-010A — what the form that asked gives; not searched yet. */
+export function useWebLookupModal(initialKeyword = ""): UseWebLookupModalReturn {
   const search = useWebLookupSearch();
   const [isinQuery, setIsinQueryState] = useState("");
-  const [keywordQuery, setKeywordQueryState] = useState("");
+  const [keywordQuery, setKeywordQueryState] = useState(initialKeyword);
   const [kind, setKind] = useState<AssetKind>(DEFAULT_ASSET_KIND);
   const [modalStep, setModalStep] = useState<ModalStep>(() => firstStepOf(DEFAULT_ASSET_KIND));
 
