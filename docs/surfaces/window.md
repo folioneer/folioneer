@@ -58,7 +58,7 @@ time its session started; the owner's accounts have none.
 - Mocks: #1380 `1380/` (who created the account), #1223 `1223/` (an archived account), #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
   (the row's fraction action), #864 `864/` (of this mock, only the header's Global Value), #734 `734/` (the header), #712 `712/` (row actions and hints), #551 `551/` (a removal on the row),
   #529 `529/` (a split the provider reports), #515 `515/` (a holding's lots).
-- Rules: ACD-010 to ACD-012, ACD-034 to ACD-042, ACD-047 to ACD-052A, ACD-059; FEE-074 to FEE-076; MKT-231, MKT-235; AGT-069.
+- Rules: ACD-010 to ACD-012, ACD-034 to ACD-042, ACD-047 to ACD-052A, ACD-059; FEE-074 to FEE-076; MKT-207, MKT-222, MKT-231, MKT-235; AGT-069.
 - Variants: `account-details-holdings-scrolled`, `account-details-refresh`.
 
 ## account-details-cash

@@ -4,6 +4,8 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { patchModalSearch } from "@/lib/modalSearch";
 import { LinkButton } from "@/ui/components/button/LinkButton";
+import { WarningChip } from "@/ui/components/chip/WarningChip";
+import { formatIsoDayMonth } from "@/ui/format/date";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 
 type HoldingPriceCellProps = {
@@ -16,7 +18,7 @@ type HoldingPriceCellProps = {
 
 /** MKT-030 — Current price; MKT-032 diagnostic states; MKT-140 staleness; MKT-142 source badge */
 export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: HoldingPriceCellProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
   const handleEditMissingTicker = useCallback(() => {
@@ -26,6 +28,15 @@ export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: Holdi
       focusField: "reference",
     });
   }, [navigate, row.assetId]);
+
+  const isOutdated =
+    row.currentPrice.kind === "present" && row.priceOutdated && row.staleness !== null;
+  const failureHint =
+    row.fetchFailure === null
+      ? undefined
+      : t(row.fetchFailure.key, {
+          date: formatIsoDayMonth(row.fetchFailure.failedOn, i18n.language),
+        });
 
   return (
     <td id={`holding-current-price-${row.assetId}`} className="m3-td text-right tabular-nums">
@@ -41,15 +52,15 @@ export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: Holdi
               )}
               {/* MKT-207 — an outdated price says so in place of its quiet age */}
               {row.staleness &&
-                (row.priceOutdated ? (
-                  <span
-                    id={`holding-price-outdated-${row.assetId}`}
-                    className="flex items-center gap-1 whitespace-nowrap text-[10px] font-medium text-m3-warning"
-                  >
-                    <AlertTriangle size={11} aria-hidden="true" />
-                    {t("mkt.outdated.row_label", {
-                      age: t(row.staleness.key, row.staleness.params),
-                    })}
+                (isOutdated ? (
+                  <span title={failureHint}>
+                    <WarningChip
+                      id={`holding-price-outdated-${row.assetId}`}
+                      label={t("mkt.outdated.row_label", {
+                        age: t(row.staleness.key, row.staleness.params),
+                      })}
+                    />
+                    {failureHint && <span className="sr-only">{failureHint}</span>}
                   </span>
                 ) : (
                   <span className="text-[10px] text-m3-on-surface-variant">
@@ -79,18 +90,16 @@ export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: Holdi
             {t("mkt.price_state.no_price_available")}
           </span>
         )}
-        {/* MKT-222 — why this computer's last fetch did not update the price */}
-        {row.fetchFailure && (
+        {/* MKT-222 — said by the outdated chip when there is one: one warning, never two */}
+        {failureHint && !isOutdated && (
           <span
             id={`holding-price-fetch-failure-${row.assetId}`}
-            title={
-              row.fetchFailedOn
-                ? t("mkt.fetch_failure.tooltip", { date: row.fetchFailedOn })
-                : undefined
-            }
-            className="max-w-56 text-right text-[10px] text-m3-warning"
+            role="img"
+            aria-label={failureHint}
+            title={failureHint}
+            className="text-m3-warning"
           >
-            {t(row.fetchFailure.key)}
+            <AlertTriangle size={14} aria-hidden="true" />
           </span>
         )}
         {/* MKT-158 — a price typed by hand says so, under the price or under the

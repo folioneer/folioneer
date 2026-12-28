@@ -6,6 +6,7 @@ import {
   formatIsoDateTime,
   formatIsoDateTimeDayLong,
   formatIsoDateTimeLong,
+  formatIsoDayMonth,
   formatIsoTime,
   todayIso,
 } from "./date";
@@ -59,6 +60,14 @@ describe("formatIsoDateMedium", () => {
 
   it("returns an unparseable input unchanged", () => {
     expect(formatIsoDateMedium("not-a-date", "en")).toBe("not-a-date");
+  });
+});
+
+describe("formatIsoDayMonth", () => {
+  it("names the month and leaves the year out", () => {
+    expect(formatIsoDayMonth("2026-10-18", "fr")).toBe("18 oct.");
+    expect(formatIsoDayMonth("2026-10-18", "en-GB")).toBe("18 Oct");
+    expect(formatIsoDayMonth("not-a-date", "en")).toBe("not-a-date");
   });
 });
 

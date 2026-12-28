@@ -869,10 +869,9 @@
       "no_price_available": "Kein Kurs verfügbar"
     },
     "fetch_failure": {
-      "NoData": "Kein Kurs für dieses Tickersymbol: Bitte prüfen Sie es",
-      "ProviderUnreachable": "Nicht aktualisiert: Der Anbieter war nicht erreichbar",
-      "NotSaved": "Nicht aktualisiert: Der Kurs konnte nicht gespeichert werden",
-      "tooltip": "Abruf, der keinen Kurs liefern konnte: {{date}}"
+      "NoData": "Kein Kurs für dieses Tickersymbol: Bitte prüfen Sie es (Versuch vom {{date}})",
+      "ProviderUnreachable": "Anbieter nicht erreichbar (Versuch vom {{date}})",
+      "NotSaved": "Kurs nicht gespeichert (Versuch vom {{date}})"
     },
     "outdated": {
       "title": "Veraltete Kurse",
@@ -881,7 +880,7 @@
       "column_value": "Wert",
       "column_last_price": "Letzter Kurs",
       "open_holding": "{{asset}} in {{account}} öffnen",
-      "row_label": "Veralteter Kurs · {{age}}",
+      "row_label": "Veraltet · {{age}}",
       "count_one": "{{count}} veralteter Kurs",
       "count_other": "{{count}} veraltete Kurse"
     },

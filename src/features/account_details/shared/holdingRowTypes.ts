@@ -1,5 +1,4 @@
 import type { UnrecordedSplit } from "@/bindings";
-import type { I18nMessage } from "@/ui/format/i18n";
 import type { StalenessLabel } from "@/ui/format/staleness";
 
 export interface HoldingRowViewModel {
@@ -58,10 +57,8 @@ export interface HoldingRowViewModel {
   priceOutdated: boolean;
   /** MKT-233 — the splits the provider reports that the account has not recorded (MKT-231). */
   unrecordedSplits: UnrecordedSplit[];
-  /** MKT-222 — why this computer's last fetch did not update the price; null when it did. */
-  fetchFailure: I18nMessage | null;
-  /** MKT-222 — the date (`YYYY-MM-DD`) of that fetch; null with no failure. */
-  fetchFailedOn: string | null;
+  /** MKT-222 — why this computer's last fetch did not update the price, and that fetch's day (`YYYY-MM-DD`); null when it did. */
+  fetchFailure: { key: string; failedOn: string } | null;
   /** i18n key for the price source badge (MKT-142), or null when no price is recorded. */
   sourceLabel: string | null;
   /** FX-rate staleness label (FXR-090); null/absent unless a converted value is shown. */

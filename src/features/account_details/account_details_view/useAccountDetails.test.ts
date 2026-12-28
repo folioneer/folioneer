@@ -195,8 +195,10 @@ describe("useAccountDetails — why a price was not updated (MKT-222)", () => {
     });
     const { result } = renderHook(() => useAccountDetails("acc-1"));
     await act(async () => {});
-    expect(result.current.holdings[0]?.fetchFailure).toEqual({ key: "mkt.fetch_failure.NoData" });
-    expect(result.current.holdings[0]?.fetchFailedOn).toBe("2026-10-18");
+    expect(result.current.holdings[0]?.fetchFailure).toEqual({
+      key: "mkt.fetch_failure.NoData",
+      failedOn: "2026-10-18",
+    });
   });
 
   it("shows no reason when the read of the reasons fails", async () => {
