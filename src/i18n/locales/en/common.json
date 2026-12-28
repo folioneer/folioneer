@@ -645,6 +645,8 @@
     "form_account_label": "Account",
     "form_asset_label": "Asset",
     "form_asset_placeholder": "Search for an asset…",
+    "form_asset_none": "No asset yet",
+    "form_asset_no_match": "No asset matches “{{typed}}”",
     "form_date_label": "Date",
     "form_quantity_label": "Quantity",
     "form_unit_price_label": "Unit price",
@@ -1374,6 +1376,8 @@
   },
   "open_balance": {
     "modal_title": "Add a position",
+    "form_asset_none": "No asset yet",
+    "form_asset_no_match": "No asset matches “{{typed}}”",
     "form_total_cost_label": "Total Cost",
     "form_quantity_placeholder": "0.000000",
     "form_total_cost_placeholder": "0.000",

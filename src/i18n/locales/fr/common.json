@@ -645,6 +645,8 @@
     "form_account_label": "Compte",
     "form_asset_label": "Actif",
     "form_asset_placeholder": "Rechercher un actif…",
+    "form_asset_none": "Aucun actif pour l'instant",
+    "form_asset_no_match": "Aucun actif ne correspond à « {{typed}} »",
     "form_date_label": "Date",
     "form_quantity_label": "Quantité",
     "form_unit_price_label": "Prix unitaire",
@@ -1374,6 +1376,8 @@
   },
   "open_balance": {
     "modal_title": "Ajouter une position",
+    "form_asset_none": "Aucun actif pour l'instant",
+    "form_asset_no_match": "Aucun actif ne correspond à « {{typed}} »",
     "form_total_cost_label": "Coût total",
     "form_quantity_placeholder": "0,000000",
     "form_total_cost_placeholder": "0,000",

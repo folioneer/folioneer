@@ -145,6 +145,11 @@ export function AddTransactionModal({
             placeholder={t("transaction.form_asset_placeholder")}
             onCreateNew={createAsset}
             createLabel={t("asset.create_new")}
+            emptyLabel={(typed) =>
+              typed
+                ? t("transaction.form_asset_no_match", { typed })
+                : t("transaction.form_asset_none")
+            }
           />
 
           {/* Date */}
