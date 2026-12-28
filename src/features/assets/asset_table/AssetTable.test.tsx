@@ -78,9 +78,21 @@ describe("AssetTable — columns", () => {
       "asset.column_class",
       "asset.column_currency",
       "asset.column_risk",
-      "asset.column_status",
       "asset.column_actions",
     ]);
+  });
+});
+
+describe("AssetTable — the label beside the name", () => {
+  // AST-019, CSH-015 — an archived asset and the application's cash say so by their name.
+  it.each([
+    [makeAsset({ is_archived: true }), "Appleasset.badge_archived"],
+    [makeAsset({ name: "Cash EUR", kind: "Cash" }), "Cash EURasset.badge_managed"],
+    [makeAsset(), "Apple"],
+  ])("tells it in the name's cell", (asset, cell) => {
+    mockAssets = [asset];
+    render(<AssetTable searchTerm="" showArchived={true} />);
+    expect(screen.getByRole("cell", { name: new RegExp(`^${asset.name}`) }).textContent).toBe(cell);
   });
 });
 
@@ -150,7 +162,7 @@ describe("AssetTable — kinds", () => {
     ];
     render(<AssetTable searchTerm="" showArchived={false} />);
 
-    expect(document.getElementById("asset-managed-system-cash-eur")).not.toBeNull();
+    expect(document.getElementById("asset-badge-system-cash-eur")).not.toBeNull();
     expect(document.getElementById("action-edit-asset-system-cash-eur")).toBeNull();
     expect(document.getElementById("action-archive-asset-system-cash-eur")).toBeNull();
 

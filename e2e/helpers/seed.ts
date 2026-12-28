@@ -58,6 +58,14 @@ export async function seedAsset(
   return asset.id;
 }
 
+/** The id of an asset a form created, by its name: a test finds its row by id (EE-1). */
+export async function assetIdOf(name: string): Promise<string> {
+  const assets = await invokeCommand<{ id: string; name: string }[]>("get_assets", {});
+  const asset = assets.find((one) => one.name === name);
+  assert.ok(asset, `no asset named "${name}" was created`);
+  return asset.id;
+}
+
 /** Saves the import mapper of `e2e/account_import/broker.csv` (IMP-020); returns its id. */
 export async function seedImportMapper(provider: string): Promise<string> {
   const mapper = (await browser.execute(async (name: string) => {

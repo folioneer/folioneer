@@ -9,7 +9,6 @@
     "column_class": "Class",
     "column_currency": "CCY",
     "column_risk": "Risk",
-    "column_status": "Status",
     "column_actions": "Actions",
     "loading": "Loading assets...",
     "empty": "No assets. Create your first asset with the + button.",

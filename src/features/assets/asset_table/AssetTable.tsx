@@ -22,7 +22,7 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
   const { t } = useTranslation();
   // DEM-020 — in the demo, no row offers a purchase, an edit or an archiving.
   const readOnly = useAppStore(selectDemoOpen);
-  const columns = readOnly ? 6 : 7;
+  const columns = readOnly ? 5 : 6;
   const navigate = useNavigate();
   const { archiveAsset, unarchiveAsset, assets, loading, fetchError, fetchAssets } = useAssets();
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
@@ -127,7 +127,6 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
                 />
               </div>
             </th>
-            <th className="m3-th">{t("asset.column_status")}</th>
             {!readOnly && <th className="m3-th text-right">{t("asset.column_actions")}</th>}
           </tr>
         </thead>
@@ -175,6 +174,11 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
               // CSH-015 — cash is the application's: its row shows it and offers no action.
               const isCash = asset.kind === "Cash";
               const canEdit = !asset.is_archived && !isCash && !readOnly;
+              const badge = asset.is_archived
+                ? "asset.badge_archived"
+                : isCash
+                  ? "asset.badge_managed"
+                  : null;
               const others = presentOtherListings(otherListings[asset.id] ?? []);
               return (
                 <tr
@@ -206,7 +210,17 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
                   }`}
                 >
                   <td className="m3-td font-medium text-m3-on-surface">
-                    {asset.name}
+                    <div className="flex items-center gap-2">
+                      {asset.name}
+                      {badge && (
+                        <span
+                          id={`asset-badge-${asset.id}`}
+                          className="m3-chip-outline text-xs text-m3-on-surface-variant whitespace-nowrap"
+                        >
+                          {t(badge)}
+                        </span>
+                      )}
+                    </div>
                     {others && (
                       <div
                         id={`asset-also-held-${asset.id}`}
@@ -230,21 +244,6 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
                     >
                       {asset.risk_level}
                     </span>
-                  </td>
-                  <td className="m3-td">
-                    {asset.is_archived && (
-                      <span className="m3-chip-outline text-xs text-m3-on-surface-variant">
-                        {t("asset.badge_archived")}
-                      </span>
-                    )}
-                    {isCash && (
-                      <span
-                        id={`asset-managed-${asset.id}`}
-                        className="m3-chip-outline text-xs text-m3-on-surface-variant"
-                      >
-                        {t("asset.badge_managed")}
-                      </span>
-                    )}
                   </td>
                   {!readOnly && (
                     <td className="m3-td text-right">
