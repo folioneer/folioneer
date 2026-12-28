@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drives the real application as a person does, for the usage review before a release.
+"""Drives the real application as a person does, for the usage review the owner asks for.
 
 The application runs on a virtual screen, in a home folder, a session bus and a runtime
 folder of its own: nothing of the owner's session, data or settings is reachable, whatever
