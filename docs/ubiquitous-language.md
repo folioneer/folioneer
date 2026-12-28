@@ -232,7 +232,7 @@ The date a price is _for_ — the trading day its value reflects — as distinct
 
 ### Outdated price
 
-A held asset's price older than its kind and class allow (MKT-205): never for a custom asset, cash or real estate; otherwise more than 10 business days for a fund, 5 for any other listed or crypto asset. Judged the same way whatever recorded the price. The account and the portfolio count them. Code: `price_outdated`, `outdated_price_count`. French: "prix ancien" (owner, 2026-10-18).
+A held asset's price older than its kind and class allow (MKT-205): never for a custom asset, cash or real estate; otherwise more than 10 business days for a fund, 5 for any other listed or crypto asset. Judged the same way whatever recorded the price. The account and the portfolio count them. Code: `price_outdated`, `outdated_price_count`. French: "prix périmé" (owner, 2026-12-28).
 
 > Status: confirmed
 

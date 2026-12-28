@@ -321,7 +321,7 @@
       "yahoo_finance": "Yahoo Finance est une source non officielle. Les prix sont récupérés depuis cet ordinateur, selon les conditions de Yahoo, pour votre usage personnel, et cela peut s'arrêter à tout moment."
     },
     "price_provider_note": {
-      "yahoo_finance": "Une source non officielle, selon les conditions de Yahoo, qui peut s'arrêter. Une récupération échouée conserve le dernier prix, ancien une fois plus vieux que son actif ne le permet."
+      "yahoo_finance": "Une source non officielle, selon les conditions de Yahoo, qui peut s'arrêter. Une récupération échouée conserve le dernier prix, périmé une fois plus vieux que son actif ne le permet."
     },
     "price_provider_understood_label": "J'ai compris",
     "price_provider_understood_description": "La récupération des prix commence dès que cette case est cochée. Vous pouvez désactiver la source à tout moment.",
@@ -869,21 +869,20 @@
       "no_price_available": "Pas de prix disponible"
     },
     "fetch_failure": {
-      "NoData": "Aucun prix pour ce ticker : vérifiez-le",
-      "ProviderUnreachable": "Non mis à jour : le fournisseur est injoignable",
-      "NotSaved": "Non mis à jour : le prix n'a pas pu être enregistré",
-      "tooltip": "Récupération qui n'a pas trouvé son prix : {{date}}"
+      "NoData": "Aucun prix pour ce ticker : vérifiez-le (essai du {{date}})",
+      "ProviderUnreachable": "Fournisseur injoignable (essai du {{date}})",
+      "NotSaved": "Prix non enregistré (essai du {{date}})"
     },
     "outdated": {
-      "title": "Prix anciens",
+      "title": "Prix périmés",
       "column_account": "Compte",
       "column_asset": "Actif",
       "column_value": "Valeur",
       "column_last_price": "Dernier prix",
       "open_holding": "Ouvrir {{asset}} dans {{account}}",
-      "row_label": "Prix ancien · {{age}}",
-      "count_one": "{{count}} prix ancien",
-      "count_other": "{{count}} prix anciens"
+      "row_label": "Périmé · {{age}}",
+      "count_one": "{{count}} prix périmé",
+      "count_other": "{{count}} prix périmés"
     },
     "typed_by_hand": {
       "action_type_by_hand": "Saisir son prix à la main",

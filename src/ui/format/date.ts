@@ -20,6 +20,14 @@ export function formatIsoDateNumeric(isoDate: string, locale: string): string {
   return Number.isNaN(date.getTime()) ? isoDate : new Intl.DateTimeFormat(locale).format(date);
 }
 
+/** Formats an ISO date as its day and its short month, the year left out ("18 Oct"). */
+export function formatIsoDayMonth(isoDate: string, locale: string): string {
+  const date = new Date(`${isoDate}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? isoDate
+    : new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date);
+}
+
 /**
  * Format an ISO date (YYYY-MM-DD) as a locale medium date — e.g. `15 Jul 2022` for
  * `en-GB`, `15 juil. 2022` for `fr`. Anchored at noon like `formatIsoDateNumeric`;

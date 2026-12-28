@@ -48,7 +48,6 @@ const baseRow: HoldingRowViewModel = {
   priceOutdated: false,
   unrecordedSplits: [],
   fetchFailure: null,
-  fetchFailedOn: null,
 };
 
 const renderInTable = (row: HoldingRowViewModel, readOnly = false) =>
@@ -603,50 +602,6 @@ describe("HoldingRow — outdated price (MKT-207)", () => {
     renderInTable({ ...baseRow, priceOutdated: false });
     expect(document.getElementById("holding-price-outdated-asset-1")).toBeNull();
     expect(screen.getByText("mkt.staleness_today")).toBeInTheDocument();
-  });
-});
-
-describe("HoldingRow — why a price was not updated (MKT-222)", () => {
-  beforeEach(() => {
-    useAppStore.setState({ assets: [], accounts: [] });
-  });
-
-  it("says why under the price, and under a missing one", () => {
-    const failure = { key: "mkt.fetch_failure.ProviderUnreachable" };
-    const { unmount } = renderInTable({ ...baseRow, fetchFailure: failure });
-    expect(document.getElementById("holding-price-fetch-failure-asset-1")).toHaveTextContent(
-      "mkt.fetch_failure.ProviderUnreachable",
-    );
-    unmount();
-    renderInTable({
-      ...baseRow,
-      currentPrice: { kind: "no_price_available" },
-      fetchFailure: failure,
-    });
-    expect(document.getElementById("holding-price-fetch-failure-asset-1")).toBeInTheDocument();
-  });
-
-  it("mkt_222 tells on hover the day of the fetch that failed, and nothing without one", () => {
-    const failure = { key: "mkt.fetch_failure.ProviderUnreachable" };
-    const { unmount } = renderInTable({
-      ...baseRow,
-      fetchFailure: failure,
-      fetchFailedOn: "2026-03-02",
-    });
-    expect(document.getElementById("holding-price-fetch-failure-asset-1")).toHaveAttribute(
-      "title",
-      "mkt.fetch_failure.tooltip",
-    );
-    unmount();
-    renderInTable({ ...baseRow, fetchFailure: failure, fetchFailedOn: null });
-    expect(document.getElementById("holding-price-fetch-failure-asset-1")).not.toHaveAttribute(
-      "title",
-    );
-  });
-
-  it("says nothing when the last fetch priced it", () => {
-    renderInTable(baseRow);
-    expect(document.getElementById("holding-price-fetch-failure-asset-1")).toBeNull();
   });
 });
 

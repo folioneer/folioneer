@@ -118,7 +118,6 @@ export function toHoldingRow(
       priceOutdated: false,
       unrecordedSplits: [],
       fetchFailure: null,
-      fetchFailedOn: null,
       sourceLabel: null,
       fxStaleness: null,
     };
@@ -163,7 +162,6 @@ export function toHoldingRow(
     priceOutdated: detail.price_outdated,
     unrecordedSplits: detail.unrecorded_splits,
     fetchFailure: null,
-    fetchFailedOn: null,
     sourceLabel: formatSource(detail.current_price_source),
     // FXR-090 — staleness of the FX rate used to value this holding; null for
     // same-currency / no-rate holdings (fx_rate_date is None).
@@ -197,8 +195,10 @@ export function withFetchFailure(
   if (!failure) return row;
   return {
     ...row,
-    fetchFailure: { key: `mkt.fetch_failure.${failure.reason}` },
-    fetchFailedOn: failure.failed_at.slice(0, 10),
+    fetchFailure: {
+      key: `mkt.fetch_failure.${failure.reason}`,
+      failedOn: failure.failed_at.slice(0, 10),
+    },
   };
 }
 
