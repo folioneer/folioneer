@@ -762,6 +762,7 @@
     "total_realized_pnl": "P&L réalisé total",
     "pnl_placeholder": "—",
     "empty_no_positions": "Aucune position",
+    "empty_no_positions_hint": "Utilisez « {{position}} », en haut, pour ce que vous détenez déjà, ou « {{transaction}} », en bas, pour un achat.",
     "empty_all_closed": "Toutes les positions sont clôturées",
     "add_transaction": "Ajouter une transaction",
     "error_load": "Erreur lors du chargement des détails",
