@@ -114,6 +114,7 @@ export function DateField({
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onFocus={openCalendar}
+          onClick={openCalendar}
           onBlur={closeCalendar}
           disabled={disabled}
           placeholder={t("field.datePlaceholder")}

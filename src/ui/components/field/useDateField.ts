@@ -36,6 +36,11 @@ export function useDateField(
   // The delayed close never outlives the field.
   useEffect(() => () => clearTimeout(closingTimer.current), []);
 
+  const showMonthOf = useCallback((isoDate: string) => {
+    const [year, month] = isoDate.split("-").map(Number) as [number, number, number];
+    setCurrentMonth(new Date(year, month - 1, 1));
+  }, []);
+
   // Format ISO date (YYYY-MM-DD) to locale string (e.g., DD/MM/YYYY for fr-FR)
   const formatDateForDisplay = useCallback(
     (isoDate: string | number | readonly string[] | undefined): string => {
@@ -80,11 +85,8 @@ export function useDateField(
 
     lastEmittedIso.current = incoming;
     setDisplayValue(formatDateForDisplay(value));
-    if (incoming.match(/^\d{4}-\d{2}-\d{2}$/)) {
-      const [year, month] = incoming.split("-") as [string, string];
-      setCurrentMonth(new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1));
-    }
-  }, [value, formatDateForDisplay]);
+    if (ISO_DATE.test(incoming)) showMonthOf(incoming);
+  }, [value, formatDateForDisplay, showMonthOf]);
 
   // Open calendar and compute fixed position based on input bounding rect
   const openCalendar = () => {
@@ -131,8 +133,13 @@ export function useDateField(
     setDisplayValue(newDisplayValue);
 
     const isoDate = formatDateForStorage(newDisplayValue);
-    const validIso = isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate) ? isoDate : "";
+    const validIso = ISO_DATE.test(isoDate) ? isoDate : "";
     lastEmittedIso.current = validIso;
+    // The calendar covers the fields below: a click there would pick a day.
+    if (validIso) {
+      setShowCalendar(false);
+      showMonthOf(validIso);
+    }
     onChange?.({
       ...e,
       target: { ...e.target, value: validIso },
@@ -153,8 +160,7 @@ export function useDateField(
     }
     setDisplayValue(formatDateForDisplay(isoDate));
     lastEmittedIso.current = isoDate;
-    const [year, month] = isoDate.split("-").map(Number) as [number, number, number];
-    setCurrentMonth(new Date(year, month - 1, 1));
+    showMonthOf(isoDate);
     onChange?.({
       target: { value: isoDate },
     } as React.ChangeEvent<HTMLInputElement>);
