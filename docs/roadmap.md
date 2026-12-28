@@ -20,7 +20,7 @@ Manage the list of tradable instruments the user can reference in transactions.
 
 | Operation                 | Status  | Notes                                                                                                                    |
 | ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Create asset              | ✅ Done | Name, ticker, class, category, currency, risk level                                                                      |
+| Create asset              | ✅ Done | Name, ticker, class, currency, risk level                                                                                |
 | Edit asset                | ✅ Done |                                                                                                                          |
 | Archive asset             | ✅ Done | Soft delete; preserves history                                                                                           |
 | Unarchive asset           | ✅ Done |                                                                                                                          |

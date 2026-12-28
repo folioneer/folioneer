@@ -5,8 +5,8 @@ use crate::context::account::{
     SqliteTransactionRepository,
 };
 use crate::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, DatedSplitFactor, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetService, CreateAssetDTO, DatedSplitFactor, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use crate::context::currency::{
     CurrencyService, MockCurrencyPairRepository, MockCurrencyRateRepository,
@@ -56,7 +56,6 @@ async fn fixture() -> Fixture {
     )));
     let assets = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
     let account_id = new_account(&accounts, "PEA").await;
@@ -69,7 +68,6 @@ async fn fixture() -> Fixture {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -319,7 +317,6 @@ async fn mkt_237_marks_and_restores_out_of_place_are_refused() {
 async fn read_again(f: &Fixture, date: &str, new: i64, old: i64) {
     AssetService::new(
         Box::new(SqliteAssetRepository::new(f.pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(f.pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(f.pool.clone())),
     )
     .record_reported_splits(

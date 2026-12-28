@@ -4,8 +4,7 @@ use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use crate::context::asset::{
-    AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
-    SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use crate::use_cases::transaction::management_fee::{ManagementFeeError, ManagementFeeTask};
 use sqlx::sqlite::SqlitePoolOptions;
@@ -31,7 +30,6 @@ fn make_services(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<A
     ));
     let asset_svc = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
     (account_svc, asset_svc)
@@ -46,7 +44,6 @@ fn base_asset_dto() -> CreateAssetDTO {
         class: AssetClass::Stocks,
         currency: "USD".to_string(),
         risk_level: 1,
-        category_id: SYSTEM_CATEGORY_ID.to_string(),
         exchange: None,
         interest_bearing: false,
     }

@@ -26,6 +26,4 @@ pub use repository::*;
 pub use service::*;
 
 #[cfg(test)]
-pub use domain::{
-    MockAssetCategoryRepository, MockAssetPriceRepository, MockAssetRepository, MockPriceProvider,
-};
+pub use domain::{MockAssetPriceRepository, MockAssetRepository, MockPriceProvider};

@@ -24,7 +24,10 @@ async fn div_s4_dividends_recorded_before_take_the_currency_their_rate_says() {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+    sqlx::migrate!("./migrations")
+        .run_to(202612260001, &pool)
+        .await
+        .unwrap();
     sqlx::raw_sql(
         "PRAGMA foreign_keys = OFF;
          INSERT INTO accounts (id, name, currency) VALUES ('bank', 'Bank', 'EUR');

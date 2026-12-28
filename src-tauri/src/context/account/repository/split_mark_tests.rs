@@ -21,8 +21,8 @@ async fn make_pool() -> Pool<Sqlite> {
     .await
     .expect("seed accounts");
     sqlx::query!(
-        "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, category_id, is_archived)
-         VALUES ('asset-1', 'Test Asset', 'REF', 'Stocks', 'EUR', 3, 'default-uncategorized', 0)"
+        "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, is_archived)
+         VALUES ('asset-1', 'Test Asset', 'REF', 'Stocks', 'EUR', 3, 0)"
     )
     .execute(&pool)
     .await

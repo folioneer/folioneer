@@ -31,7 +31,7 @@ pub use way_back::{FailedUpdate, RestoredAtStart, UpdateStep, WayBack};
 /// What a replacement may take the portfolio's place from (BAK-022, BAK-025).
 mod portfolio_candidate;
 
-/// Cross-context cash constants (CSH-014, CSH-017).
+/// Cross-context cash constants (CSH-014).
 pub mod cash;
 
 /// Logging infrastructure and frontend log bridge.

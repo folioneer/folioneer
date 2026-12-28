@@ -178,7 +178,6 @@ async fn agt_s36_a_return_of_capital_paid_in_the_accounts_currency_takes_no_rate
             class: AssetClass::ETF,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: "default-uncategorized".to_string(),
             exchange: None,
             interest_bearing: false,
         })

@@ -12,7 +12,6 @@ vi.mock("./useEditAssetModal", () => ({
       class: "Stocks",
       currency: "USD",
       risk_level: 3,
-      category_id: "cat-1",
       exchange: null,
     },
     error: null,
@@ -22,7 +21,6 @@ vi.mock("./useEditAssetModal", () => ({
     handleClassChange: vi.fn(),
     handleExchangeChange: vi.fn(),
     handleSubmit: vi.fn(),
-    categories: [],
   }),
 }));
 
@@ -54,7 +52,6 @@ const baseAsset: Asset = {
   class: "Stocks",
   currency: "USD",
   risk_level: 4,
-  category: { id: "cat-1", name: "Stocks" },
   is_archived: false,
   price_refresh_blocked: false,
   interest_bearing: false,

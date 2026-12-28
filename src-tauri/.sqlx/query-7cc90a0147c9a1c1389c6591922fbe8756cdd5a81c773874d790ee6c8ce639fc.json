@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, is_archived)\n         VALUES ('asset-1', 'Test Asset', 'REF', 'Stocks', 'EUR', 3, 0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "7cc90a0147c9a1c1389c6591922fbe8756cdd5a81c773874d790ee6c8ce639fc"
+}

@@ -331,8 +331,8 @@ A flaky E2E step is read as a symptom of a breach of this rule: the fix goes to 
 **F30** — A gateway calls `commands.*` exactly as `src/bindings.ts` declares it: the same
 parameters, in the same order, positional — never wrapped in an object.
 
-> ✅ `commands.addAsset(name, assetClass, categoryId, currency, riskLevel, reference)`
-> ❌ `commands.addAsset({ name, assetClass, categoryId, currency, riskLevel, reference })`
+> ✅ `commands.recordAssetPrice(assetId, date, price)`
+> ❌ `commands.recordAssetPrice({ assetId, date, price })`
 
 **F31** — A feature never imports a sibling feature's modal. The opener sets a `?modal=…` URL
 parameter (`openModalSearch` / `patchModalSearch` in `src/lib/modalSearch.ts`) and a mount in

@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use day::day;
 use folioneer_lib::context::account::AccountError;
-use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
+use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO};
 use folioneer_lib::core::today::reading_at;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
@@ -71,7 +71,6 @@ impl Ctx {
                 class: AssetClass::Stocks,
                 currency: "EUR".to_string(),
                 risk_level: 3,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             })

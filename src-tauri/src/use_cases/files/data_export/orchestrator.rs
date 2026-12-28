@@ -70,7 +70,6 @@ const ASSET_COLUMNS: &[&str] = &[
     "kind",
     "class",
     "currency",
-    "category",
     "risk_level",
     "exchange",
     "interest_bearing",

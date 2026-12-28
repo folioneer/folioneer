@@ -14,7 +14,7 @@
  *   FEE-032 — schedule fields: annual rate, frequency, start date
  *
  * Seed strategy:
- *   - category + asset (Stocks, non-cash) + account + buy 10 units seeded via IPC.
+ *   - asset (Stocks, non-cash) + account + buy 10 units seeded via IPC.
  *   - seedBuy internally seeds a deposit the prior day (CSH-041 pre-condition).
  *   - The management-fee modal's asset selector is a native <select> (SelectField),
  *     driven with selectByAttribute — no combobox automation needed.
@@ -51,7 +51,7 @@ import {
 } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Fixed past dates — one per write operation (E2E rule E9).
@@ -77,10 +77,9 @@ describe("management_fee", () => {
   // A 10-unit buy opens the position so the asset appears in the
   // management-fee modal's asset selector (FEE-011/012: quantity > 0).
   before(async () => {
-    const catId = await seedCategory("E2E Cat FEE022");
     // FEE-075 — new accounts default to fees-disabled; this suite needs the gate open.
     accId = await seedAccount(ACCOUNT_NAME, "EUR", true);
-    astId = await seedAsset(ASSET_NAME, catId);
+    astId = await seedAsset(ASSET_NAME);
     // seedBuy seeds a deposit on the prior day (CSH-041) then buys 10 units.
     await seedBuy(accId, astId, "2020-09-01", 10_000_000); // 10 units in micros
   });
@@ -161,9 +160,8 @@ describe("management_fee", () => {
   //   preview line confirms.
   // -------------------------------------------------------------------------
   it("FEE-028/029: a fee entered as a resulting quantity of 9.5 leaves exactly 9.5 units", async () => {
-    const catId = await seedCategory("E2E Cat FEE028");
     const accId = await seedAccount("E2E ManagementFee FEE-028", "EUR", true);
-    const astId = await seedAsset("E2E Asset FEE028", catId);
+    const astId = await seedAsset("E2E Asset FEE028");
     await seedBuy(accId, astId, "2020-09-01", 10_000_000);
 
     await navigateToAccounts();

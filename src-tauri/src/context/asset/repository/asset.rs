@@ -1,8 +1,6 @@
 use std::str::FromStr;
 
-use super::super::domain::{
-    exchange, Asset, AssetCategory, AssetClass, AssetKind, AssetRepository,
-};
+use super::super::domain::{exchange, Asset, AssetClass, AssetKind, AssetRepository};
 use crate::core::logger::BACKEND;
 use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::{Context, Result};
@@ -18,8 +16,6 @@ struct AssetRow {
     asset_class: String,
     currency: String,
     risk_level: i64,
-    category_id: String,
-    category_name: String,
     is_archived: bool,
     exchange_code: Option<String>,
     price_refresh_blocked: bool,
@@ -38,13 +34,11 @@ impl From<AssetRow> for Asset {
             AssetKind::of(&asset_class, row.isin.as_deref())
         });
         let exchange = row.exchange_code.as_deref().and_then(exchange::lookup);
-        let category = AssetCategory::from_storage(row.category_id, row.category_name);
         Asset::restore(
             row.id,
             kind,
             row.name,
             asset_class,
-            category,
             row.currency,
             row.risk_level.try_into().unwrap_or(0),
             row.reference,
@@ -79,7 +73,7 @@ impl SqliteAssetRepository {
         let kind = asset.kind.to_string();
         let exchange_code = asset.exchange.as_ref().map(|e| e.code.clone());
         sqlx::query!(
-            r#"INSERT INTO assets (id, kind, name, reference, isin, asset_class, currency, risk_level, is_deleted, is_archived, category_id, exchange_code, interest_bearing) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)"#,
+            r#"INSERT INTO assets (id, kind, name, reference, isin, asset_class, currency, risk_level, is_deleted, is_archived, exchange_code, interest_bearing) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)"#,
             asset.id,
             kind,
             asset.name,
@@ -88,7 +82,6 @@ impl SqliteAssetRepository {
             asset_class_str,
             asset.currency,
             asset.risk_level,
-            asset.category.id,
             exchange_code,
             asset.interest_bearing
         )
@@ -119,14 +112,11 @@ async fn asset_by_id<'e>(
         r#"
             SELECT
                 a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,
-                c.id as "category_id!: String",
-                c.name as "category_name!: String",
                 a.is_archived as "is_archived: bool",
                 a.exchange_code,
                 a.price_refresh_blocked as "price_refresh_blocked: bool",
                 a.interest_bearing as "interest_bearing: bool"
             FROM assets a
-            JOIN categories c ON a.category_id = c.id
             WHERE a.id = ? AND a.is_deleted = 0
             "#,
         id
@@ -146,14 +136,11 @@ impl AssetRepository for SqliteAssetRepository {
             r#"
             SELECT
                 a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,
-                c.id as "category_id!: String",
-                c.name as "category_name!: String",
                 a.is_archived as "is_archived: bool",
                 a.exchange_code,
                 a.price_refresh_blocked as "price_refresh_blocked: bool",
                 a.interest_bearing as "interest_bearing: bool"
             FROM assets a
-            JOIN categories c ON a.category_id = c.id
             WHERE a.is_deleted = 0 AND a.is_archived = 0
             "#
         )
@@ -170,14 +157,11 @@ impl AssetRepository for SqliteAssetRepository {
             r#"
             SELECT
                 a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,
-                c.id as "category_id!: String",
-                c.name as "category_name!: String",
                 a.is_archived as "is_archived: bool",
                 a.exchange_code,
                 a.price_refresh_blocked as "price_refresh_blocked: bool",
                 a.interest_bearing as "interest_bearing: bool"
             FROM assets a
-            JOIN categories c ON a.category_id = c.id
             WHERE a.is_deleted = 0
             "#
         )
@@ -209,7 +193,7 @@ impl AssetRepository for SqliteAssetRepository {
         let kind = asset.kind.to_string();
         let exchange_code = asset.exchange.as_ref().map(|e| e.code.clone());
         sqlx::query!(
-            r#"UPDATE assets SET kind = ?, name = ?, reference = ?, isin = ?, asset_class = ?, currency = ?, risk_level = ?, category_id = ?, exchange_code = ?, interest_bearing = ? WHERE id = ? AND is_archived = 0"#,
+            r#"UPDATE assets SET kind = ?, name = ?, reference = ?, isin = ?, asset_class = ?, currency = ?, risk_level = ?, exchange_code = ?, interest_bearing = ? WHERE id = ? AND is_archived = 0"#,
             kind,
             asset.name,
             asset.reference,
@@ -217,7 +201,6 @@ impl AssetRepository for SqliteAssetRepository {
             asset_class_str,
             asset.currency,
             asset.risk_level,
-            asset.category.id,
             exchange_code,
             asset.interest_bearing,
             asset.id
@@ -291,12 +274,11 @@ mod tests {
         pool
     }
 
-    /// Inserts a minimal active asset (FK-satisfied by the migration-seeded
-    /// `default-uncategorized` category) so the column-update methods have a row.
+    /// Inserts a minimal active asset, so the column-update methods have a row.
     async fn seed_asset(pool: &Pool<Sqlite>, id: &str) {
         sqlx::query!(
-            "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, category_id, is_archived)
-             VALUES (?, 'Test Asset', 'REF', 'Stocks', 'USD', 3, 'default-uncategorized', 0)",
+            "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, is_archived)
+             VALUES (?, 'Test Asset', 'REF', 'Stocks', 'USD', 3, 0)",
             id,
         )
         .execute(pool)
@@ -313,7 +295,6 @@ mod tests {
             AssetKind::Listed,
             "ASML".to_string(),
             AssetClass::Stocks,
-            AssetCategory::default(),
             "EUR".to_string(),
             4,
             "ASML".to_string(),
@@ -378,18 +359,13 @@ mod tests {
         assert!(after.price_refresh_blocked);
     }
 
-    /// Builds an active asset for the round-trip tests, FK-satisfied by the
-    /// migration-seeded `default-uncategorized` category.
+    /// Builds an active asset for the round-trip tests.
     fn asset_with_interest_bearing(id: &str, interest_bearing: bool) -> Asset {
         Asset::restore(
             id.to_string(),
             AssetKind::Custom,
             "Euro Fund".to_string(),
             AssetClass::MutualFunds,
-            AssetCategory::from_storage(
-                "default-uncategorized".to_string(),
-                "Uncategorized".to_string(),
-            ),
             "EUR".to_string(),
             2,
             "EUROFUND".to_string(),

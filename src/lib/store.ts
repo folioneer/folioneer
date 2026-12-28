@@ -1,17 +1,9 @@
 import { getName, getVersion } from "@tauri-apps/api/app";
 import i18next from "i18next";
 import { create } from "zustand";
-import {
-  type Account,
-  type Asset,
-  type AssetCategory,
-  events,
-  type FirstSteps,
-  type UnpricedAsset,
-} from "../bindings";
+import { type Account, type Asset, events, type FirstSteps, type UnpricedAsset } from "../bindings";
 import { accountGateway } from "../features/accounts/gateway";
 import { assetGateway } from "../features/assets/gateway";
-import { categoryGateway } from "../features/categories/gateway";
 import {
   getCapabilities,
   getDemoState,
@@ -50,7 +42,6 @@ interface AppState {
 
   // Data
   assets: Asset[];
-  categories: AssetCategory[];
   accounts: Account[];
 
   // Assets a fetch task could not price (MKT-170); drives the manual-fill modal.
@@ -78,7 +69,6 @@ interface AppState {
 
   // Loading states
   isLoadingAssets: boolean;
-  isLoadingCategories: boolean;
   isLoadingAccounts: boolean;
   isInitialized: boolean;
 
@@ -88,12 +78,10 @@ interface AppState {
   assetsRead: boolean;
   // Whether the accounts were read once: until then, none listed means nothing yet (#505).
   accountsRead: boolean;
-  categoriesError: string | null;
   accountsError: string | null;
 
   // Actions
   fetchAssets: () => Promise<void>;
-  fetchCategories: () => Promise<void>;
   fetchAccounts: () => Promise<void>;
   fetchReferenceCurrency: () => Promise<void>;
   /** DEM-018 — asks again what the interface is told about the demo. */
@@ -136,7 +124,6 @@ export const useAppStore = create<AppState>((set, get) => {
     appName: "Folioneer",
     appVersion: "...",
     assets: [],
-    categories: [],
     accounts: [],
     unpricedAssets: [],
     priceFetch: { active: false, done: 0, total: 0 },
@@ -151,12 +138,10 @@ export const useAppStore = create<AppState>((set, get) => {
     firstSteps: null,
     firstStepsInMenu: !firstStepsLeftTheMenu(),
     isLoadingAssets: false,
-    isLoadingCategories: false,
     isLoadingAccounts: false,
     isInitialized: false,
     assetsError: null,
     assetsRead: false,
-    categoriesError: null,
     accountsError: null,
     accountsRead: false,
 
@@ -172,19 +157,6 @@ export const useAppStore = create<AppState>((set, get) => {
         set({
           assetsError: `error.${result.error.code}`,
           isLoadingAssets: false,
-        });
-      }
-    },
-
-    fetchCategories: async () => {
-      set({ isLoadingCategories: true, categoriesError: null });
-      const result = await categoryGateway.getCategories();
-      if (result.status === "ok") {
-        set({ categories: result.data, isLoadingCategories: false });
-      } else {
-        set({
-          categoriesError: `error.${result.error.code}`,
-          isLoadingCategories: false,
         });
       }
     },
@@ -266,7 +238,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     isAnyLoading: () => {
       const state = get();
-      return state.isLoadingAssets || state.isLoadingCategories || state.isLoadingAccounts;
+      return state.isLoadingAssets || state.isLoadingAccounts;
     },
 
     init: () => {
@@ -276,7 +248,6 @@ export const useAppStore = create<AppState>((set, get) => {
 
       const {
         fetchAssets,
-        fetchCategories,
         fetchAccounts,
         fetchReferenceCurrency,
         fetchDemoState,
@@ -309,7 +280,6 @@ export const useAppStore = create<AppState>((set, get) => {
       // initial parallelized fetch
       Promise.all([
         fetchAssets(),
-        fetchCategories(),
         fetchAccounts(),
         fetchMetadata(),
         fetchCapabilities(),
@@ -323,7 +293,6 @@ export const useAppStore = create<AppState>((set, get) => {
       const reReadThePortfolio = () => {
         fetchDemoState();
         fetchAssets();
-        fetchCategories();
         fetchAccounts();
         fetchReferenceCurrency();
       };
@@ -331,7 +300,6 @@ export const useAppStore = create<AppState>((set, get) => {
       // Bus Event
       const eventMap: Record<string, () => void> = {
         AssetUpdated: fetchAssets,
-        CategoryUpdated: fetchCategories,
         // FST-011, FST-020 — an account created or removed changes the account step.
         AccountUpdated: () => {
           fetchAccounts();

@@ -4,12 +4,7 @@ import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { assetGateway } from "../gateway";
-import {
-  classForKind,
-  DEFAULT_CATEGORY_ID,
-  defaultRiskOf,
-  kindFormOf,
-} from "../shared/creationDefaults";
+import { classForKind, defaultRiskOf, kindFormOf } from "../shared/creationDefaults";
 import { useAssets } from "../useAssets";
 
 interface UseAddAssetProps {
@@ -26,7 +21,6 @@ interface AddAssetFields {
   class: AssetClass;
   currency: string;
   risk_level: number;
-  category_id: string;
   exchange: Exchange | null;
   interest_bearing: boolean;
 }
@@ -45,7 +39,6 @@ function emptyFields(
     class: assetClass,
     currency: prefill?.currency ?? referenceCurrency,
     risk_level: defaultRiskOf(assetClass),
-    category_id: DEFAULT_CATEGORY_ID,
     exchange: prefill?.exchange ?? null,
     interest_bearing: false,
   };
@@ -57,7 +50,6 @@ function emptyFields(
  */
 export function useAddAsset({ kind, onSubmitSuccess, prefill }: UseAddAssetProps) {
   const { addAsset } = useAssets();
-  const categories = useAppStore((s) => s.categories);
   const kindForm = kindFormOf(kind);
 
   const referenceCurrency = useAppStore((s) => s.referenceCurrency);
@@ -147,7 +139,6 @@ export function useAddAsset({ kind, onSubmitSuccess, prefill }: UseAddAssetProps
       class: fields.class,
       currency: fields.currency.trim().toUpperCase(),
       risk_level: fields.risk_level,
-      category_id: fields.category_id || DEFAULT_CATEGORY_ID,
       exchange: kindForm?.has_exchange ? fields.exchange : null,
       interest_bearing: !!kindForm?.may_bear_interest && fields.interest_bearing,
     });
@@ -176,6 +167,5 @@ export function useAddAsset({ kind, onSubmitSuccess, prefill }: UseAddAssetProps
     handleClassChange,
     handleExchangeChange,
     handleSubmit,
-    categories,
   };
 }

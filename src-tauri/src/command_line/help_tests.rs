@@ -184,7 +184,6 @@ fn cli_026_the_page_of_asset_add_names_its_classes_and_defaults() {
     assert!(page.contains("Listed (needs --isin), Crypto or Custom"));
     assert!(page.contains("--risk <1-5>        Risk level"));
     assert!(page.contains("[default: its class's]"));
-    assert!(page.contains("[default: none]"));
     assert!(page.ends_with("Exit codes: 0 recorded, 1 refused, 2 wrong usage."));
     assert!(
         help("folioneer", HelpTopic::Overview).contains("\n  asset add          Add an asset\n")

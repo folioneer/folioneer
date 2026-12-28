@@ -8,8 +8,7 @@ use crate::context::account::{
 use crate::context::account::{PaidIn, PaymentTerms};
 use crate::context::account::{Transaction, TransactionType};
 use crate::context::asset::{
-    AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
-    SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use crate::context::currency::domain::{
     CurrencyRate, CurrencyRateSource, MockCurrencyPairRepository, MockCurrencyRateRepository,
@@ -42,7 +41,6 @@ async fn setup(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<Ass
     ));
     let asset_svc = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
     (account_svc, asset_svc)
@@ -109,7 +107,6 @@ async fn create_stock(asset_svc: &AssetService, name: &str, reference: &str) -> 
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -900,7 +897,6 @@ async fn foreign_free_shares_are_a_gain_in_the_reference_currency() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

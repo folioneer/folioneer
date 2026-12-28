@@ -224,5 +224,5 @@ These checks are enforced by the `commit-msg` hook, again on a pull request's co
 
 The description after `: ` is over the ceiling of § Commit Format. Keep one sentence and move the detail to the body:
 
-- ❌ `feat(asset): add ability for users to search and filter assets by various criteria including name, date, status and category`
+- ❌ `feat(asset): add ability for users to search and filter assets by various criteria including name, date, status and class`
 - ✅ `feat(asset): search and filter the assets by name, date or status`

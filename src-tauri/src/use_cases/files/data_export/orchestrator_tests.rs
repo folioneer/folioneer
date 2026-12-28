@@ -5,9 +5,7 @@ use std::collections::HashMap;
 use crate::context::account::{
     MockAccountRepository, MockHoldingRepository, MockTransactionRepository, WriteOffReason,
 };
-use crate::context::asset::{
-    AssetService, MockAssetCategoryRepository, MockAssetPriceRepository, MockAssetRepository,
-};
+use crate::context::asset::{AssetService, MockAssetPriceRepository, MockAssetRepository};
 use crate::context::currency::{MockCurrencyPairRepository, MockCurrencyRateRepository};
 use crate::shared::domain::quantity::from_surface;
 
@@ -32,7 +30,6 @@ fn asset() -> Asset {
         crate::context::asset::AssetKind::Listed,
         "Acme".into(),
         crate::context::asset::AssetClass::Stocks,
-        crate::context::asset::AssetCategory::default(),
         "EUR".into(),
         3,
         "ACM".into(),
@@ -134,11 +131,7 @@ async fn exported(read: [Vec<Transaction>; 2], stored: Vec<Transaction>) -> Vec<
             Box::new(MockHoldingRepository::new()),
             Box::new(transactions),
         )),
-        Arc::new(AssetService::new(
-            Box::new(assets),
-            Box::new(MockAssetCategoryRepository::new()),
-            Box::new(prices),
-        )),
+        Arc::new(AssetService::new(Box::new(assets), Box::new(prices))),
         Arc::new(CurrencyService::new(
             Box::new(pairs),
             Box::new(MockCurrencyRateRepository::new()),

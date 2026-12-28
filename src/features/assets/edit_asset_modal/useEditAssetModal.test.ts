@@ -13,7 +13,6 @@ const mockAsset: Asset = {
   class: "Stocks",
   currency: "USD",
   risk_level: 4,
-  category: { id: "cat-1", name: "US Stocks" },
   is_archived: false,
   price_refresh_blocked: false,
   interest_bearing: false,
@@ -32,13 +31,6 @@ vi.mock("../useAssets", () => ({
     archiveAsset: vi.fn(),
     unarchiveAsset: vi.fn(),
     deleteAsset: vi.fn(),
-  }),
-}));
-
-vi.mock("@/features/categories/useCategories", () => ({
-  useCategories: () => ({
-    categories: [{ id: "cat-1", name: "US Stocks", is_system: false }],
-    loading: false,
   }),
 }));
 

@@ -9,7 +9,7 @@
  *   DIV-021    — submit stays disabled until the form is valid
  *
  * Seed strategy:
- *   - Account + category + asset seeded via IPC (mirrors buy_sell.test.ts).
+ *   - Account + asset seeded via IPC (mirrors buy_sell.test.ts).
  *   - seedBuy opens a position so the asset qualifies for dividend recording
  *     (DIV-011 requires quantity > 0).
  *
@@ -32,7 +32,7 @@ import {
 } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory, seedDividend } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy, seedDividend } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Fixed past dates — one per write operation (E2E rule E9)
@@ -54,9 +54,8 @@ describe("dividend", () => {
   // Seed prerequisites once via IPC — no UI interaction needed for setup
   // (mirrors open_balance.test.ts: seed in before(), not inside it()).
   before(async () => {
-    const catId = await seedCategory("E2E Cat DIV023");
     accId = await seedAccount(ACCOUNT_NAME);
-    astId = await seedAsset(ASSET_NAME, catId);
+    astId = await seedAsset(ASSET_NAME);
     // Open a 10-unit position so the asset qualifies for dividend recording
     // (DIV-011: quantity > 0). seedBuy internally seeds a deposit for cash.
     await seedBuy(accId, astId, "2020-05-01", 10_000_000); // 10 units

@@ -6,8 +6,7 @@ use crate::context::account::{
 };
 use crate::context::account::{PaidIn, PaymentTerms};
 use crate::context::asset::{
-    AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
-    SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
@@ -34,7 +33,6 @@ async fn setup(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<Ass
     ));
     let asset_svc = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
     (account_svc, asset_svc)
@@ -360,7 +358,6 @@ async fn trf_076_a_cash_transfer_is_an_asset_flow_of_each_account() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -544,7 +541,6 @@ async fn simple_dietz_pct_is_some_when_value_appreciates() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -834,7 +830,6 @@ async fn bridge_terms_on_the_active_year_row() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -985,7 +980,6 @@ async fn asset_flow_captures_opening_balance() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1054,7 +1048,6 @@ async fn opening_balance_is_windowed_neutral_but_keeps_lifetime_gain() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1140,7 +1133,6 @@ async fn split_is_performance_neutral() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1244,7 +1236,6 @@ async fn opening_balance_latent_pnl_after_entry_counts_in_performance() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1325,7 +1316,6 @@ async fn opening_balance_without_entry_price_falls_back_to_cost() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1388,7 +1378,6 @@ async fn free_shares_are_a_gain_not_an_in_out_flow() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1560,7 +1549,6 @@ async fn an_unpriced_holding_is_worth_its_cost() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1622,7 +1610,6 @@ async fn fxr_034_foreign_currency_holding_without_rate_contributes_its_cost_to_e
             class: crate::context::asset::AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 2,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1699,7 +1686,6 @@ async fn purchase_and_sell_excluded_from_net_external_flow() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1790,7 +1776,6 @@ async fn dividend_credits_end_value_but_excluded_from_net_external_flow() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1882,7 +1867,6 @@ async fn free_shares_excluded_from_net_flow_but_units_enter_valuation() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1976,7 +1960,6 @@ async fn opening_balance_included_in_net_external_flow() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2043,7 +2026,6 @@ async fn carry_forward_price_used_when_no_price_in_period() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2121,7 +2103,6 @@ async fn intermediate_months_included_in_monthly_span() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2408,7 +2389,6 @@ async fn foreign_holding_contributes_converted_market_value_to_period_end_value(
             class: crate::context::asset::AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2488,7 +2468,6 @@ async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_period_end
             class: crate::context::asset::AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2564,7 +2543,6 @@ async fn setup_single_stock_account(
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2796,7 +2774,6 @@ async fn annualized_yield_none_on_total_loss() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2897,7 +2874,6 @@ async fn setup_two_stock_account() -> (
                 class: crate::context::asset::AssetClass::Stocks,
                 currency: "EUR".to_string(),
                 risk_level: 1,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             })
@@ -2980,7 +2956,6 @@ async fn closed_position_cumulative_metrics_freeze_at_the_close_date() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -3103,7 +3078,6 @@ async fn rebuy_after_close_resumes_period_end_metrics() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -3447,7 +3421,6 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
                 class: crate::context::asset::AssetClass::Stocks,
                 currency: "EUR".to_string(),
                 risk_level: 1,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             })
@@ -3596,7 +3569,6 @@ async fn scoped_free_shares_are_a_gain_of_the_position() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -3696,7 +3668,6 @@ async fn credit_disposed_within_period_carries_no_phantom_pnl() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -3806,7 +3777,6 @@ async fn scoped_asset_with_no_transactions_returns_empty_response() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

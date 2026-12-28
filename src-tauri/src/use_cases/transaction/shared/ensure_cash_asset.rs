@@ -3,7 +3,7 @@ use anyhow::Result;
 
 /// Ensures the system Cash Asset for `currency` exists in the asset catalog (CSH-010).
 ///
-/// Delegates the idempotent upsert (cash category + Cash Asset, CSH-011 / CSH-017) to
+/// Delegates the idempotent upsert of the Cash Asset (CSH-011) to
 /// `AssetService::seed_cash_asset`. Safe to call from every cash-affecting use case;
 /// returns `Ok(())` whether the asset was newly created or already present.
 pub async fn ensure_cash_asset(

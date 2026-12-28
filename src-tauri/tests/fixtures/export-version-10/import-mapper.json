@@ -1,0 +1,101 @@
+{
+  "info": {
+    "provider": "Folioneer export 2026-12-28"
+  },
+  "separator": "Comma",
+  "decimal_mark": "Dot",
+  "date_format": "YearMonthDay",
+  "encoding": "Utf8",
+  "columns": {
+    "date": "date",
+    "operation": "type",
+    "isin": "asset_isin",
+    "reference": "asset_reference",
+    "name": "asset_name",
+    "quantity": "quantity",
+    "unit_price": "unit_price",
+    "gross_amount": null,
+    "fees": "fees",
+    "net_amount": "total_amount",
+    "currency": "account_currency"
+  },
+  "operation_types": [
+    {
+      "label": "Purchase",
+      "transaction_type": "Purchase"
+    },
+    {
+      "label": "Sell",
+      "transaction_type": "Sale"
+    },
+    {
+      "label": "OpeningBalance",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "Deposit",
+      "transaction_type": "Deposit"
+    },
+    {
+      "label": "Withdrawal",
+      "transaction_type": "Withdrawal"
+    },
+    {
+      "label": "Dividend",
+      "transaction_type": "Dividend"
+    },
+    {
+      "label": "FreeShares",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "ManagementFee",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "Split",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "Interest",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "WriteOff",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "TransferOut",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "TransferIn",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "ShareExchangeGiven",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "ShareExchangeReceived",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "ShareExchangeCash",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "Fraction",
+      "transaction_type": "NotImported"
+    },
+    {
+      "label": "AccountFee",
+      "transaction_type": "AccountFee"
+    },
+    {
+      "label": "ReturnOfCapital",
+      "transaction_type": "NotImported"
+    }
+  ],
+  "asset_matches": []
+}

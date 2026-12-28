@@ -133,8 +133,7 @@ impl PriceFetchFailureRepository for SqlitePriceFetchFailureRepository {
 mod tests {
     use super::*;
     use crate::context::asset::{
-        AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-        SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+        AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
     };
 
     fn moment(day: i8, hour: i8) -> DateTime {
@@ -161,7 +160,6 @@ mod tests {
     async fn an_asset(pool: &sqlx::Pool<sqlx::Sqlite>, reference: &str) -> String {
         let service = AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         );
         service
@@ -173,7 +171,6 @@ mod tests {
                 class: AssetClass::DigitalAsset,
                 currency: "EUR".to_string(),
                 risk_level: 5,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             })

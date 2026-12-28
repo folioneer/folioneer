@@ -48,7 +48,6 @@ async fn form(p: &Portfolio, asset: &str) -> UpdateAssetDTO {
         class: asset.class,
         currency: asset.currency,
         risk_level: asset.risk_level,
-        category_id: asset.category.id,
         exchange: asset.exchange,
         interest_bearing: asset.interest_bearing,
     }
@@ -127,24 +126,22 @@ async fn ast_s2_an_asset_without_a_transaction_changes_currency() {
     assert_eq!(stored(&p, &ardent).await.currency, "USD");
 }
 
-// AST-S3 — another field of an asset already bought: its name and its category change.
+// AST-S3 — another field of an asset already bought: its name and its risk level change.
 #[tokio::test]
 async fn ast_s3_the_other_fields_of_a_bought_asset_change() {
     let p = Portfolio::new().await;
     let account = p.account("Broker", "EUR").await;
     let ardent = p.stock("ARDENT", "USD").await;
     p.opened(&account, &ardent, "2026-01-05", 5, 100).await;
-    let energy = p.services.asset_service.create_category("Energy").await;
-    let energy = energy.expect("category").id;
 
     let mut form = form(&p, &ardent).await;
     form.name = "Ardent Energy".into();
-    form.category_id = energy.clone();
+    form.risk_level = 5;
     save(&p, form).await.expect("edited");
 
     let edited = stored(&p, &ardent).await;
     assert_eq!(edited.name, "Ardent Energy");
-    assert_eq!(edited.category.id, energy);
+    assert_eq!(edited.risk_level, 5);
     assert_eq!(edited.currency, "USD");
 }
 

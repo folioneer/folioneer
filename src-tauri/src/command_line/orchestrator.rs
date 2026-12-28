@@ -8,8 +8,8 @@ use serde::Serialize;
 
 use crate::context::account::{accounts_by_name, AccountService, Transaction, TransactionType};
 use crate::context::asset::{
-    add_asset_by_name, assets_by_name, record_price_named, Asset, AssetClass, AssetError,
-    AssetKind, AssetPrice, AssetServiceContract, NamedAsset, PriceAt,
+    add_asset_by_name, assets_by_name, record_price_named, Asset, AssetClass, AssetKind,
+    AssetPrice, AssetServiceContract, NamedAsset, PriceAt,
 };
 use crate::core::BACKEND;
 
@@ -130,10 +130,6 @@ impl CommandRunner {
                 asset: row_of(added.asset),
                 reference_shared: added.reference_shared,
             },
-            Err(AssetError::CategoryNameNotFound { name }) => Outcome::Refused(Refusal {
-                code: "CategoryNotFound".to_string(),
-                message: format!("no category named \"{}\"", name.escape_debug()),
-            }),
             Err(error) => {
                 let code = code_of(&error);
                 Outcome::Refused(Refusal {

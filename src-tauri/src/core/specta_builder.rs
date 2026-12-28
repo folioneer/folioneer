@@ -76,12 +76,10 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             "ASSET_CREATION_DEFAULTS",
             asset::AssetCreationDefaults::current(),
         )
-        .constant("SYSTEM_CATEGORY_IDS", asset::SYSTEM_CATEGORY_IDS)
         // PFL-011 — the default profile, told apart once named.
         .constant("DEFAULT_PROFILE_ID", profile::DEFAULT_PROFILE_ID)
         .typ::<asset::Asset>()
         .typ::<demo::DemoRefusal>()
-        .typ::<asset::AssetCategory>()
         .typ::<asset::AssetClass>()
         .typ::<asset::AssetPrice>()
         .typ::<asset::AssetPriceSource>()
@@ -206,10 +204,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             asset::block_asset_price_refresh,
             asset::unblock_asset_price_refresh,
             asset::get_supported_exchanges,
-            asset::get_categories,
-            asset::add_category,
-            asset::update_category,
-            asset::delete_category,
             asset::record_asset_price,
             asset::get_asset_prices,
             asset::update_asset_price,

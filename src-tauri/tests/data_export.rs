@@ -19,8 +19,7 @@ use folioneer_lib::context::account_import::{
     AccountImportService, FsImportMapperStore, ImportMapperDraft, SqliteMapperChoiceRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -86,7 +85,6 @@ async fn portfolio() -> Portfolio {
     let assets = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),
@@ -132,7 +130,6 @@ async fn asset(p: &Portfolio, name: &str, reference: &str, isin: &str) -> String
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -350,6 +347,41 @@ async fn exp_050_an_account_comes_back_through_the_import() {
     );
 }
 
+// IMP-S22 — an account of an export made when assets had categories (its version 10) comes
+// back whole: the import reads no category.
+#[tokio::test]
+async fn imp_s22_an_export_made_when_assets_had_categories_is_imported() {
+    let export = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/export-version-10");
+    let restored = portfolio().await;
+    asset(&restored, "Ardent", "ARD", "FR0000000010").await;
+    let target = account(&restored, "Broker again").await;
+    let mapper = ImportMapperDraft::from_file(read(&export.join("import-mapper.json")).as_bytes())
+        .expect("mapper");
+    let shown = restored
+        .import
+        .allow_file(&export.join("transactions-Broker.csv"))
+        .await
+        .expect("picked");
+    restored
+        .import
+        .confirm_import(&target, &shown, None, &mapper, false)
+        .await
+        .expect("imported");
+
+    let held: Vec<_> = figures(&restored, &target)
+        .await
+        .into_iter()
+        .map(|(reference, quantity, _, _)| (reference, quantity))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            ("ARD".to_string(), from_surface(micro(5))),
+            ("cash".to_string(), micro(800))
+        ]
+    );
+}
+
 // EXP-012 / EXP-032 — the JSON file holds the four tables, its header first, a figure as
 // text, a flag as a boolean.
 #[tokio::test]
@@ -365,7 +397,7 @@ async fn exp_032_the_json_file_holds_every_table() {
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
     assert_eq!(value["format"], "folioneer-export");
-    assert_eq!(value["version"], 10);
+    assert_eq!(value["version"], 11);
     assert_eq!(value["accounts"].as_array().map(Vec::len), Some(2));
     assert_eq!(value["transactions"].as_array().map(Vec::len), Some(8));
     let deposit = &value["transactions"][0];
@@ -374,6 +406,41 @@ async fn exp_032_the_json_file_holds_every_table() {
     assert_eq!(deposit["total_amount"], "1000");
     assert_eq!(deposit["asset_id"], serde_json::Value::Null);
     assert_eq!(deposit["added_deposit"], false);
+}
+
+// EXP-021 / EXP-031 — the export holds its six tables and no other, and of an asset nothing
+// but the columns the rule lists.
+#[tokio::test]
+async fn exp_021_the_export_holds_its_tables_and_no_other() {
+    let (original, _, _, _) = source().await;
+    let out = tempfile::tempdir().expect("folder");
+    let report = original
+        .export
+        .export(ExportFormat::Json, out.path())
+        .await
+        .expect("exported");
+    let value: serde_json::Value =
+        serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
+    let names = |object: &serde_json::Value| -> std::collections::BTreeSet<String> {
+        object
+            .as_object()
+            .expect("object")
+            .keys()
+            .cloned()
+            .collect()
+    };
+    let listed = |names: &str| names.split(' ').map(str::to_string).collect();
+    assert_eq!(
+        names(&value),
+        listed("format version exported_at accounts assets transactions prices lots rates")
+    );
+    assert_eq!(
+        names(&value["assets"][0]),
+        listed(
+            "id name reference isin kind class currency risk_level exchange interest_bearing \
+             price_typed_by_hand archived"
+        )
+    );
 }
 
 // EXP-014 — a second export of the day takes " (2)": nothing is overwritten.
@@ -458,7 +525,6 @@ async fn exp_031_each_type_writes_its_own_figures() {
             class: AssetClass::Stocks,
             currency: "USD".into(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.into(),
             exchange: None,
             interest_bearing: false,
         })
@@ -744,7 +810,7 @@ async fn exp_031_an_account_s_holder_is_exported_in_both_formats() {
         .expect("exported");
     let written = read(Path::new(&json.written_to));
     let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
-    assert_eq!(value["version"], 10);
+    assert_eq!(value["version"], 11);
     assert_eq!(value["accounts"][0]["name"], "Joint");
     assert_eq!(value["accounts"][0]["holder"], "Alice, Bob");
     assert_eq!(value["accounts"][1]["holder"], serde_json::Value::Null);
@@ -821,7 +887,6 @@ async fn exp_031_an_opening_balance_is_exported_with_its_rate() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -892,7 +957,7 @@ async fn exp_027_the_exchange_rates_are_exported() {
         .expect("exported");
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
-    assert_eq!(value["version"], 10);
+    assert_eq!(value["version"], 11);
     let rates: Vec<(String, String, String, String)> = value["rates"]
         .as_array()
         .expect("rates")
@@ -1080,7 +1145,6 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

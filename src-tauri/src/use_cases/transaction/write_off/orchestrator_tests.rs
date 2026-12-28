@@ -3,9 +3,7 @@ use crate::context::account::entered;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
-use crate::context::asset::{
-    AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
-};
+use crate::context::asset::{AssetService, SqliteAssetPriceRepository, SqliteAssetRepository};
 use crate::shared::domain::quantity::from_surface;
 use sqlx::sqlite::SqlitePoolOptions;
 
@@ -30,7 +28,6 @@ fn make_services(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<A
     ));
     let asset_svc = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
     (account_svc, asset_svc)

@@ -7,8 +7,7 @@ use crate::context::account::{
     SqliteTransactionRepository, TransactionType,
 };
 use crate::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use crate::context::fee_schedule::{FeeFrequency, FeeScheduleError};
 use crate::shared::domain::iso_date::day;
@@ -66,7 +65,6 @@ fn generation(
 fn make_asset_service(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<AssetService> {
     Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ))
 }
@@ -101,7 +99,6 @@ async fn seed_stock_as(asset_svc: &AssetService, reference: &str) -> String {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -117,22 +114,16 @@ async fn seed_cash(
 ) {
     let cash_asset_id = "system-cash-eur".to_string();
     sqlx::query(
-            "INSERT OR IGNORE INTO categories (id, name, is_deleted) VALUES ('system-cash-category', 'cash', 0)",
-        )
-        .execute(pool)
-        .await
-        .expect("seed cash category");
-    sqlx::query(
-            "INSERT OR IGNORE INTO assets (id, name, reference, asset_class, category_id, currency, risk_level) \
-             VALUES (?, ?, ?, 'Cash', 'system-cash-category', ?, 1)",
-        )
-        .bind(&cash_asset_id)
-        .bind("Cash EUR")
-        .bind("EUR")
-        .bind("EUR")
-        .execute(pool)
-        .await
-        .expect("seed cash asset");
+        "INSERT OR IGNORE INTO assets (id, name, reference, asset_class, currency, risk_level) \
+             VALUES (?, ?, ?, 'Cash', ?, 1)",
+    )
+    .bind(&cash_asset_id)
+    .bind("Cash EUR")
+    .bind("EUR")
+    .bind("EUR")
+    .execute(pool)
+    .await
+    .expect("seed cash asset");
     account_svc
         .record_deposit(account_id, entered("2020-01-01"), 1_000_000_000_000, None)
         .await

@@ -21,7 +21,7 @@ import { dismissLeftoverModal, waitForSnackbarGone } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Fixed past dates — one per write op (E2E rule E9)
@@ -56,9 +56,8 @@ describe("buy_sell", () => {
   it("TRX-010: buying a holding via the UI creates a holding row", async () => {
     const ACCOUNT_NAME = "E2E Buy TRX-010";
     const ASSET_NAME = "E2E Asset TRX010";
-    const catId = await seedCategory("E2E Cat TRX010");
     const accId = await seedAccount(ACCOUNT_NAME);
-    const astId = await seedAsset(ASSET_NAME, catId);
+    const astId = await seedAsset(ASSET_NAME);
     // Seed one buy so the holding row (and its Buy button) is visible.
     await seedBuy(accId, astId, "2019-03-10", 5_000_000); // 5 units
 
@@ -98,9 +97,8 @@ describe("buy_sell", () => {
   // TRX-024B — a satoshi typed in the buy form is what the holding row then shows
   // -------------------------------------------------------------------------
   it("TRX-024B: a satoshi typed in the buy form is read back whole", async () => {
-    const catId = await seedCategory("E2E Cat TRX024B");
     const accId = await seedAccount("E2E Buy TRX-024B");
-    const astId = await seedAsset("E2E Asset TRX024B", catId);
+    const astId = await seedAsset("E2E Asset TRX024B");
     await seedBuy(accId, astId, "2019-03-10", 1_000_000); // 1 unit
 
     await navigateToAccounts();
@@ -136,9 +134,8 @@ describe("buy_sell", () => {
   it("TRX-020: selling part of a holding decrements the displayed quantity", async () => {
     const ACCOUNT_NAME = "E2E Sell TRX-020";
     const ASSET_NAME = "E2E Asset TRX020";
-    const catId = await seedCategory("E2E Cat TRX020");
     const accId = await seedAccount(ACCOUNT_NAME);
-    const astId = await seedAsset(ASSET_NAME, catId);
+    const astId = await seedAsset(ASSET_NAME);
     await seedBuy(accId, astId, "2019-04-01", 10_000_000); // 10 units
 
     await navigateToAccounts();
@@ -181,9 +178,8 @@ describe("buy_sell", () => {
   it("TRX-030: selling more than held keeps submit disabled (draft check)", async () => {
     const ACCOUNT_NAME = "E2E Oversell TRX-030";
     const ASSET_NAME = "E2E Asset TRX030";
-    const catId = await seedCategory("E2E Cat TRX030");
     const accId = await seedAccount(ACCOUNT_NAME);
-    const astId = await seedAsset(ASSET_NAME, catId);
+    const astId = await seedAsset(ASSET_NAME);
     await seedBuy(accId, astId, "2019-06-01", 2_000_000); // 2 units
 
     await navigateToAccounts();

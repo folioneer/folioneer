@@ -167,7 +167,6 @@ fn asset_row(asset: &Asset) -> Vec<Cell> {
         text(asset.kind.to_string()),
         text(asset.class.to_string()),
         text(&asset.currency),
-        text(&asset.category.name),
         Cell::Number(i64::from(asset.risk_level)),
         optional_text(
             asset

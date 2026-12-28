@@ -28,7 +28,7 @@ fn creation_defaults_offer_the_risk_levels_an_asset_accepts() {
 }
 
 // CSH-015 / R3 — what a new asset starts from: every class but Cash, each with its
-// default risk level, the preselected class among them, and the system category.
+// default risk level and the preselected class among them.
 #[test]
 fn creation_defaults_offer_every_class_but_cash_with_its_risk() {
     let defaults = AssetCreationDefaults::current();
@@ -46,10 +46,6 @@ fn creation_defaults_offer_every_class_but_cash_with_its_risk() {
         .classes
         .iter()
         .any(|entry| entry.class == defaults.class && entry.default_risk == defaults.risk_level));
-    assert_eq!(
-        defaults.category_id,
-        crate::context::asset::SYSTEM_CATEGORY_ID
-    );
 }
 
 fn equity(id: &str, archived: bool) -> Asset {
@@ -58,7 +54,6 @@ fn equity(id: &str, archived: bool) -> Asset {
         AssetKind::Custom,
         "Apple".to_string(),
         AssetClass::Stocks,
-        AssetCategory::default(),
         "USD".to_string(),
         3,
         "AAPL".to_string(),
@@ -76,7 +71,6 @@ fn cash() -> Asset {
         AssetKind::Cash,
         "USD Cash".to_string(),
         AssetClass::Cash,
-        AssetCategory::default(),
         "USD".to_string(),
         1,
         "USD".to_string(),
@@ -96,7 +90,6 @@ fn update_from_rejects_system_cash_asset() {
             kind: AssetKind::Custom,
             name: "Renamed".into(),
             class: AssetClass::Stocks,
-            category: AssetCategory::default(),
             currency: "USD".into(),
             risk_level: 3,
             reference: "AAPL".into(),
@@ -116,7 +109,6 @@ fn update_from_rejects_archived_asset() {
             kind: AssetKind::Custom,
             name: "Renamed".into(),
             class: AssetClass::Stocks,
-            category: AssetCategory::default(),
             currency: "USD".into(),
             risk_level: 3,
             reference: "AAPL".into(),
@@ -136,7 +128,6 @@ fn update_from_rejects_empty_name() {
             kind: AssetKind::Custom,
             name: "".into(),
             class: AssetClass::Stocks,
-            category: AssetCategory::default(),
             currency: "USD".into(),
             risk_level: 3,
             reference: "AAPL".into(),
@@ -233,7 +224,6 @@ fn update_from_preserves_price_refresh_lock() {
             kind: AssetKind::Custom,
             name: "Renamed".into(),
             class: AssetClass::Stocks,
-            category: AssetCategory::default(),
             currency: "USD".into(),
             risk_level: 3,
             reference: "AAPL".into(),
@@ -262,7 +252,6 @@ fn update_from_applies_all_field_changes() {
             kind: AssetKind::Custom,
             name: "Microsoft".into(),
             class: AssetClass::ETF,
-            category: AssetCategory::from_storage("cat-tech".into(), "Tech".into()),
             currency: "EUR".into(),
             risk_level: 2,
             reference: "MSFT".into(),
@@ -275,7 +264,6 @@ fn update_from_applies_all_field_changes() {
     assert!(!updated.is_archived);
     assert_eq!(updated.name, "Microsoft");
     assert_eq!(updated.class, AssetClass::ETF);
-    assert_eq!(updated.category.id, "cat-tech");
     assert_eq!(updated.currency, "EUR");
     assert_eq!(updated.risk_level, 2);
     assert_eq!(updated.reference, "MSFT");
@@ -289,7 +277,6 @@ fn update_from_normalizes_reference() {
             kind: AssetKind::Custom,
             name: "Apple".into(),
             class: AssetClass::Stocks,
-            category: AssetCategory::default(),
             currency: "USD".into(),
             risk_level: 3,
             reference: "  msft  ".into(),
@@ -310,7 +297,6 @@ fn update_from_check_order_cash_before_archived() {
         AssetKind::Cash,
         "USD Cash".into(),
         AssetClass::Cash,
-        AssetCategory::default(),
         "USD".into(),
         1,
         "USD".into(),
@@ -325,7 +311,6 @@ fn update_from_check_order_cash_before_archived() {
             kind: AssetKind::Custom,
             name: "x".into(),
             class: AssetClass::Stocks,
-            category: AssetCategory::default(),
             currency: "USD".into(),
             risk_level: 3,
             reference: "AAPL".into(),
@@ -374,7 +359,6 @@ fn archive_preserves_other_fields() {
     assert_eq!(after.id, before.id);
     assert_eq!(after.name, before.name);
     assert_eq!(after.class, before.class);
-    assert_eq!(after.category.id, before.category.id);
     assert_eq!(after.currency, before.currency);
     assert_eq!(after.risk_level, before.risk_level);
     assert_eq!(after.reference, before.reference);
@@ -388,7 +372,6 @@ fn unarchive_preserves_other_fields() {
     assert_eq!(after.id, before.id);
     assert_eq!(after.name, before.name);
     assert_eq!(after.class, before.class);
-    assert_eq!(after.category.id, before.category.id);
     assert_eq!(after.currency, before.currency);
     assert_eq!(after.risk_level, before.risk_level);
     assert_eq!(after.reference, before.reference);
@@ -401,7 +384,6 @@ fn new_carries_interest_bearing_flag() {
         AssetKind::Custom,
         "Euro Fund".into(),
         AssetClass::MutualFunds,
-        AssetCategory::default(),
         "EUR".into(),
         2,
         "EUROFUND".into(),
@@ -422,7 +404,6 @@ fn update_from_sets_and_clears_interest_bearing() {
             kind: AssetKind::Custom,
             name: "Apple".into(),
             class: AssetClass::Stocks,
-            category: AssetCategory::default(),
             currency: "USD".into(),
             risk_level: 3,
             reference: "AAPL".into(),
@@ -438,7 +419,6 @@ fn update_from_sets_and_clears_interest_bearing() {
             kind: AssetKind::Custom,
             name: "Apple".into(),
             class: AssetClass::Stocks,
-            category: AssetCategory::default(),
             currency: "USD".into(),
             risk_level: 3,
             reference: "AAPL".into(),

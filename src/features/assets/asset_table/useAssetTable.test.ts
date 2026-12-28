@@ -36,7 +36,6 @@ const makeAsset = (overrides: Partial<Asset> = {}): Asset => ({
   class: "Stocks",
   currency: "USD",
   risk_level: 4,
-  category: { id: "cat-1", name: "US Stocks" },
   is_archived: false,
   price_refresh_blocked: false,
   interest_bearing: false,

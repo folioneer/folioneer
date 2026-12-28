@@ -8,7 +8,6 @@ import {
 import { AccountDetailsView } from "@/features/account_details";
 import { AccountManager } from "@/features/accounts";
 import { AssetManager } from "@/features/assets";
-import { CategoryManager } from "@/features/categories";
 import { CurrencyRatesView } from "@/features/currency";
 import { DesignSystemPage } from "@/features/design-system";
 import { FirstStepsPage } from "@/features/first_steps";
@@ -95,12 +94,6 @@ const addTransactionRoute = createRoute({
   }),
 });
 
-const categoriesRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/categories",
-  component: CategoryManager,
-});
-
 // PFL-055 (#768) — every profile with its own figures.
 const profilesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -138,7 +131,6 @@ const routeTree = rootRoute.addChildren([
   accountJournalRoute,
   transactionListRoute,
   addTransactionRoute,
-  categoriesRoute,
   currencyRatesRoute,
   firstStepsRoute,
   designSystemRoute,

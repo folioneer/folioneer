@@ -229,7 +229,6 @@ pub(super) fn help(program: &str, topic: HelpTopic) -> String {
                     None,
                 ),
                 ("--risk <1-5>", "Risk level", Some("its class's")),
-                ("--category <name>", "Category", Some("none")),
             ],
             "--name \"ASML Holding\" --reference ASML --class Stocks --currency EUR",
         ),

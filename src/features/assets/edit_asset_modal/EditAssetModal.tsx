@@ -41,7 +41,6 @@ export function EditAssetModal({ isOpen, onClose, asset, focusField }: EditAsset
     handleClassChange,
     handleExchangeChange,
     handleSubmit,
-    categories,
   } = useEditAssetModal({ asset, onClose });
 
   const isSubmitDisabled =
@@ -82,7 +81,6 @@ export function EditAssetModal({ isOpen, onClose, asset, focusField }: EditAsset
           onKindChange={handleKindChange}
           onClassChange={handleClassChange}
           onExchangeChange={handleExchangeChange}
-          categories={categories}
           idPrefix="edit-asset"
         />
       </form>

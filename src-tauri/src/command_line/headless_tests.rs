@@ -40,7 +40,6 @@ async fn asset(container: &AppContainer, name: &str, reference: &str) {
             class: AssetClass::ETF,
             currency: "EUR".to_string(),
             risk_level: 3,
-            category_id: "default-uncategorized".to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -780,7 +779,7 @@ async fn trx_065_a_zero_cost_opening_balance_is_recorded_with_a_warning() {
 }
 
 // CLI-026 — an asset is added with what the command left out decided by the core (its
-// class's risk level, the system category), can then be named by a command, and is
+// class's risk level), can then be named by a command, and is
 // refused while the window is open.
 #[tokio::test]
 async fn cli_026_adds_an_asset_with_the_core_defaults() {
@@ -818,7 +817,6 @@ async fn cli_026_adds_an_asset_with_the_core_defaults() {
         .find(|asset| asset.reference == "ASML")
         .expect("ASML");
     assert_eq!(asml.risk_level, AssetClass::Stocks.default_risk());
-    assert_eq!(asml.category.id, "default-uncategorized");
     assert!(!asml.is_archived);
 
     let opened = run_line(
@@ -829,26 +827,15 @@ async fn cli_026_adds_an_asset_with_the_core_defaults() {
     assert_eq!(opened.exit_code, RECORDED);
 }
 
-// CLI-026 — every optional figure is taken as typed: the category by its name, the
-// exchange by its code, both with case ignored; the result as JSON.
+// CLI-026 — every optional figure is taken as typed: the
+// exchange by its code, with case ignored; the result as JSON.
 #[tokio::test]
 async fn cli_026_takes_the_optional_figures_as_typed() {
     let dir = portfolio().await;
-    {
-        let database = Database::new(dir.path().to_path_buf())
-            .await
-            .expect("database");
-        let container = AppContainer::for_headless(database.pool);
-        container
-            .asset_service
-            .create_category("Tech")
-            .await
-            .expect("category");
-    }
 
     let added = run_line(
         &dir,
-        "asset add --name Apple --reference AAPL --class Stocks --currency USD --isin US0378331005 --exchange xnas --risk 5 --category tech --json",
+        "asset add --name Apple --reference AAPL --class Stocks --currency USD --isin US0378331005 --exchange xnas --risk 5 --json",
     )
     .await;
 
@@ -885,7 +872,6 @@ async fn cli_026_takes_the_optional_figures_as_typed() {
         .find(|asset| asset.reference == "AAPL")
         .expect("AAPL");
     assert_eq!(apple.risk_level, 5);
-    assert_eq!(apple.category.name, "Tech");
     assert_eq!(
         apple
             .exchange
@@ -1040,8 +1026,7 @@ async fn cli_041_a_shared_reference_is_recorded_with_a_warning() {
     assert_eq!(by_name.exit_code, RECORDED);
 }
 
-// CLI-026 / CLI-012 — an asset whose category does
-// not exist, or that the window's rules reject, is refused with its code and not added.
+// CLI-026 / CLI-012 — an asset that the window's rules reject is refused with its code and not added.
 #[tokio::test]
 async fn cli_026_refuses_what_the_core_refuses() {
     let dir = portfolio().await;
@@ -1054,10 +1039,6 @@ async fn cli_026_refuses_what_the_core_refuses() {
     let add = |options: &str| format!("asset add {options} --json");
 
     for (options, expected) in [
-        (
-            "--name New --reference NEW --class ETF --currency EUR --category Nope",
-            "CategoryNotFound",
-        ),
         (
             "--name New --reference NEW --class ETF --currency EURO",
             "InvalidCurrency",

@@ -22,7 +22,7 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
   const { t } = useTranslation();
   // DEM-020 — in the demo, no row offers a purchase, an edit or an archiving.
   const readOnly = useAppStore(selectDemoOpen);
-  const columns = readOnly ? 7 : 8;
+  const columns = readOnly ? 6 : 7;
   const navigate = useNavigate();
   const { archiveAsset, unarchiveAsset, assets, loading, fetchError, fetchAssets } = useAssets();
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
@@ -107,12 +107,6 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
               <div className="flex items-center">
                 {t("asset.column_class")}
                 <SortIcon active={sortConfig.key === "class"} direction={sortConfig.direction} />
-              </div>
-            </th>
-            <th className="m3-th cursor-pointer" onClick={() => handleSort("category")}>
-              <div className="flex items-center">
-                {t("asset.column_category")}
-                <SortIcon active={sortConfig.key === "category"} direction={sortConfig.direction} />
               </div>
             </th>
             <th className="m3-th text-center cursor-pointer" onClick={() => handleSort("currency")}>
@@ -227,7 +221,6 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
                   <td className="m3-td">
                     <span className="m3-chip-outline">{formatAssetClass(asset.class, t)}</span>
                   </td>
-                  <td className="m3-td text-m3-on-surface-variant">{asset.category.name}</td>
                   <td className="m3-td text-center text-m3-on-surface font-bold text-xs">
                     {asset.currency}
                   </td>

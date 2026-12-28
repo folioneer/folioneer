@@ -38,8 +38,8 @@ fn mkt_103_the_agent_source_reads_back_as_written() {
 /// Inserts a throwaway asset row so FK constraints on asset_prices are satisfied.
 async fn seed_asset(pool: &Pool<Sqlite>, asset_id: &str) {
     sqlx::query!(
-        "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, category_id, is_archived)
-             VALUES (?, 'Test Asset', 'REF', 'cash', 'USD', 1, 'default-uncategorized', 0)",
+        "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, is_archived)
+             VALUES (?, 'Test Asset', 'REF', 'cash', 'USD', 1, 0)",
         asset_id,
     )
     .execute(pool)

@@ -79,7 +79,7 @@ describe("usePriceFreshness (MKT-202/203)", () => {
     renderHook(() => usePriceFreshness());
     await waitFor(() => expect(gateway.getPriceFreshness).toHaveBeenCalledTimes(1));
 
-    await fire("CategoryUpdated");
+    await fire("CurrencyPairUpdated");
 
     expect(gateway.getPriceFreshness).toHaveBeenCalledTimes(1);
   });

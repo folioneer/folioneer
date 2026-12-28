@@ -16,8 +16,7 @@ use folioneer_lib::context::account::{
     SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
-    SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -55,7 +54,6 @@ async fn build_ctx(pool: &sqlx::Pool<sqlx::Sqlite>) -> Ctx {
     ));
     let asset_service = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
     let currency_service = Arc::new(CurrencyService::new(
@@ -173,7 +171,6 @@ async fn get_account_performance_priced_stock_included_in_end_value() {
             class: folioneer_lib::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 2,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -268,7 +265,6 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
             class: folioneer_lib::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 2,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -438,7 +434,6 @@ async fn prf_022a_an_unpriced_holding_is_worth_its_cost() {
             class: folioneer_lib::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

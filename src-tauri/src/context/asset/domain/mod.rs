@@ -6,8 +6,6 @@ pub mod asset_kind;
 pub mod asset_name;
 /// AssetPrice aggregate, repository trait, AssetPriceSource, and PriceProvider trait.
 pub mod asset_price;
-/// AssetCategory aggregate and repository trait.
-pub mod category;
 /// Canonical trading venue value object (Exchange) and curated set (AST-021).
 pub mod exchange;
 /// ISIN format validator and error type (WEB-016).
@@ -33,7 +31,6 @@ pub use asset_price::{
     date_entered, AssetPrice, AssetPriceRepository, AssetPriceSource, DatedClose,
     PriceHistoryBackfillOutcome, PriceProvider, Quote,
 };
-pub use category::*;
 pub use exchange::Exchange;
 pub use outdated_price::is_price_outdated;
 pub use price_reading::{date_to_read, price_page, PricePage, PRICES_PER_PAGE};
@@ -44,5 +41,3 @@ pub use yahoo_symbol::{derive_yahoo_symbol, derive_yahoo_symbol_with_exchange};
 pub use asset::MockAssetRepository;
 #[cfg(test)]
 pub use asset_price::{MockAssetPriceRepository, MockPriceProvider};
-#[cfg(test)]
-pub use category::MockAssetCategoryRepository;

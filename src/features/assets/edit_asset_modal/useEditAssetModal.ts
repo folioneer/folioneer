@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Asset, AssetClass, AssetKind, Exchange } from "@/bindings";
 import { logger } from "@/lib/logger";
-import { useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { classForKind, DEFAULT_ASSET_KIND, kindFormOf } from "../shared/creationDefaults";
 import { useAssets } from "../useAssets";
@@ -13,7 +12,6 @@ interface UseEditAssetModalProps {
 
 export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
   const { updateAsset } = useAssets();
-  const categories = useAppStore((s) => s.categories);
 
   const [formData, setFormData] = useState<{
     kind: AssetKind;
@@ -23,7 +21,6 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
     class: AssetClass;
     currency: string;
     risk_level: number;
-    category_id: string;
     exchange: Exchange | null;
     interest_bearing: boolean;
   }>({
@@ -34,7 +31,6 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
     class: "Stocks",
     currency: "USD",
     risk_level: 3,
-    category_id: "",
     exchange: null,
     interest_bearing: false,
   });
@@ -52,7 +48,6 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
         class: asset.class,
         currency: asset.currency,
         risk_level: asset.risk_level,
-        category_id: asset.category.id,
         exchange: asset.exchange,
         interest_bearing: asset.interest_bearing,
       });
@@ -105,7 +100,6 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
       class: formData.class,
       currency: formData.currency.trim().toUpperCase(),
       risk_level: formData.risk_level,
-      category_id: formData.category_id,
       exchange: kindForm?.has_exchange ? formData.exchange : null,
       interest_bearing: !!kindForm?.may_bear_interest && formData.interest_bearing,
     });
@@ -132,6 +126,5 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
     handleClassChange,
     handleExchangeChange,
     handleSubmit,
-    categories,
   };
 }

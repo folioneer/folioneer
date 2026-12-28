@@ -18,7 +18,7 @@ import { $, browser } from "@wdio/globals";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccounts } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedAssetPrice, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedAssetPrice, seedBuy } from "../helpers/seed";
 
 /** Today on this machine's clock, as ISO and as the en-US numeric date the header shows. */
 function today(): { iso: string; display: string } {
@@ -36,9 +36,8 @@ describe("price_freshness", () => {
   let assetId: string;
 
   before(async () => {
-    const categoryId = await seedCategory("E2E Cat 023");
     const accountId = await seedAccount("E2E 023 Freshness Account");
-    assetId = await seedAsset("E2E Freshness Asset", categoryId);
+    assetId = await seedAsset("E2E Freshness Asset");
     await seedBuy(accountId, assetId, "2020-07-01", 5_000_000);
   });
 

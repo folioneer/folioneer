@@ -1,6 +1,5 @@
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 /// Integration tests for the price history CRUD feature (MKT-072, MKT-083, MKT-084, MKT-090).
@@ -34,7 +33,6 @@ async fn setup_over_its_database() -> (AssetService, Arc<SideEffectEventBus>, Sq
     let bus = Arc::new(SideEffectEventBus::new());
     let svc = AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     )
     .with_event_bus(Arc::clone(&bus));
@@ -50,7 +48,6 @@ async fn create_asset(svc: &AssetService) -> String {
         class: AssetClass::Stocks,
         currency: "USD".to_string(),
         risk_level: 3,
-        category_id: SYSTEM_CATEGORY_ID.to_string(),
         exchange: None,
         interest_bearing: false,
     })
@@ -97,7 +94,6 @@ async fn get_asset_prices_returns_all_sorted_descending_and_scoped() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

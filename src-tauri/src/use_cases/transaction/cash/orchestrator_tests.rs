@@ -4,9 +4,7 @@ use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
     TransactionType,
 };
-use crate::context::asset::{
-    AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
-};
+use crate::context::asset::{AssetService, SqliteAssetPriceRepository, SqliteAssetRepository};
 use sqlx::sqlite::SqlitePoolOptions;
 
 const M: i64 = 1_000_000;
@@ -29,7 +27,6 @@ async fn bench() -> (CashUseCase, String) {
     ));
     let assets = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool)),
     ));
     let account = accounts

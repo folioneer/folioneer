@@ -13,7 +13,7 @@ use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetService, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -57,7 +57,6 @@ async fn build_ctx() -> Ctx {
     let asset_service = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),
@@ -191,8 +190,7 @@ async fn fetch_for_account_passes_exchange_qualified_symbol_to_provider() {
     };
     use folioneer_lib::context::asset::{
         AssetPriceRepository, AssetService, CreateAssetDTO, PriceProvider,
-        SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
-        SYSTEM_CATEGORY_ID,
+        SqliteAssetPriceRepository, SqliteAssetRepository,
     };
     use folioneer_lib::core::SideEffectEventBus;
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
@@ -224,7 +222,6 @@ async fn fetch_for_account_passes_exchange_qualified_symbol_to_provider() {
     ));
     let asset_service = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
 
@@ -237,7 +234,6 @@ async fn fetch_for_account_passes_exchange_qualified_symbol_to_provider() {
             class: folioneer_lib::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 4,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: Some(folioneer_lib::context::asset::Exchange {
                 code: "XPAR".to_string(),
                 label: "Euronext Paris".to_string(),
@@ -315,7 +311,7 @@ async fn fetch_for_account_passes_exchange_qualified_symbol_to_provider() {
 #[tokio::test]
 async fn fetch_for_account_skips_locked_asset() {
     use folioneer_lib::context::asset::{
-        AssetClass, AssetPriceRepository, CreateAssetDTO, PriceProvider, SYSTEM_CATEGORY_ID,
+        AssetClass, AssetPriceRepository, CreateAssetDTO, PriceProvider,
     };
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
     use folioneer_lib::use_cases::market_data::asset_price_fetch::{
@@ -345,7 +341,6 @@ async fn fetch_for_account_skips_locked_asset() {
     ));
     let asset_service = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
 
@@ -358,7 +353,6 @@ async fn fetch_for_account_skips_locked_asset() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 4,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -425,7 +419,7 @@ async fn fetch_for_account_skips_locked_asset() {
 #[tokio::test]
 async fn fetch_for_account_includes_unblocked_asset() {
     use folioneer_lib::context::asset::{
-        AssetClass, AssetPriceRepository, CreateAssetDTO, PriceProvider, SYSTEM_CATEGORY_ID,
+        AssetClass, AssetPriceRepository, CreateAssetDTO, PriceProvider,
     };
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 
@@ -452,7 +446,6 @@ async fn fetch_for_account_includes_unblocked_asset() {
     ));
     let asset_service = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
 
@@ -465,7 +458,6 @@ async fn fetch_for_account_includes_unblocked_asset() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 4,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -530,9 +522,7 @@ async fn fetch_for_account_includes_unblocked_asset() {
 /// the terminal event reports `ok = 1, skipped = 0`.
 #[tokio::test]
 async fn fetch_publishes_completion_event_with_counts() {
-    use folioneer_lib::context::asset::{
-        AssetClass, CreateAssetDTO, PriceProvider, SYSTEM_CATEGORY_ID,
-    };
+    use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, PriceProvider};
     use folioneer_lib::core::event_bus::Event;
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 
@@ -559,7 +549,6 @@ async fn fetch_publishes_completion_event_with_counts() {
     ));
     let asset_service = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
 
@@ -572,7 +561,6 @@ async fn fetch_publishes_completion_event_with_counts() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 4,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -659,8 +647,8 @@ async fn fetch_publishes_completion_event_with_counts() {
 #[tokio::test]
 async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_price() {
     use folioneer_lib::context::asset::{
-        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetCategoryRepository,
-        SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetPriceRepository,
+        SqliteAssetRepository,
     };
     use folioneer_lib::core::event_bus::{Event, UnpricedAsset};
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
@@ -687,7 +675,6 @@ async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_p
     let asset_service = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),
@@ -703,7 +690,6 @@ async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_p
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -825,8 +811,8 @@ async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_p
 #[tokio::test]
 async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced() {
     use folioneer_lib::context::asset::{
-        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetCategoryRepository,
-        SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetPriceRepository,
+        SqliteAssetRepository,
     };
     use folioneer_lib::core::event_bus::{Event, UnpricedAsset};
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
@@ -852,7 +838,6 @@ async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced()
     let asset_service = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),
@@ -868,7 +853,6 @@ async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced()
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 2,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -948,8 +932,8 @@ async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced()
 #[tokio::test]
 async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
     use folioneer_lib::context::asset::{
-        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetCategoryRepository,
-        SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetPriceRepository,
+        SqliteAssetRepository,
     };
     use folioneer_lib::core::event_bus::{Event, UnpricedAsset};
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
@@ -978,7 +962,6 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
     let asset_service = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),
@@ -993,7 +976,6 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1069,8 +1051,8 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
 #[tokio::test]
 async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
     use folioneer_lib::context::asset::{
-        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetCategoryRepository,
-        SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetPriceRepository,
+        SqliteAssetRepository,
     };
     use folioneer_lib::core::event_bus::{Event, UnpricedAsset};
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
@@ -1108,7 +1090,6 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
     let asset_service = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),
@@ -1123,7 +1104,6 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1138,7 +1118,6 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1236,8 +1215,8 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
 #[tokio::test]
 async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
     use folioneer_lib::context::asset::{
-        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetCategoryRepository,
-        SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+        AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetPriceRepository,
+        SqliteAssetRepository,
     };
     use folioneer_lib::use_cases::market_data::asset_price_fetch::{
         FetchAccountAssetPricesError, FetchPriceTask,
@@ -1265,7 +1244,6 @@ async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
     let asset_service = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),
@@ -1280,7 +1258,6 @@ async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1349,9 +1326,7 @@ async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
 /// no rate recorded. Rates refresh through their own task.
 #[tokio::test]
 async fn a_price_fetch_leaves_exchange_rates_alone() {
-    use folioneer_lib::context::asset::{
-        AssetClass, CreateAssetDTO, PriceProvider, SYSTEM_CATEGORY_ID,
-    };
+    use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, PriceProvider};
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
     use folioneer_lib::use_cases::market_data::asset_price_fetch::FetchTrigger;
 
@@ -1378,7 +1353,6 @@ async fn a_price_fetch_leaves_exchange_rates_alone() {
     ));
     let asset_service = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
     let asset = asset_service
@@ -1390,7 +1364,6 @@ async fn a_price_fetch_leaves_exchange_rates_alone() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 4,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

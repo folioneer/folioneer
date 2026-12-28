@@ -55,9 +55,7 @@ impl PriceFetchFailuresUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context::asset::{
-        Asset, AssetCategory, AssetClass, AssetKind, MockAssetServiceContract, SYSTEM_CATEGORY_ID,
-    };
+    use crate::context::asset::{Asset, AssetClass, AssetKind, MockAssetServiceContract};
     use crate::use_cases::market_data::shared::price_fetch_failures::{
         MockPriceFetchFailureRepository, PriceFetchFailureReason,
     };
@@ -76,10 +74,6 @@ mod tests {
             AssetKind::Crypto,
             id.to_string(),
             AssetClass::DigitalAsset,
-            AssetCategory::from_storage(
-                SYSTEM_CATEGORY_ID.to_string(),
-                "generic.uncategorized".to_string(),
-            ),
             "EUR".to_string(),
             5,
             id.to_string(),

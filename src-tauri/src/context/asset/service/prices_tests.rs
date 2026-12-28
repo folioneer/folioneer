@@ -1,8 +1,6 @@
 use super::*;
 use crate::context::asset::service::tests::{db_err, make_asset, make_svc, SimulatedDbError};
-use crate::context::asset::{
-    MockAssetCategoryRepository, MockAssetPriceRepository, MockAssetRepository,
-};
+use crate::context::asset::{MockAssetPriceRepository, MockAssetRepository};
 use crate::shared::domain::iso_date::day;
 
 /// Ardent, reference `ARD`, with a price on 5 January and one on 9 January.
@@ -13,7 +11,6 @@ fn service() -> AssetService {
             AssetKind::Custom,
             "Ardent".to_string(),
             AssetClass::Stocks,
-            AssetCategory::from_storage(SYSTEM_CATEGORY_ID.to_string(), "none".to_string()),
             "EUR".to_string(),
             1,
             "ARD".to_string(),
@@ -44,11 +41,7 @@ fn service() -> AssetService {
             })
             .to_vec())
     });
-    AssetService::new(
-        Box::new(assets),
-        Box::new(MockAssetCategoryRepository::new()),
-        Box::new(prices),
-    )
+    AssetService::new(Box::new(assets), Box::new(prices))
 }
 
 // AGT-071 — the closest earlier price is read, today's when no date is given; none before the
@@ -138,11 +131,7 @@ fn ar_with_writable_asset(id: &'static str) -> MockAssetRepository {
 async fn test_record_asset_price_rejects_unknown_asset() {
     let mut ar = MockAssetRepository::new();
     ar.expect_get_by_id().times(1).return_once(|_| Ok(None));
-    let svc = make_svc(
-        ar,
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(ar, MockAssetPriceRepository::new());
     let err = svc
         .record_asset_price("nonexistent-id", day("2026-01-01"), 100.0)
         .await
@@ -164,11 +153,7 @@ async fn test_record_asset_price_rejects_archived_asset() {
     ar.expect_get_by_id()
         .times(1)
         .return_once(|_| Ok(Some(make_asset("archived-id", true))));
-    let svc = make_svc(
-        ar,
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(ar, MockAssetPriceRepository::new());
     let err = svc
         .record_asset_price("archived-id", day("2026-01-01"), 100.0)
         .await
@@ -194,7 +179,7 @@ async fn mkt_103_an_agents_price_is_upserted_with_the_source_agent() {
                 && price.price == 512_300_000
         })
         .returning(|_| Ok(()));
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
+    let svc = make_svc(ar, pr);
 
     let recorded = svc
         .record_asset_price_by_agent("asset-id", day("2019-12-31"), 512_300_000)
@@ -221,7 +206,7 @@ async fn mkt_103_an_agents_price_is_refused_like_any_price() {
     ar.expect_get_by_id().returning(|_| Ok(None));
     let mut pr = MockAssetPriceRepository::new();
     pr.expect_upsert().never();
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
+    let svc = make_svc(ar, pr);
 
     let refused = |asset: &'static str, date: &'static str, price: i64| {
         let svc = &svc;
@@ -263,7 +248,7 @@ async fn cli_029_a_typed_price_in_micros_is_manual_and_replaces() {
         .times(1)
         .withf(|price| price.source == AssetPriceSource::Manual && price.price == 512_300_000)
         .returning(|_| Ok(()));
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
+    let svc = make_svc(ar, pr);
     let recorded = svc
         .record_asset_price_in_micros("asset-id", day("2019-12-31"), 512_300_000)
         .await
@@ -278,11 +263,7 @@ async fn test_record_asset_price_rejects_non_positive_price() {
     ar.expect_get_by_id()
         .times(1)
         .return_once(|_| Ok(Some(make_asset("asset-id", false))));
-    let svc = make_svc(
-        ar,
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(ar, MockAssetPriceRepository::new());
     let err = svc
         .record_asset_price("asset-id", day("2026-01-01"), 0.0)
         .await
@@ -297,11 +278,7 @@ async fn test_record_asset_price_rejects_future_date() {
     ar.expect_get_by_id()
         .times(1)
         .return_once(|_| Ok(Some(make_asset("asset-id", false))));
-    let svc = make_svc(
-        ar,
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(ar, MockAssetPriceRepository::new());
     let err = svc
         .record_asset_price("asset-id", day("2099-12-31"), 100.0)
         .await
@@ -325,7 +302,7 @@ async fn test_record_asset_price_upserts_and_publishes_event_on_success() {
         })
         .times(1)
         .return_once(|_| Ok(()));
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr).with_event_bus(bus);
+    let svc = make_svc(ar, pr).with_event_bus(bus);
     svc.record_asset_price("asset-id", day("2026-01-01"), 150.5)
         .await
         .unwrap();
@@ -338,12 +315,8 @@ async fn test_record_asset_price_upserts_and_publishes_event_on_success() {
 async fn notify_asset_price_updated_publishes_event() {
     let bus = Arc::new(SideEffectEventBus::new());
     let mut rx = bus.subscribe();
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    )
-    .with_event_bus(bus);
+    let svc =
+        make_svc(MockAssetRepository::new(), MockAssetPriceRepository::new()).with_event_bus(bus);
     svc.notify_asset_price_updated();
     let event = rx.drain().pop().expect("event not received within 200ms");
     assert_eq!(event, Event::AssetPriceUpdated);
@@ -354,11 +327,7 @@ async fn notify_asset_price_updated_publishes_event() {
 async fn get_latest_price_returns_none_when_no_price_recorded() {
     let mut pr = MockAssetPriceRepository::new();
     pr.expect_get_latest().times(1).return_once(|_| Ok(None));
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(MockAssetRepository::new(), pr);
     let result = svc.get_latest_price("asset-id").await.unwrap();
     assert!(result.is_none());
 }
@@ -370,11 +339,7 @@ async fn get_latest_price_returns_latest_price_when_one_exists() {
     pr.expect_get_latest()
         .times(1)
         .return_once(|_| Ok(Some(make_price("asset-id", "2026-01-03", 120_000_000))));
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(MockAssetRepository::new(), pr);
     let latest = svc.get_latest_price("asset-id").await.unwrap().unwrap();
     assert_eq!(latest.date, day("2026-01-03"));
     assert_eq!(latest.price, 120_000_000);
@@ -389,11 +354,7 @@ async fn get_latest_price_returns_latest_price_when_one_exists() {
 async fn test_get_asset_prices_rejects_unknown_asset() {
     let mut ar = MockAssetRepository::new();
     ar.expect_get_by_id().times(1).return_once(|_| Ok(None));
-    let svc = make_svc(
-        ar,
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(ar, MockAssetPriceRepository::new());
     let err = svc.get_asset_prices("nonexistent-id").await.unwrap_err();
     assert!(
         matches!(
@@ -416,7 +377,7 @@ async fn test_get_asset_prices_succeeds_for_archived_asset() {
     pr.expect_get_all_for_asset()
         .times(1)
         .return_once(|_| Ok(vec![make_price("archived-id", "2026-01-01", 100_000_000)]));
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
+    let svc = make_svc(ar, pr);
     let prices = svc.get_asset_prices("archived-id").await.unwrap();
     assert_eq!(prices.len(), 1);
 }
@@ -432,7 +393,7 @@ async fn test_get_asset_prices_returns_empty_list_when_no_prices() {
     pr.expect_get_all_for_asset()
         .times(1)
         .return_once(|_| Ok(vec![]));
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
+    let svc = make_svc(ar, pr);
     let prices = svc.get_asset_prices("asset-id").await.unwrap();
     assert!(prices.is_empty());
 }
@@ -452,7 +413,7 @@ async fn test_get_asset_prices_returns_all_records_sorted_date_descending() {
             make_price("asset-id", "2026-01-01", 100_000_000),
         ])
     });
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
+    let svc = make_svc(ar, pr);
     let prices = svc.get_asset_prices("asset-id").await.unwrap();
     assert_eq!(prices.len(), 3);
     assert_eq!(prices[0].date, day("2026-01-03"));
@@ -476,7 +437,7 @@ async fn test_get_asset_prices_scoped_to_requested_asset() {
         .withf(|id| id == "asset-a-id")
         .times(1)
         .return_once(|_| Ok(vec![make_price("asset-a-id", "2026-01-01", 100_000_000)]));
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
+    let svc = make_svc(ar, pr);
     let prices = svc.get_asset_prices("asset-a-id").await.unwrap();
     assert_eq!(prices.len(), 1);
     assert_eq!(prices[0].asset_id, "asset-a-id");
@@ -489,11 +450,7 @@ async fn test_get_asset_prices_scoped_to_requested_asset() {
 // MKT-082 — validation runs before any repo call; no mock expectations needed
 #[tokio::test]
 async fn test_update_asset_price_rejects_non_positive_price() {
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(MockAssetRepository::new(), MockAssetPriceRepository::new());
     let err = svc
         .update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), 0.0)
         .await
@@ -504,11 +461,7 @@ async fn test_update_asset_price_rejects_non_positive_price() {
 // MKT-082 — non-finite check runs before micro conversion; no repo calls
 #[tokio::test]
 async fn test_update_asset_price_rejects_non_finite_price() {
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(MockAssetRepository::new(), MockAssetPriceRepository::new());
     let err = svc
         .update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), f64::NAN)
         .await
@@ -519,11 +472,7 @@ async fn test_update_asset_price_rejects_non_finite_price() {
 // MKT-082 — future new_date rejected by AssetPrice::new before DB lookup
 #[tokio::test]
 async fn test_update_asset_price_rejects_future_date() {
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(MockAssetRepository::new(), MockAssetPriceRepository::new());
     let err = svc
         .update_asset_price("asset-id", day("2026-01-01"), day("2099-12-31"), 150.0)
         .await
@@ -538,11 +487,7 @@ async fn test_update_asset_price_rejects_archived_asset() {
     ar.expect_get_by_id()
         .times(1)
         .return_once(|_| Ok(Some(make_asset("archived-id", true))));
-    let svc = make_svc(
-        ar,
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(ar, MockAssetPriceRepository::new());
     let err = svc
         .update_asset_price("archived-id", day("2026-01-01"), day("2026-01-01"), 100.0)
         .await
@@ -557,11 +502,7 @@ async fn test_update_asset_price_returns_not_found_for_missing_record() {
     pr.expect_get_by_asset_and_date()
         .times(1)
         .return_once(|_, _| Ok(None));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr);
     let err = svc
         .update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), 100.0)
         .await
@@ -592,11 +533,7 @@ async fn mkt_083_an_edit_that_keeps_the_date_replaces_the_record_of_the_day() {
         })
         .times(1)
         .return_once(|_, _, _| Ok(()));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr);
     svc.update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), 150.0)
         .await
         .unwrap();
@@ -618,11 +555,7 @@ async fn test_update_asset_price_date_change_deletes_old_and_upserts_new() {
         })
         .times(1)
         .return_once(|_, _, _| Ok(()));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr);
     svc.update_asset_price("asset-id", day("2026-01-01"), day("2026-01-02"), 110.0)
         .await
         .unwrap();
@@ -644,11 +577,7 @@ async fn test_update_asset_price_date_change_overwrites_existing_target_date() {
         })
         .times(1)
         .return_once(|_, _, _| Ok(()));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr);
     svc.update_asset_price("asset-id", day("2026-01-01"), day("2026-01-02"), 200.0)
         .await
         .unwrap();
@@ -666,12 +595,7 @@ async fn test_update_asset_price_publishes_asset_price_updated_event() {
     pr.expect_replace_atomic()
         .times(1)
         .return_once(|_, _, _| Ok(()));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    )
-    .with_event_bus(bus);
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr).with_event_bus(bus);
     svc.update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), 150.0)
         .await
         .unwrap();
@@ -690,11 +614,7 @@ async fn test_delete_asset_price_rejects_archived_asset() {
     ar.expect_get_by_id()
         .times(1)
         .return_once(|_| Ok(Some(make_asset("archived-id", true))));
-    let svc = make_svc(
-        ar,
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(ar, MockAssetPriceRepository::new());
     let err = svc
         .delete_asset_price("archived-id", day("2026-01-01"))
         .await
@@ -709,11 +629,7 @@ async fn delete_asset_price_returns_not_found_for_missing_record() {
     pr.expect_get_by_asset_and_date()
         .times(1)
         .return_once(|_, _| Ok(None));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr);
     let err = svc
         .delete_asset_price("asset-id", day("2026-01-01"))
         .await
@@ -739,11 +655,7 @@ async fn delete_asset_price_removes_the_record() {
         .withf(|id, date| id == "asset-id" && date.to_string() == "2026-01-01")
         .times(1)
         .return_once(|_, _| Ok(()));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr);
     svc.delete_asset_price("asset-id", day("2026-01-01"))
         .await
         .unwrap();
@@ -759,12 +671,7 @@ async fn delete_asset_price_publishes_asset_price_updated_event() {
         .times(1)
         .return_once(|_, _| Ok(Some(make_price("asset-id", "2026-01-01", 100_000_000))));
     pr.expect_delete().times(1).return_once(|_, _| Ok(()));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    )
-    .with_event_bus(bus);
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr).with_event_bus(bus);
     svc.delete_asset_price("asset-id", day("2026-01-01"))
         .await
         .unwrap();
@@ -783,11 +690,7 @@ async fn record_asset_price_translates_asset_repo_failure_to_database_error() {
     ar.expect_get_by_id()
         .times(1)
         .return_once(|_| Err(db_err()));
-    let svc = make_svc(
-        ar,
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
+    let svc = make_svc(ar, MockAssetPriceRepository::new());
     let err = svc
         .record_asset_price("asset-id", day("2026-01-01"), 100.0)
         .await
@@ -804,7 +707,7 @@ async fn record_asset_price_translates_price_repo_failure_to_database_error() {
         .return_once(|_| Ok(Some(make_asset("asset-id", false))));
     let mut pr = MockAssetPriceRepository::new();
     pr.expect_upsert().times(1).return_once(|_| Err(db_err()));
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
+    let svc = make_svc(ar, pr);
     let err = svc
         .record_asset_price("asset-id", day("2026-01-01"), 150.0)
         .await
@@ -823,7 +726,7 @@ async fn get_asset_prices_translates_price_repo_failure_to_database_error() {
     pr.expect_get_all_for_asset()
         .times(1)
         .return_once(|_| Err(db_err()));
-    let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
+    let svc = make_svc(ar, pr);
     let err = svc.get_asset_prices("asset-id").await.unwrap_err();
     assert!(matches!(err, AssetError::DatabaseError), "got: {err:?}");
 }
@@ -838,11 +741,7 @@ async fn update_asset_price_translates_replace_atomic_failure_to_database_error(
     pr.expect_replace_atomic()
         .times(1)
         .return_once(|_, _, _| Err(db_err()));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr);
     let err = svc
         .update_asset_price("asset-id", day("2026-01-01"), day("2026-01-02"), 110.0)
         .await
@@ -860,11 +759,7 @@ async fn delete_asset_price_translates_repo_failure_to_database_error() {
     pr.expect_delete()
         .times(1)
         .return_once(|_, _| Err(db_err()));
-    let svc = make_svc(
-        ar_with_writable_asset("asset-id"),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(ar_with_writable_asset("asset-id"), pr);
     let err = svc
         .delete_asset_price("asset-id", day("2026-01-01"))
         .await
@@ -887,11 +782,7 @@ async fn record_daily_closes_upserts_each_entry_with_yahoo_finance_source() {
         })
         .times(2)
         .returning(|_| Ok(()));
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(MockAssetRepository::new(), pr);
     let count = svc
         .record_daily_closes(
             "asset-id",
@@ -934,11 +825,7 @@ async fn a_close_past_the_limit_is_skipped() {
         .withf(|p| p.date == day("2026-06-09") && p.price == LARGEST_AMOUNT)
         .times(2)
         .returning(|_| Ok(()));
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(MockAssetRepository::new(), pr);
 
     let daily = svc.record_daily_closes("asset-id", closes()).await;
     let filled = svc.record_missing_daily_closes("asset-id", closes()).await;
@@ -957,11 +844,7 @@ async fn a_close_past_the_limit_is_skipped() {
 async fn record_daily_closes_with_empty_series_writes_nothing() {
     let mut pr = MockAssetPriceRepository::new();
     pr.expect_upsert().times(0);
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(MockAssetRepository::new(), pr);
     let count = svc.record_daily_closes("asset-id", vec![]).await.unwrap();
     assert_eq!(count, 0);
 }
@@ -972,11 +855,7 @@ async fn record_daily_closes_surfaces_database_error_on_upsert_failure() {
     let mut pr = MockAssetPriceRepository::new();
     pr.expect_upsert()
         .return_once(|_| Err(SimulatedDbError.into()));
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(MockAssetRepository::new(), pr);
     let err = svc
         .record_daily_closes(
             "asset-id",
@@ -1018,11 +897,7 @@ async fn record_missing_daily_closes_writes_only_the_dates_without_a_price() {
         })
         .times(2)
         .returning(|_| Ok(()));
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(MockAssetRepository::new(), pr);
 
     let fill = svc
         .record_missing_daily_closes(
@@ -1053,12 +928,7 @@ async fn record_missing_daily_closes_publishes_when_a_close_was_written() {
     let mut pr = MockAssetPriceRepository::new();
     pr.expect_get_all_for_asset().return_once(|_| Ok(vec![]));
     pr.expect_upsert().times(1).returning(|_| Ok(()));
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    )
-    .with_event_bus(bus);
+    let svc = make_svc(MockAssetRepository::new(), pr).with_event_bus(bus);
 
     svc.record_missing_daily_closes("asset-id", vec![backfill_close("2026-06-08")])
         .await
@@ -1084,12 +954,7 @@ async fn record_missing_daily_closes_publishes_nothing_when_every_date_had_a_pri
         )])
     });
     pr.expect_upsert().times(0);
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    )
-    .with_event_bus(bus);
+    let svc = make_svc(MockAssetRepository::new(), pr).with_event_bus(bus);
 
     let fill = svc
         .record_missing_daily_closes("asset-id", vec![backfill_close("2026-06-08")])
@@ -1116,11 +981,7 @@ async fn record_missing_daily_closes_surfaces_a_listing_failure() {
     pr.expect_get_all_for_asset()
         .return_once(|_| Err(SimulatedDbError.into()));
     pr.expect_upsert().times(0);
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        pr,
-    );
+    let svc = make_svc(MockAssetRepository::new(), pr);
 
     let err = svc
         .record_missing_daily_closes("asset-id", vec![backfill_close("2026-06-08")])

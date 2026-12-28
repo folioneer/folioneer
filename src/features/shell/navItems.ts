@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Flag, Palette, PieChart, Tag, Users, Wallet } from "lucide-react";
+import { ArrowLeftRight, Flag, Palette, PieChart, Users, Wallet } from "lucide-react";
 import type { ElementType } from "react";
 
 export interface NavItem {
@@ -10,7 +10,6 @@ export interface NavItem {
 const BASE_NAV_ITEMS: NavItem[] = [
   { labelKey: "nav.accounts", path: "/accounts", icon: Wallet },
   { labelKey: "nav.assets", path: "/assets", icon: PieChart },
-  { labelKey: "nav.categories", path: "/categories", icon: Tag },
   { labelKey: "nav.currency_rates", path: "/currency-rates", icon: ArrowLeftRight },
 ];
 

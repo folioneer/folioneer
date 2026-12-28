@@ -229,7 +229,6 @@ fn cli_026_reads_an_asset_to_add() {
                 isin: None,
                 exchange_code: None,
                 risk_level: None,
-                category_name: None,
                 interest_bearing: false,
             })),
             json: true,
@@ -239,14 +238,13 @@ fn cli_026_reads_an_asset_to_add() {
         command: Command::Write(Writing::AddAsset(full)),
         ..
     }) = read(
-        "asset add --name A --reference B --class ETF --currency USD --isin US0378331005 --exchange xnas --risk 3 --category Tech",
+        "asset add --name A --reference B --class ETF --currency USD --isin US0378331005 --exchange xnas --risk 3",
     ) else {
         panic!("asset add");
     };
     assert_eq!(full.isin.as_deref(), Some("US0378331005"));
     assert_eq!(full.exchange_code.as_deref(), Some("xnas"));
     assert_eq!(full.risk_level, Some(3));
-    assert_eq!(full.category_name.as_deref(), Some("Tech"));
 
     let named = |line: &str| match read(line) {
         Ok(Invocation::Run {

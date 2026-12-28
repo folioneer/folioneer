@@ -1,8 +1,7 @@
 use super::domain::{
-    asset_named, proposed_reference, Asset, AssetCategory, AssetCategoryRepository, AssetClass,
-    AssetEdit, AssetKind, AssetListings, AssetPrice, AssetPriceRepository, AssetPriceSource,
-    AssetRepository, AssetToSettle, DatedClose, DatedSplitFactor, KindProblem, OtherListing,
-    PriceHistoryBackfillOutcome, ReportedSplit, SYSTEM_CATEGORY_ID,
+    asset_named, proposed_reference, Asset, AssetClass, AssetEdit, AssetKind, AssetListings,
+    AssetPrice, AssetPriceRepository, AssetPriceSource, AssetRepository, AssetToSettle, DatedClose,
+    DatedSplitFactor, KindProblem, OtherListing, PriceHistoryBackfillOutcome, ReportedSplit,
 };
 use super::error::AssetError;
 use crate::shared::infrastructure::uow::UnitOfWork;
@@ -16,15 +15,12 @@ use jiff::civil::Date;
 use std::result::Result as StdResult;
 use std::sync::Arc;
 
-/// The asset categories.
-mod categories;
 mod prices;
 pub use prices::{ListedPrices, PriceRead};
 
-/// Orchestrates business logic for assets, categories, and market prices.
+/// Orchestrates business logic for assets and market prices.
 pub struct AssetService {
     asset_repo: Box<dyn AssetRepository>,
-    category_repo: Box<dyn AssetCategoryRepository>,
     price_repo: Box<dyn AssetPriceRepository>,
     event_bus: Option<Arc<SideEffectEventBus>>,
 }
@@ -33,12 +29,10 @@ impl AssetService {
     /// Creates a new AssetService.
     pub fn new(
         asset_repo: Box<dyn AssetRepository>,
-        category_repo: Box<dyn AssetCategoryRepository>,
         price_repo: Box<dyn AssetPriceRepository>,
     ) -> Self {
         Self {
             asset_repo,
-            category_repo,
             price_repo,
             event_bus: None,
         }
@@ -110,12 +104,10 @@ impl AssetService {
         })
     }
 
-    /// Idempotently seeds the system Cash Asset for `currency` and the system
-    /// Cash category that hosts it (CSH-010, CSH-011, CSH-017). Safe to call from every
-    /// cash-affecting use case — returns the existing asset on subsequent calls.
+    /// Idempotently seeds the system Cash Asset for `currency` (CSH-010, CSH-011). Safe to
+    /// call from every cash-affecting use case — returns the existing asset on subsequent calls.
     ///
-    /// Asset id format: `system-cash-{ccy_lower}`. Category id: `system-cash-category`.
-    /// Both constants and the id format live in `core::cash` so the account context
+    /// Asset id format: `system-cash-{ccy_lower}`. It lives in `core::cash` so the account context
     /// can use the same format without crossing a context boundary (B13).
     pub async fn seed_cash_asset(&self, currency: &str) -> Result<Asset> {
         let asset_id = crate::core::cash::system_cash_asset_id(currency);
@@ -124,19 +116,7 @@ impl AssetService {
             return Ok(existing);
         }
 
-        let category = match self
-            .category_repo
-            .get_by_id(crate::core::cash::SYSTEM_CASH_CATEGORY_ID)
-            .await?
-        {
-            Some(c) => c,
-            None => self.category_repo.create(cash_category()?).await?,
-        };
-
-        let asset = self
-            .asset_repo
-            .create(cash_asset(currency, category)?)
-            .await?;
+        let asset = self.asset_repo.create(cash_asset(currency)?).await?;
         tracing::info!(target: BACKEND, asset_id = %asset.id, currency = %currency, "Seeded Cash Asset");
 
         if let Some(bus) = &self.event_bus {
@@ -159,17 +139,9 @@ impl AssetService {
         {
             return Ok(false);
         }
-        let category = match self
-            .category_repo
-            .get_by_id_in(unit, crate::core::cash::SYSTEM_CASH_CATEGORY_ID)
-            .await?
-        {
-            Some(c) => c,
-            None => self.category_repo.create_in(unit, cash_category()?).await?,
-        };
         let asset = self
             .asset_repo
-            .create_in(unit, cash_asset(currency, category)?)
+            .create_in(unit, cash_asset(currency)?)
             .await?;
         tracing::info!(target: BACKEND, asset_id = %asset.id, currency = %currency, "Seeded Cash Asset");
         Ok(true)
@@ -188,7 +160,6 @@ impl AssetService {
         if !AssetClass::user_addable().contains(&dto.class) {
             return Err(AssetError::CashAssetNotEditable);
         }
-        let category = find_category_for_asset_crud(&*self.category_repo, &dto.category_id).await?;
 
         // AST-034 — a kind left out is the one the asset's class and ISIN make it.
         let kind = dto
@@ -198,7 +169,6 @@ impl AssetService {
             kind,
             dto.name,
             dto.class,
-            category,
             dto.currency,
             dto.risk_level,
             dto.reference,
@@ -224,8 +194,7 @@ impl AssetService {
     /// CLI-026 — adds an asset described by name, through the rules of the window's form
     /// and no other. A reference another asset has, archived or not, without the two being
     /// the same asset (AST-032), is allowed and reported. The risk level left out is the
-    /// class's default, the category left out the system one; a category is found by its
-    /// name, an exchange by its code (AST-001).
+    /// class's default; an exchange is found by its code (AST-001).
     pub async fn add_named_asset(&self, named: NamedAsset) -> StdResult<AddedAsset, AssetError> {
         let reference = named.reference.trim().to_lowercase();
         let reference_shared = self
@@ -233,21 +202,6 @@ impl AssetService {
             .await?
             .iter()
             .any(|asset| asset.reference.trim().to_lowercase() == reference);
-        let category_id = match &named.category_name {
-            None => SYSTEM_CATEGORY_ID.to_string(),
-            Some(category_name) => self
-                .category_repo
-                .find_by_name(category_name.trim())
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, err = ?e, "add_named_asset: category lookup failure");
-                    AssetError::DatabaseError
-                })?
-                .ok_or_else(|| AssetError::CategoryNameNotFound {
-                    name: category_name.trim().to_string(),
-                })?
-                .id,
-        };
         let exchange = match named.exchange_code {
             None => None,
             Some(code) => {
@@ -270,7 +224,6 @@ impl AssetService {
                     .unwrap_or_else(|| named.class.default_risk()),
                 class: named.class,
                 currency: named.currency,
-                category_id,
                 exchange,
                 interest_bearing: named.interest_bearing,
             })
@@ -371,14 +324,12 @@ impl AssetService {
     ) -> StdResult<Asset, AssetError> {
         let existing = load_asset_for_crud(&*self.asset_repo, &dto.asset_id).await?;
         existing.ensure_keeps_currency(&dto.currency, has_transaction)?;
-        let category = find_category_for_asset_crud(&*self.category_repo, &dto.category_id).await?;
 
         let kind = dto.kind.unwrap_or(existing.kind);
         let asset = existing.update_from(AssetEdit {
             kind,
             name: dto.name,
             class: dto.class,
-            category,
             currency: dto.currency,
             risk_level: dto.risk_level,
             reference: dto.reference,
@@ -491,22 +442,13 @@ impl AssetService {
     }
 }
 
-/// The system Cash category (CSH-017).
-fn cash_category() -> Result<AssetCategory> {
-    Ok(AssetCategory::with_id(
-        crate::core::cash::SYSTEM_CASH_CATEGORY_ID.to_string(),
-        crate::core::cash::SYSTEM_CASH_CATEGORY_LABEL.to_string(),
-    )?)
-}
-
-/// The system Cash Asset of `currency`, in `category` (CSH-010, CSH-011).
-fn cash_asset(currency: &str, category: AssetCategory) -> Result<Asset> {
+/// The system Cash Asset of `currency` (CSH-010, CSH-011).
+fn cash_asset(currency: &str) -> Result<Asset> {
     Ok(Asset::with_id(
         crate::core::cash::system_cash_asset_id(currency),
         AssetKind::Cash,
         format!("Cash {}", currency.to_uppercase()),
         AssetClass::Cash,
-        category,
         currency.to_string(),
         1,
         currency.to_uppercase(),
@@ -535,7 +477,7 @@ pub trait AssetServiceContract: Send + Sync {
     async fn find_asset_by_name(&self, typed: &str) -> StdResult<Asset, AssetError>;
     /// Retrieves a single asset by ID.
     async fn get_asset_by_id(&self, asset_id: &str) -> StdResult<Option<Asset>, AssetError>;
-    /// Idempotently seeds the system Cash Asset for `currency` (CSH-010, CSH-011, CSH-017).
+    /// Idempotently seeds the system Cash Asset for `currency` (CSH-010, CSH-011).
     async fn seed_cash_asset(&self, currency: &str) -> Result<Asset>;
     /// `seed_cash_asset` inside `unit`, nothing published; `true` when it was created (ADR-006).
     async fn seed_cash_asset_in(&self, unit: &mut UnitOfWork, currency: &str) -> Result<bool>;
@@ -763,26 +705,6 @@ async fn load_asset_for_crud(
         }),
         Err(e) => {
             tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "load_asset_for_crud: repository failure");
-            Err(AssetError::DatabaseError)
-        }
-    }
-}
-
-/// Looks up a category for the asset CRUD path (cross-aggregate dependency in
-/// `create_asset` / `update_asset`). Translates `Ok(None)` into
-/// `AssetError::CategoryNotFound { id }` and any repo error into
-/// `AssetError::DatabaseError`.
-async fn find_category_for_asset_crud(
-    repo: &dyn AssetCategoryRepository,
-    category_id: &str,
-) -> StdResult<AssetCategory, AssetError> {
-    match repo.get_by_id(category_id).await {
-        Ok(Some(cat)) => Ok(cat),
-        Ok(None) => Err(AssetError::CategoryNotFound {
-            id: category_id.to_string(),
-        }),
-        Err(e) => {
-            tracing::error!(target: BACKEND, category_id = %category_id, err = ?e, "find_category_for_asset_crud: repository failure");
             Err(AssetError::DatabaseError)
         }
     }

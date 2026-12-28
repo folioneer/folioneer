@@ -15,7 +15,7 @@
  *   FSD-028 — deleting the distribution via TXL restores the holding (self-cleaning)
  *
  * Seed strategy:
- *   - category + asset (Stocks, non-cash) + account + buy 10 units seeded via IPC.
+ *   - asset (Stocks, non-cash) + account + buy 10 units seeded via IPC.
  *   - seedBuy internally seeds a deposit (CSH-041 pre-condition).
  *   - The free-shares modal's asset selector is a native <select> (SelectField),
  *     driven with selectByAttribute — no combobox automation needed.
@@ -41,7 +41,7 @@ import {
 } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Fixed past dates — one per write operation (E2E rule E9)
@@ -64,9 +64,8 @@ describe("free_shares", () => {
   // A 10-unit buy opens the position so the asset appears in the
   // free-shares modal's asset selector (FSD-011: quantity > 0).
   before(async () => {
-    const catId = await seedCategory("E2E Cat FSD022");
     accId = await seedAccount(ACCOUNT_NAME);
-    astId = await seedAsset(ASSET_NAME, catId);
+    astId = await seedAsset(ASSET_NAME);
     // seedBuy seeds a deposit on the prior day (CSH-041) then buys 10 units.
     await seedBuy(accId, astId, "2020-09-01", 10_000_000); // 10 units in micros
   });

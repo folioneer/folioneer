@@ -11,7 +11,7 @@
  *   FRA-020  — recording takes the fraction out of the holding
  *
  * Seed strategy:
- *   - category + asset + account + buy 10 units, then a 2-for-1 split, via IPC; the
+ *   - asset + account + buy 10 units, then a 2-for-1 split, via IPC; the
  *     split's id is the option the scenario picks (a native <select>).
  *   - The figures are text inputs (CalcField) and the date a DateField, driven with
  *     setReactInputValue (E2E rules E6, E7).
@@ -26,7 +26,7 @@ import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory, seedSplit } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy, seedSplit } from "../helpers/seed";
 
 // Fixed past dates — one per write operation (E2E rule E9)
 const DATES = {
@@ -43,9 +43,8 @@ describe("fraction", () => {
 
   // 10 units bought, then split 2-for-1: 20 held, and one operation a Fraction may name.
   before(async () => {
-    const catId = await seedCategory("E2E Cat FRA013A");
     accId = await seedAccount(ACCOUNT_NAME);
-    astId = await seedAsset(ASSET_NAME, catId);
+    astId = await seedAsset(ASSET_NAME);
     await seedBuy(accId, astId, "2020-09-01", 10_000_000);
     splitId = await seedSplit(accId, astId, DATES.split, 2_000_000);
   });

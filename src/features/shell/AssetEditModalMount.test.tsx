@@ -48,7 +48,6 @@ const seedAsset: Asset = {
   id: "asset-42",
   name: "Acme",
   reference: "",
-  category: { id: "cat-1", name: "Default" },
   currency: "USD",
   risk_level: 3,
   class: "Stocks",

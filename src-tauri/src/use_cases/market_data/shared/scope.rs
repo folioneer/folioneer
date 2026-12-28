@@ -196,17 +196,8 @@ pub async fn holding_fx_pairs(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context::asset::{
-        AssetCategory, AssetClass, MockAssetServiceContract, SYSTEM_CATEGORY_ID,
-    };
+    use crate::context::asset::{AssetClass, MockAssetServiceContract};
     use crate::core::cash::system_cash_asset_id;
-
-    fn make_category() -> AssetCategory {
-        AssetCategory::from_storage(
-            SYSTEM_CATEGORY_ID.to_string(),
-            "generic.uncategorized".to_string(),
-        )
-    }
 
     fn make_asset(id: &str, reference: &str, locked: bool) -> Asset {
         Asset::restore(
@@ -214,7 +205,6 @@ mod tests {
             crate::context::asset::AssetKind::Custom,
             "Test Asset".to_string(),
             AssetClass::Stocks,
-            make_category(),
             "USD".to_string(),
             1,
             reference.to_string(),
