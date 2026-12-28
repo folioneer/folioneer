@@ -4448,6 +4448,36 @@ async fn ready_to_exchange(bench: &Workbench, granted: &super::sessions::Granted
     }
 }
 
+/// Neither request asks the owner about a part of an operation the owner typed, and both say
+/// that the window does it.
+async fn refused_as_a_part(
+    bench: &Workbench,
+    granted: &super::sessions::Granted,
+    parts: &[crate::context::account::Transaction],
+    code: &str,
+) {
+    for id in parts.iter().map(|part| &part.id) {
+        for (tool, ask) in [
+            ("request_removal", json!({ "transaction": id })),
+            (
+                "request_change",
+                json!({ "transaction": id, "amount": "1" }),
+            ),
+        ] {
+            // Refused at once: a call that waits for the owner has asked.
+            let refused = tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                bench.tools.call(granted, tool, &ask),
+            )
+            .await
+            .expect("refused before asking, not waiting for the owner")
+            .expect_err("refused");
+            assert_eq!(refused.code, code, "{tool} {ask}");
+            assert!(refused.message.contains("window"), "{}", refused.message);
+        }
+    }
+}
+
 // AGT-080 / AGT-065B — an agent's ask to remove a part of a share exchange the owner typed is
 // refused at once: its deletion removes the whole exchange.
 #[tokio::test]
@@ -4503,24 +4533,7 @@ async fn agt_065b_a_part_the_owner_typed_is_not_asked_about() {
     .await
     .expect("the owner's exchange");
 
-    for part in &parts {
-        let refused = tokio::time::timeout(
-            std::time::Duration::from_secs(5),
-            bench.tools.call(
-                &granted,
-                "request_removal",
-                &json!({ "transaction": part.id }),
-            ),
-        )
-        .await
-        .expect("refused before asking, not waiting for the owner")
-        .expect_err("refused");
-        assert_eq!(
-            refused.code, "PartOfShareExchange",
-            "{:?}",
-            part.transaction_type
-        );
-    }
+    refused_as_a_part(&bench, &granted, &parts, "PartOfShareExchange").await;
 }
 
 // AGT-047 / AGT-065B — every part of a share exchange takes a place of the session's limit,
@@ -8926,6 +8939,7 @@ async fn agt_091_a_refusal_or_a_change_since_replaces_nothing() {
 
 // AGT-080 — a part of a transfer the owner typed is refused before anything is asked: the
 // window's deletion would remove the whole transfer, more than the dialog shows (TRF-040).
+// The refusal says where the owner does it (#1586).
 #[tokio::test]
 async fn agt_080_a_part_of_a_transfer_is_refused_before_asking() {
     use crate::use_cases::transaction::transfer::TransferFigures;
@@ -8958,25 +8972,7 @@ async fn agt_080_a_part_of_a_transfer_is_refused_before_asking() {
         .expect("transferred");
     assert_eq!(parts.len(), 3, "the transfer's three parts");
 
-    for part in &parts {
-        // Refused at once: a call that waits for the owner has asked.
-        let refused = tokio::time::timeout(
-            std::time::Duration::from_secs(5),
-            bench.tools.call(
-                &granted,
-                "request_removal",
-                &json!({ "transaction": part.id }),
-            ),
-        )
-        .await
-        .expect("refused before asking, not waiting for the owner")
-        .expect_err("refused");
-        assert_eq!(
-            refused.code, "PartOfTransfer",
-            "{:?}",
-            part.transaction_type
-        );
-    }
+    refused_as_a_part(&bench, &granted, &parts, "PartOfTransfer").await;
     assert!(bench.connections.removals().is_empty(), "nothing was asked");
 }
 
