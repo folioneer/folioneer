@@ -1,4 +1,4 @@
-import { Eye, Rocket } from "lucide-react";
+import { Bot, Eye, Rocket } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { GuideLink } from "@/features/problem_report";
@@ -20,7 +20,7 @@ interface WelcomeProps {
  * #505 (the validated mock) — over the whole window, on the startup screen's backdrop: the
  * demo or "Start my portfolio", then the three settings to start with. Stable ids per F25:
  * `welcome`, `welcome-explore-demo`, `welcome-start`, `welcome-skip`, `welcome-guide`,
- * `welcome-guide-error`, `welcome-language`, `welcome-country`, `welcome-currency`,
+ * `welcome-guide-error`, `welcome-agent`, `welcome-language`, `welcome-country`, `welcome-currency`,
  * `welcome-back`, `welcome-continue`, `welcome-error`.
  */
 export function Welcome({ onAnswered, onDemo }: WelcomeProps) {
@@ -96,6 +96,14 @@ export function Welcome({ onAnswered, onDemo }: WelcomeProps) {
                 <span className="text-sm text-m3-on-primary/85">{t("welcome.start_text")}</span>
               </button>
             </div>
+            {/* #1556 — an option to know of, with nothing to press: not everyone has an agent. */}
+            <p
+              id="welcome-agent"
+              className="flex max-w-xl items-start gap-3 text-sm text-m3-on-surface-variant"
+            >
+              <Bot size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-m3-primary" />
+              <span>{t("welcome.agent_text")}</span>
+            </p>
             <Button id="welcome-skip" variant="ghost" onClick={w.skip} disabled={w.busy}>
               {t("welcome.skip")}
             </Button>

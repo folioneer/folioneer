@@ -322,7 +322,8 @@ No E2E screenshot yet: an AI agent's connection, its session and its request dia
 
 ## first-steps
 
-- Mocks: #508 `508/` (the backup step), #1030 `1030/` (the drawer's entry and its count, the page, a step done).
+- Mocks: #508 `508/` (the backup step), #1030 `1030/` (the drawer's entry and its count, the page, a step done),
+  #1556 `1556/` (an AI agent on its own line of the holdings step).
 - Rules: FST-010 to FST-014, FST-020 to FST-022; the entry hidden or finished is the
   window's own, on this computer.
 - Variant: `first-steps-progress` (#1030 `1030/`, two steps done).
@@ -330,7 +331,7 @@ No E2E screenshot yet: an AI agent's connection, its session and its request dia
 ## welcome
 
 - Mocks: #505 `505/` (the two ways in; the three settings to start), #1032 `1032/` (the link to the
-  guide, on the first step).
+  guide, on the first step), #1556 `1556/` (the sentence on AI agents, with nothing to press).
 - Rules: ACC-041A, ACC-041H, DEM-011, DEM-011A; the welcome's own window part is the mocks.
 - Variant: `welcome-essentials` (#505 `505/`, the three settings).
 
