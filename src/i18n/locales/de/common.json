@@ -1311,7 +1311,7 @@
     "note_not_imported": "Diese Vorlage lässt sie weg: Erfassen Sie sie von Hand, wenn Sie sie brauchen.",
     "reason_over_held": "Mehr als die an diesem Datum gehaltenen {{held}}.",
     "reason_none_held": "An diesem Datum nichts gehalten.",
-    "reason_no_cash": "Die Liquidität reicht nicht.",
+    "reason_no_cash": "Die Liquidität reicht nicht: {{amount}} am {{date}} oder danach.",
     "reason_archived_cost": "Sie würde die Kosten eines Übertrags auf das archivierte Konto „{{account}}“ ändern.",
     "reason_past_limit": "Sie führt zu einer Zahl, die zu groß zum Erfassen ist.",
     "reason_other_currency": "Eine andere Währung: Erfassen Sie sie von Hand.",

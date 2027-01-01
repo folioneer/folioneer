@@ -118,7 +118,8 @@ No E2E screenshot yet: the performance of the whole portfolio, or of a chosen ac
 
 ## account-import-preview
 
-- Mocks: #504 `504/` (the preview, the same file again).
+- Mocks: #1622 `1622/` (a row refused for lack of cash), #504 `504/` (the preview, the same file
+  again).
 - Rules: IMP-036B, IMP-036D, IMP-051B, IMP-065, IMP-066, IMP-068.
 
 ## account-import-create-asset
