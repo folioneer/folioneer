@@ -58,7 +58,8 @@ pub struct HoldingDetail {
     /// Sum of dividend cash credited for this (account, asset), in account currency (i64 micros).
     /// 0 when no dividends recorded; always computable (DIV-070).
     pub dividends_received: i64,
-    /// Dividend-inclusive total return: (unrealized_pnl + dividends_received) × 100 / cost_basis.
+    /// Dividend-inclusive total return, in micro-percent: the unrealized gain and the dividends
+    /// that still count for what is held, over its cost (DIV-071, DIV-074).
     /// None under the same conditions as performance_pct (DIV-071).
     pub total_return_pct: Option<i64>,
     /// ISO date of the FX rate used to value a foreign holding in the account

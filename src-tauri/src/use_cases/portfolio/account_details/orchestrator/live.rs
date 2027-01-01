@@ -7,7 +7,9 @@ use super::{
     realized_lost_of, split_mark, AccountDetailsResponse, AccountDetailsUseCase,
     ClosedHoldingDetail, HoldingDetail, HoldingPeriodPerformance,
 };
-use crate::context::account::{AccountError, PeriodWindowStarts, TransactionType};
+use crate::context::account::{
+    total_return_pct, Account, AccountError, PeriodWindowStarts, TransactionType,
+};
 use crate::context::asset::is_price_outdated;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
@@ -249,15 +251,13 @@ impl AccountDetailsUseCase {
 
             // DIV-070 — dividends_received: sum of Dividend total_amount for this (account, asset).
             let dividends_received: i64 = *dividends_by_asset.get(&holding.asset_id).unwrap_or(&0);
-            // DIV-071 — total_return_pct: (unrealized_pnl + dividends_received) × 100 / cost_basis;
-            // None under the same conditions as performance_pct (no price / no usable rate / zero cost basis).
-            let total_return_pct: Option<i64> = match unrealized_pnl {
-                Some(upnl) if cost_basis != 0 => Some(
-                    ((upnl as i128 + dividends_received as i128) * 100_000_000 / cost_basis as i128)
-                        as i64,
-                ),
-                _ => None,
-            };
+            let dividends_counted = Account::dividends_counted(
+                &all_txs,
+                &holding.asset_id,
+                None,
+                account.cost_basis_method,
+            );
+            let total_return_pct = total_return_pct(unrealized_pnl, dividends_counted, cost_basis);
             let management_fees = *management_fees_by_asset
                 .get(&holding.asset_id)
                 .unwrap_or(&0);

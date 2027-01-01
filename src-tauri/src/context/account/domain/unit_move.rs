@@ -62,6 +62,11 @@ impl TransactionType {
         matches!(self, Self::TransferOut | Self::ShareExchangeGiven)
     }
 
+    /// Whether this takes its units' part of the cost away with them: a fee in units leaves it.
+    pub(crate) fn takes_cost_away(self) -> bool {
+        self.is_given_side() || matches!(self, Self::Sell | Self::Fraction | Self::WriteOff)
+    }
+
     /// Whether this is the side of a transfer or a share exchange that takes the cost given up.
     pub(crate) fn is_received_side(self) -> bool {
         matches!(self, Self::TransferIn | Self::ShareExchangeReceived)

@@ -5,7 +5,7 @@ use super::{
     realized_lost_of, AccountDetailsResponse, AccountDetailsUseCase, ClosedHoldingDetail,
     HoldingDetail, HoldingPeriodPerformance,
 };
-use crate::context::account::{Account, AccountError, TransactionType};
+use crate::context::account::{total_return_pct, Account, AccountError, TransactionType};
 use crate::core::cash::{is_cash_asset, system_cash_asset_id};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
@@ -224,13 +224,13 @@ impl AccountDetailsUseCase {
             total_global_value = total_global_value.saturating_add(market_value);
 
             let dividends_received = *dividends_by_asset.get(asset_id).unwrap_or(&0);
-            let total_return_pct: Option<i64> = match unrealized_pnl {
-                Some(upnl) if cost_basis != 0 => Some(
-                    ((upnl as i128 + dividends_received as i128) * 100_000_000 / cost_basis as i128)
-                        as i64,
-                ),
-                _ => None,
-            };
+            let dividends_counted = Account::dividends_counted(
+                &all_txs,
+                asset_id,
+                Some(as_of_date),
+                account.cost_basis_method,
+            );
+            let total_return_pct = total_return_pct(unrealized_pnl, dividends_counted, cost_basis);
 
             details.push(HoldingDetail {
                 asset_id: asset_id.to_string(),

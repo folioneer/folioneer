@@ -1,7 +1,7 @@
 //! A holding's transactions replayed in chronological order: what it holds, its average price,
 //! what it realized and the day it closed (SEL-024, TRX-036, CBM).
 
-use super::super::cost_basis::{CostBasis, LotTake, PaidBack};
+use super::super::cost_basis::{share_of, CostBasis, LotTake, PaidBack};
 use super::*;
 use jiff::civil::Date;
 
@@ -27,9 +27,67 @@ pub(super) struct ReplayedPair {
     /// CBM-024 — the lots each transfer out carries, by transaction id; none under the
     /// weighted average.
     pub(super) carried: CarriedByTransfer,
+    /// DIV-074 — the dividends counted for what is held, in money micro-units.
+    pub(super) dividends_counted: i64,
+}
+
+/// What a holding held before a transaction: what a removal's share is taken of.
+struct Before {
+    quantity: i128,
+    /// In money micro-units.
+    cost: i128,
+}
+
+impl Before {
+    fn of(basis: &CostBasis) -> Self {
+        Self {
+            quantity: basis.quantity(),
+            cost: basis.cost() / QUANTITY_UNIT,
+        }
+    }
+
+    /// DIV-074 to DIV-077 — the dividends counted after `t`, of the `counted` ones before it:
+    /// a dividend adds its own, and what takes a part of the cost away takes the same part of
+    /// them, or the part of the units it takes when they cost nothing; none once nothing is
+    /// held.
+    fn dividends_left(&self, counted: i64, t: &Transaction, basis: &CostBasis) -> i64 {
+        if basis.quantity() <= 0 {
+            return 0;
+        }
+        if t.transaction_type == TransactionType::Dividend {
+            return counted.saturating_add(t.total_amount);
+        }
+        if !t.transaction_type.takes_cost_away() {
+            return counted;
+        }
+        let (left, before) = if self.cost > 0 {
+            (basis.cost() / QUANTITY_UNIT, self.cost)
+        } else {
+            (basis.quantity(), self.quantity)
+        };
+        let left = left.clamp(0, before);
+        share_of(counted as i128, left, before.max(1)) as i64
+    }
 }
 
 impl Account {
+    /// DIV-071 / DIV-074 — the dividends of `asset_id` that still count for what the account
+    /// holds of it, on `as_of` when given: those received while it was held, less the share of
+    /// each removal. Nothing is refused.
+    pub(crate) fn dividends_counted(
+        transactions: &[Transaction],
+        asset_id: &str,
+        as_of: Option<Date>,
+        method: CostBasisMethod,
+    ) -> i64 {
+        let pair: Vec<&Transaction> = transactions
+            .iter()
+            .filter(|t| t.asset_id == asset_id && as_of.is_none_or(|date| t.date <= date))
+            .collect();
+        // Tolerated, the replay refuses nothing.
+        Self::replay_pair(&pair, method, false).map_or(0, |replayed| replayed.dividends_counted)
+    }
+
     /// Full chronological recalculation of Holding state and realized P&L for the given
     /// transaction slice (TRX-030, SEL-024, SEL-025, SEL-026, SEL-027, SEL-032).
     ///
@@ -117,9 +175,11 @@ impl Account {
         let mut paid_back = std::collections::HashMap::new();
         let mut total_realized_pnl: i64 = 0;
         let mut last_sold_date: Option<Date> = None;
+        let mut dividends_counted: i64 = 0;
         let beyond =
             |basis: &CostBasis, t: &Transaction| enforced && t.quantity as i128 > basis.quantity();
         for t in &txs_by_date {
+            let before = Before::of(&basis);
             match t.transaction_type {
                 // TRX-030/048, TRF-020, CBM-020 — units in at their cost.
                 TransactionType::Purchase | TransactionType::OpeningBalance => {
@@ -262,6 +322,7 @@ impl Account {
                     basis.split(t.factor());
                 }
             }
+            dividends_counted = before.dividends_left(dividends_counted, t, &basis);
         }
         // SEL-026 / TRX-040 / CBM-027 — at zero, the average price before the last removal.
         Ok(ReplayedPair {
@@ -274,6 +335,11 @@ impl Account {
             takes,
             carried,
             paid_back,
+            dividends_counted,
         })
     }
 }
+
+#[cfg(test)]
+#[path = "replay_tests.rs"]
+mod tests;

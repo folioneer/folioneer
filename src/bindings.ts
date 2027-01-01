@@ -5112,7 +5112,8 @@ performance_pct: number | null;
  */
 dividends_received: number; 
 /**
- * Dividend-inclusive total return: (unrealized_pnl + dividends_received) × 100 / cost_basis.
+ * Dividend-inclusive total return, in micro-percent: the unrealized gain and the dividends
+ * that still count for what is held, over its cost (DIV-071, DIV-074).
  * None under the same conditions as performance_pct (DIV-071).
  */
 total_return_pct: number | null; 

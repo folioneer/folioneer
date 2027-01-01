@@ -21,6 +21,7 @@ mod replay_order;
 mod return_of_capital;
 mod share_exchange;
 mod split_mark;
+mod total_return;
 /// What a purchase, a sale and a correction are given.
 mod trade;
 mod transaction;
@@ -49,6 +50,7 @@ pub use recording::*;
 pub use return_of_capital::{LoweredLot, ReturnOfCapitalFigures};
 pub use share_exchange::*;
 pub use split_mark::*;
+pub(crate) use total_return::total_return_pct;
 pub use trade::{CorrectionTerms, TradeOp};
 pub use transaction::*;
 pub use transaction_date::{date_entered, EntryDate};
