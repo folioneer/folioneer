@@ -94,7 +94,8 @@ export function TransactionListPage() {
 
         {/* Content */}
         <div className="flex-1 overflow-auto">
-          {selectedAssetId === null ? (
+          {/* TXL-054 — with no list of assets, its error and retry above stand alone */}
+          {assetListError ? null : selectedAssetId === null ? (
             /* TXL-052 — incomplete filter prompt */
             <div className="flex items-center justify-center h-full py-12">
               <p className="text-m3-on-surface-variant italic">

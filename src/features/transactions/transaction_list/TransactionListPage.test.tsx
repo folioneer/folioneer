@@ -164,3 +164,27 @@ describe("TransactionListPage — a refused deletion (CSH-081)", () => {
     );
   });
 });
+
+// TXL-054
+describe("TransactionListPage — the list of assets failed", () => {
+  it.each([
+    ["an asset was chosen", "system-cash-eur"],
+    ["none was", null],
+  ])("#1605 shows the error and its retry alone, when %s", (_, selectedAssetId) => {
+    const retryAssetList = vi.fn();
+    mockUseTransactionList.mockReturnValue(
+      makeListState({
+        assetListError: { key: "error.Unknown" },
+        selectedAssetId,
+        retryAssetList,
+      }),
+    );
+    render(<TransactionListPage />);
+
+    expect(screen.getByText("transaction.error_load_assets")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("transaction.select_asset_prompt")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "action.retry" }));
+    expect(retryAssetList).toHaveBeenCalledTimes(1);
+  });
+});
