@@ -87,7 +87,8 @@ export function CashRowActions({
         aria-label={t("transaction.list_title")}
         onClick={onViewTransactions}
       />
-      {!readOnly && (
+      {/* Both need cash: at zero, no list (CSH-091). */}
+      {!readOnly && holdsCash && (
         <ActionMenu
           id={`action-more-${row.assetId}`}
           label={t("holding_menu.button")}
@@ -96,11 +97,10 @@ export function CashRowActions({
               id: `action-record-account-fee-${row.assetId}`,
               label: t("account_fee.action_record"),
               onSelect: () => onAccountFee?.(),
-              disabled: !holdsCash,
             },
-            // The cash transfer, while another account exists and cash is held
+            // The cash transfer, while another account exists
             // (window.md § cash-transfer-form).
-            ...(onTransferCash && hasOtherAccount && holdsCash
+            ...(onTransferCash && hasOtherAccount
               ? [
                   {
                     id: `action-transfer-cash-${row.assetId}`,
