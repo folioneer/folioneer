@@ -119,7 +119,7 @@ export function ProfileChip() {
             onKeyDown={handleMenuKey}
             className="
               absolute right-0 top-full mt-2 min-w-56 py-2
-              rounded-2xl bg-m3-surface-container text-m3-on-surface shadow-elevation-3 z-50
+              popup rounded-2xl text-m3-on-surface z-50
             "
           >
             {profiles.length > 1 ? (

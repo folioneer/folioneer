@@ -18,7 +18,7 @@ The palette is rooted in a deep, trustworthy Indigo, but its execution is ethere
 
 ### The "No-Line" Rule
 
-**Strict Mandate:** Designers are prohibited from using 1px solid borders for sectioning or containment. Structural boundaries must be defined solely through:
+**Strict Mandate:** Designers are prohibited from using 1px solid borders for sectioning or containment. Structural boundaries must be defined solely through the three below; what opens over the page has its border (§ 4):
 
 1.  **Background Color Shifts:** Placing a `surface-container-low` component against a `surface` background.
 2.  **Subtle Tonal Transitions:** Using the `surface-container` tiers to denote hierarchy.
@@ -34,7 +34,7 @@ Treat the interface as physical layers of fine stationery.
 
 ### The "Glass & Gradient" Rule
 
-To avoid a "flat" template look, floating elements (modals, dropdowns) should utilize **Glassmorphism**.
+To avoid a "flat" template look, modals should utilize **Glassmorphism**.
 
 - **Token:** `surface_container_lowest` at 85% opacity.
 - **Effect:** `backdrop-blur: 12px`.
@@ -60,6 +60,7 @@ Traditional structural lines create mental friction. We achieve depth through th
 - **Ambient Shadows:** For high-priority floating elements (e.g., a "New Appointment" FAB), use a custom shadow:
   - `box-shadow: 0px 12px 32px rgba(79, 55, 138, 0.08);`
   - _Note: The shadow is tinted with the primary color to mimic natural light passing through glass._
+- **What opens over the page** (a menu, a calendar, a list of choices): the `popup` class — the `surface-popup` background (white in light, `surface-container-high` in dark), a thin `outline-variant` border and `--shadow-popup` — so that it never merges with the page.
 - **The "Ghost Border" Fallback:** If a border is required for accessibility in forms, use `outline-variant` (#CBC4D2) at **20% opacity**. It should be felt, not seen.
 
 ---
@@ -104,7 +105,7 @@ Traditional structural lines create mental friction. We achieve depth through th
 - **Don't** use pure black (#000000) for text. Always use `on-surface` (#1D1B20).
 - **Don't** use 100% opaque `outline` tokens for decorative boxes.
 - **Don't** use standard Material "Drop Shadows." If it doesn't look like ambient, tinted light, it doesn't belong.
-- **Don't** use a raw Tailwind colour (`text-gray-*`, `bg-white`, `text-red-*`) or a raw `shadow-*`: the M3 tokens and `shadow-elevation-*`.
+- **Don't** use a raw Tailwind colour (`text-gray-*`, `bg-white`, `text-red-*`) or a raw `shadow-*`: the M3 tokens, `shadow-elevation-*` and `popup`.
 
 ### In the components
 

@@ -144,7 +144,7 @@ export function ComboboxField<T extends object>({
           {options.length > 0 && (
             <ComboboxOptions
               anchor={{ to: "bottom start", gap: "4px" }}
-              className="z-200 w-(--input-width) bg-m3-surface border border-m3-outline/20 shadow-elevation-3 rounded-lg py-1 overflow-auto [--anchor-max-height:--spacing(52)]"
+              className="popup z-200 w-(--input-width) rounded-lg py-1 overflow-auto [--anchor-max-height:--spacing(52)]"
             >
               {({ option }: { option: string }) =>
                 option === EMPTY_MARKER ? (

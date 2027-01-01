@@ -92,7 +92,7 @@ export function ActionMenu({ id, label, notices = [], items, more }: ActionMenuP
               // What happens in the menu is not the row's behind it.
               onDoubleClick={(event) => event.stopPropagation()}
               style={{ left: place.left, top: place.top }}
-              className="fixed z-50 max-h-[calc(100vh-16px)] w-80 overflow-y-auto rounded-2xl bg-m3-surface-container py-2 text-m3-on-surface shadow-elevation-3"
+              className="fixed z-50 max-h-[calc(100vh-16px)] w-80 popup overflow-y-auto rounded-2xl py-2 text-m3-on-surface"
             >
               {notices.map((notice) => (
                 // biome-ignore lint/a11y/useSemanticElements: a menu holds groups, not fieldsets

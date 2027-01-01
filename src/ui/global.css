@@ -44,6 +44,8 @@
   --color-m3-surface-container: #f2ecf4;
   --color-m3-surface-container-high: #ede6ee;
   --color-m3-surface-container-highest: #e7e0e8;
+  /* What opens over the page: a menu, a calendar, a list of choices. */
+  --color-m3-surface-popup: var(--color-m3-surface-container-lowest);
 
   /* Error: Red (alerts/errors) */
   --color-m3-error: #ba1a1a;
@@ -244,6 +246,7 @@
   --shadow-elevation-3: 0px 8px 24px rgba(79, 55, 138, 0.1);
   --shadow-elevation-4: 0px 12px 32px rgba(79, 55, 138, 0.12);
   --shadow-elevation-5: 0px 16px 40px rgba(79, 55, 138, 0.15);
+  --shadow-popup: 0px 8px 28px rgba(29, 27, 32, 0.24);
 
   /* ============================================
      ANIMATIONS - Motion Tokens
@@ -352,6 +355,7 @@
   --color-m3-surface-container: #211f26;
   --color-m3-surface-container-high: #2b2930;
   --color-m3-surface-container-highest: #36343b;
+  --color-m3-surface-popup: var(--color-m3-surface-container-high);
 
   /* Outline */
   --color-m3-outline: #938f99;
@@ -700,6 +704,13 @@
 
   .shadow-elevation-5 {
     box-shadow: var(--shadow-elevation-5);
+  }
+
+  /* What opens over the page stands out from it (docs/design-system.md § 4) */
+  .popup {
+    background-color: var(--color-m3-surface-popup);
+    border: 1px solid var(--color-m3-outline-variant);
+    box-shadow: var(--shadow-popup);
   }
 
   /* Thin M3-tinted scrollbar */
