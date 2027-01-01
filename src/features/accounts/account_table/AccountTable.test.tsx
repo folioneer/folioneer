@@ -452,4 +452,27 @@ describe("AccountTable — wrapper (ACC-046)", () => {
     expect(lastHolder).toBeNull();
     mockHolders = [];
   });
+
+  // ACC-051 — one holder leaves nothing to choose, except the way back from that one.
+  it("#1550 offers the holders from two on", () => {
+    const shows = (holders: string[]) => {
+      mockHolders = holders;
+      const table = (
+        <AccountTable showArchived={false} onAccountClick={vi.fn()} onHoldingOpen={vi.fn()} />
+      );
+      return { table, ...render(table) };
+    };
+    const filter = () => document.getElementById("account-holder-filter");
+    const { unmount } = shows(["Claire"]);
+    expect(filter()).toBeNull();
+    unmount();
+
+    const { table, rerender } = shows(["Claire", "Marc"]);
+    expect(filter()).not.toBeNull();
+    fireEvent.click(document.getElementById("account-holder-filter-1") as HTMLElement);
+    mockHolders = ["Claire"];
+    rerender(table);
+    expect(filter()).not.toBeNull();
+    mockHolders = [];
+  });
 });
