@@ -24,6 +24,9 @@ rule.
   without `--coverage`, runs before the first push, and the pull request's body gives the
   run and its verdict in one line: `Harness: just harness, green, 12 min` (owner,
   2026-12-28, #1604). The closing brief reads the coverage figures from the CI run.
+- **E2E before the first push**: a task that moves, renames or resizes something on a screen
+  runs `just e2e` on each folder of `e2e/` whose tests use that screen before its first
+  push, and the pull request's harness line names them: `…, just e2e e2e/split/, green`.
 - **The branch** is named when it is created: renaming the head branch of an open pull
   request closes the pull request.
 - **Evidence**: beside `/app:visual-proof`, the E2E run in CI captures the real
