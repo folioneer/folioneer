@@ -385,7 +385,7 @@ Cumulative cash dividend income attributed to a holding, in the account currency
 
 > Status: confirmed
 
-A holding's combined return from price appreciation and dividend income, expressed as a percentage of cost basis: `(unrealized_pnl + dividends_received) / cost_basis`. Surfaced as `HoldingDetail.total_return_pct` (DIV-071); `null` under the same conditions as `performance_pct` (no recorded price, or zero cost basis — MKT-034/035).
+A holding's combined return from price appreciation and dividend income, expressed as a percentage of cost basis: its unrealized gain and the dividends that still count for what is held, over its cost (DIV-074). Surfaced as `HoldingDetail.total_return_pct` (DIV-071); `null` under the same conditions as `performance_pct` (no recorded price, or zero cost basis — MKT-034/035).
 
 ---
 

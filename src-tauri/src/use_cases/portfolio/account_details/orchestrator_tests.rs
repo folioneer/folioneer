@@ -4313,7 +4313,7 @@ async fn period_performance_sell_inside_window_reduces_denominator() {
 }
 
 // ACD-056 — dividends received inside the window add to the gain but are not
-// external flows: the denominator stays the start value (DIV-071 semantics).
+// external flows: the denominator stays the start value.
 #[tokio::test]
 async fn period_performance_dividend_adds_to_gain() {
     let pool = make_pool().await;

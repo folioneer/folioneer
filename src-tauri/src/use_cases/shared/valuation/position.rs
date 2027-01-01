@@ -9,7 +9,7 @@ use super::*;
 /// are its own Purchase (`+total_amount`), Sell (`−total_amount`) and
 /// OpeningBalance (`+total_amount`) transactions — Deposit/Withdrawal move the
 /// account's cash, not the position — and dividends received inside the window
-/// are added to the gain (DIV-071 semantics):
+/// are added to the gain, all of them:
 /// `gain = end_value − start_value − net_flow + dividends`.
 ///
 /// `asset_transactions` must be pre-filtered to the asset being measured.
