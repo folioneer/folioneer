@@ -222,6 +222,12 @@ describe("a split the account has not recorded (MKT-233, MKT-235)", () => {
 });
 
 describe("the list of the cash line (CSH-091)", () => {
+  it("#1633 is not there while the line is at zero: nothing in it could be done", () => {
+    show({ ...CASH, heldQuantity: "0" });
+    expect(screen.queryByRole("button", { name: "Other actions" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Record deposit" })).toBeEnabled();
+  });
+
   it("records an account fee or a cash transfer", () => {
     const on = show(CASH);
     openList();
@@ -235,13 +241,6 @@ describe("the list of the cash line (CSH-091)", () => {
     openList();
     choose("Record account fees");
     expect(on.onAccountFee).toHaveBeenCalledOnce();
-  });
-
-  it("needs cash held for both, and another account for the transfer", () => {
-    show({ ...CASH, heldQuantity: "0" });
-    openList();
-    expect(names()).toEqual(["Record account fees"]);
-    expect(screen.getByRole("menuitem", { name: "Record account fees" })).toBeDisabled();
   });
 
   it("offers no transfer without another account", () => {
