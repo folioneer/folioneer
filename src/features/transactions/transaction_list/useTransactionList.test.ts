@@ -308,6 +308,63 @@ describe("useTransactionList", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  // TXL-043, TXL-053 — a read that fails says nothing of what is left: the page stays, with
+  // its error and the way to try again.
+  it.each([
+    ["refused", () => Promise.resolve({ status: "error", error: { code: "DatabaseError" } })],
+    ["broken", () => Promise.reject(new Error("no answer"))],
+  ])("#1605 stays on the page when the read after a deletion is %s", async (_, answer) => {
+    const { result } = renderHook(() => useTransactionList());
+    await act(async () => {});
+    mockGetTransactions.mockImplementation(answer);
+
+    await act(async () => {
+      await result.current.handleDeleteSuccess();
+    });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(result.current.transactionError).not.toBeNull();
+  });
+
+  // TXL-052 — no asset chosen, whatever an earlier read still answers.
+  it("#1605 the blank choice leaves no asset chosen and asks for nothing", async () => {
+    const first = await mockGetTransactions();
+    const { result } = renderHook(() => useTransactionList());
+    await act(async () => {});
+    let answer = (_: typeof first) => {};
+    mockGetTransactions.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    act(() => result.current.handleAssetChange("asset-2"));
+    mockGetTransactions.mockClear();
+
+    await act(async () => {
+      result.current.handleAssetChange("");
+      answer(first);
+    });
+
+    expect(result.current.selectedAssetId).toBeNull();
+    expect(result.current.transactions).toEqual([]);
+    expect(mockGetTransactions).not.toHaveBeenCalled();
+  });
+
+  // TXL-054 — the error goes once the list is read, not while it is asked for again.
+  it("#1605 keeps the asset list's error until a retry succeeds", async () => {
+    const good = await mockGetAssetIdsForAccount();
+    mockGetAssetIdsForAccount.mockResolvedValue({
+      status: "error",
+      error: { code: "DatabaseError" },
+    });
+    const { result } = renderHook(() => useTransactionList());
+    await act(async () => {});
+    let answer = (_: typeof good) => {};
+    mockGetAssetIdsForAccount.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    act(() => result.current.retryAssetList());
+    expect(result.current.assetListError).not.toBeNull();
+
+    await act(async () => answer(good));
+    expect(result.current.assetListError).toBeNull();
+  });
+
   // handleAssetChange resets sort direction (TXL-016)
   it("handleAssetChange resets sort direction to desc", async () => {
     const { result } = renderHook(() => useTransactionList());

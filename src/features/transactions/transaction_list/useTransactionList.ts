@@ -45,11 +45,11 @@ export function useTransactionList() {
 
   const fetchAssetIds = useCallback(async (accId: string) => {
     setIsLoadingAssets(true);
-    setAssetListError(null);
     try {
       const res = await transactionGateway.getAssetIdsForAccount(accId);
       if (res.status === "ok") {
         setAssetIdsForAccount(res.data);
+        setAssetListError(null);
       } else {
         setAssetListError(accountMutationErrorToI18n(res.error));
         setAssetIdsForAccount([]);
@@ -69,13 +69,14 @@ export function useTransactionList() {
   const latestRequest = useRef(0);
   // F29 — the loading state shows for a first load or a change of asset only; a flip of the
   // order or a refresh after a change keeps the current rows on screen.
+  // The answer is what was read, or null when the read failed.
   const fetchTransactions = useCallback(
     async (
       accId: string,
       asId: string,
       newestFirst = true,
       showLoading = true,
-    ): Promise<Transaction[]> => {
+    ): Promise<Transaction[] | null> => {
       const request = ++latestRequest.current;
       if (showLoading) setIsLoadingTransactions(true);
       setTransactionError(null);
@@ -85,10 +86,10 @@ export function useTransactionList() {
           transaction_type: null,
           newest_first: newestFirst,
         });
-        const found = res.status === "ok" ? res.data.rows.map((row) => row.transaction) : [];
+        const found = res.status === "ok" ? res.data.rows.map((row) => row.transaction) : null;
         if (request !== latestRequest.current) return found;
+        setTransactions(found ?? []);
         if (res.status === "ok") {
-          setTransactions(found);
           setTransferAccounts(
             new Map(
               res.data.rows.flatMap((row) =>
@@ -122,14 +123,13 @@ export function useTransactionList() {
           return found;
         }
         setTransactionError(accountMutationErrorToI18n(res.error));
-        setTransactions([]);
-        return [];
+        return null;
       } catch (e) {
-        if (request !== latestRequest.current) return [];
+        if (request !== latestRequest.current) return null;
         logger.error("Failed to fetch transactions", { error: e });
         setTransactionError(UNKNOWN_ERROR);
         setTransactions([]);
-        return [];
+        return null;
       } finally {
         if (request === latestRequest.current) setIsLoadingTransactions(false);
       }
@@ -165,8 +165,15 @@ export function useTransactionList() {
 
   const handleAssetChange = useCallback(
     (newAssetId: string) => {
-      setSelectedAssetId(newAssetId);
       setSortDirection("desc");
+      // TXL-052 — the blank choice: no asset, and the answer still awaited is dropped.
+      if (newAssetId === "") {
+        latestRequest.current++;
+        setSelectedAssetId(null);
+        setTransactions([]);
+        return;
+      }
+      setSelectedAssetId(newAssetId);
       fetchTransactions(selectedAccountId, newAssetId);
     },
     [selectedAccountId, fetchTransactions],
@@ -180,15 +187,10 @@ export function useTransactionList() {
     }
   }, [sortDirection, selectedAccountId, selectedAssetId, fetchTransactions]);
 
-  const refreshTransactions = useCallback(
-    async (preserveSort = true): Promise<Transaction[]> => {
-      if (!selectedAssetId) return [];
-      if (!preserveSort) setSortDirection("desc");
-      const newestFirst = !preserveSort || sortDirection === "desc";
-      return fetchTransactions(selectedAccountId, selectedAssetId, newestFirst, false);
-    },
-    [selectedAccountId, selectedAssetId, sortDirection, fetchTransactions],
-  );
+  const refreshTransactions = useCallback(async (): Promise<Transaction[] | null> => {
+    if (!selectedAssetId) return null;
+    return fetchTransactions(selectedAccountId, selectedAssetId, sortDirection === "desc", false);
+  }, [selectedAccountId, selectedAssetId, sortDirection, fetchTransactions]);
 
   // Re-fetch on TransactionUpdated so a correction/move reflects without a navigate-away.
   useEffect(() => {
@@ -204,7 +206,7 @@ export function useTransactionList() {
 
   const handleDeleteSuccess = useCallback(async () => {
     const remaining = await refreshTransactions();
-    if (remaining.length === 0) {
+    if (remaining?.length === 0) {
       navigate({
         to: "/accounts/$accountId",
         params: { accountId: selectedAccountId },
@@ -285,7 +287,6 @@ export function useTransactionList() {
     handleAccountChange,
     handleAssetChange,
     toggleSortDirection,
-    refreshTransactions,
     handleDeleteSuccess,
     handleEditSuccess,
     retryAssetList,
