@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useTransactions } from "../useTransactions";
+import { deletedTransaction } from "./deletedTransactionPresenter";
 import {
   deleteConfirmKey,
   operationDeleteMessage,
@@ -31,6 +33,10 @@ export function useDeleteTransactionDialog({
   const { t, i18n } = useTranslation();
   const showSnackbar = useSnackbar();
   const { cancelTransaction, removeOperationGroup } = useTransactions();
+  const rowAccount = row?.accountId || accountId;
+  const currency = useAppStore(
+    (state) => state.accounts.find((a) => a.id === rowAccount)?.currency,
+  );
   const operation = row?.operation ?? null;
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -57,13 +63,13 @@ export function useDeleteTransactionDialog({
 
   const deleteLine = useCallback(() => {
     if (!row) return;
-    void settle(() => cancelTransaction(row.id, row.accountId || accountId));
-  }, [row, accountId, cancelTransaction, settle]);
+    void settle(() => cancelTransaction(row.id, rowAccount));
+  }, [row, rowAccount, cancelTransaction, settle]);
 
   const deleteOperation = useCallback(() => {
     if (!row || !operation) return;
-    void settle(() => removeOperationGroup(row.accountId || accountId, operation.groupId));
-  }, [row, operation, accountId, removeOperationGroup, settle]);
+    void settle(() => removeOperationGroup(rowAccount, operation.groupId));
+  }, [row, operation, rowAccount, removeOperationGroup, settle]);
 
   const named = operation
     ? operationDeleteMessage(operation, formatIsoDateNumeric(operation.date, i18n.language))
@@ -72,6 +78,9 @@ export function useDeleteTransactionDialog({
   return {
     busy,
     isOpen: !!row,
+    subject: row
+      ? deletedTransaction(row, currency, formatIsoDateNumeric(row.date, i18n.language))
+      : undefined,
     message: named
       ? t(named.key, { ...named.vars, operation: t(named.typeKey) })
       : t(deleteConfirmKey(row)),

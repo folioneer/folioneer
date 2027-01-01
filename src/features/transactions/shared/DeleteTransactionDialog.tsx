@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
+import { DeletedTransactionBox } from "./DeletedTransactionBox";
 import type { TransactionRowViewModel } from "./presenter";
 import { useDeleteTransactionDialog } from "./useDeleteTransactionDialog";
 
@@ -26,12 +27,8 @@ export function DeleteTransactionDialog({
   onDeleted,
 }: DeleteTransactionDialogProps) {
   const { t } = useTranslation();
-  const { busy, isOpen, message, confirmLabel, onConfirm, secondary } = useDeleteTransactionDialog({
-    row,
-    accountId,
-    onClose,
-    onDeleted,
-  });
+  const { busy, isOpen, subject, message, confirmLabel, onConfirm, secondary } =
+    useDeleteTransactionDialog({ row, accountId, onClose, onDeleted });
 
   return (
     <ConfirmationDialog
@@ -39,6 +36,7 @@ export function DeleteTransactionDialog({
       onCancel={onClose}
       onConfirm={onConfirm}
       title={t("transaction.delete_confirm_title")}
+      above={subject && <DeletedTransactionBox id={`${confirmId}-subject`} shown={subject} />}
       message={message}
       confirmLabel={confirmLabel}
       cancelLabel={t("action.cancel")}

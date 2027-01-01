@@ -96,6 +96,8 @@ interface ConfirmationDialogProps {
    *  confirm are disabled and a second click sends nothing. */
   onConfirm: () => void | Promise<unknown>;
   title: string;
+  /** What the question is about, shown above it. */
+  above?: React.ReactNode;
   message: string;
   confirmLabel: string;
   cancelLabel: string;
@@ -116,6 +118,7 @@ export function ConfirmationDialog({
   onCancel,
   onConfirm,
   title,
+  above,
   message,
   confirmLabel,
   cancelLabel,
@@ -178,6 +181,7 @@ export function ConfirmationDialog({
       title={title}
       actions={actions}
     >
+      {above}
       <p className="text-m3-on-surface-variant leading-relaxed">{message}</p>
     </Dialog>
   );
