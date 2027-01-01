@@ -25,7 +25,7 @@ const FRENCH: Record<string, string> = {
   "asset.class.Bonds": "Obligations",
 };
 const asKey = vi.hoisted(() => (key: string) => key);
-const translation = vi.hoisted(() => ({ t: asKey }));
+const translation = vi.hoisted(() => ({ t: asKey, i18n: { language: "fr" } }));
 vi.mock("react-i18next", () => ({ useTranslation: () => translation }));
 
 const makeAsset = (overrides: Partial<Asset> = {}): Asset => ({
@@ -234,5 +234,19 @@ describe("useAssetTable", () => {
       "Zoom",
       "Mango",
     ]);
+  });
+
+  // AST-017 — the alphabet of the window's language, whatever the case and the accents.
+  it("#1606 sorts by name along the alphabet, whatever the case and the accents", () => {
+    const assets = ["Zoom", "étoile", "apple", "Fonds", "Éclair"].map((name) =>
+      makeAsset({ id: name, name, reference: name }),
+    );
+    const { result } = renderHook(() => useAssetTable(assets, "", false));
+    const names = () => result.current.sortedAndFilteredAssets.map((a) => a.name);
+    const alphabet = ["apple", "Éclair", "étoile", "Fonds", "Zoom"];
+
+    expect(names()).toEqual(alphabet);
+    act(() => result.current.handleSort("name"));
+    expect(names()).toEqual(alphabet.toReversed());
   });
 });

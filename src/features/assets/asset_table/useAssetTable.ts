@@ -5,6 +5,7 @@ import type { Asset, OtherListing } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { patchModalSearch } from "@/lib/modalSearch";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import { assetGateway } from "../gateway";
 import { formatAssetClass } from "../shared/presenter";
 
@@ -15,7 +16,8 @@ export type SortConfig = {
 
 export function useAssetTable(assets: Asset[], searchTerm: string, showArchived: boolean) {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
   const showSnackbar = useSnackbar();
   const [sortConfig, setSortConfig] = useState<SortConfig>({
     key: "name",
@@ -75,28 +77,15 @@ export function useAssetTable(assets: Asset[], searchTerm: string, showArchived:
         formatAssetClass(a.class, t).toLowerCase().includes(searchTerm.toLowerCase()),
     );
 
-    return [...filtered].sort((a, b) => {
-      let aValue: string | number = "";
-      let bValue: string | number = "";
-
-      if (sortConfig.key === "class") {
-        aValue = formatAssetClass(a.class, t);
-        bValue = formatAssetClass(b.class, t);
-      } else {
-        const val = a[sortConfig.key];
-        const valB = b[sortConfig.key];
-        aValue = (typeof val === "string" || typeof val === "number" ? val : "") ?? "";
-        bValue = (typeof valB === "string" || typeof valB === "number" ? valB : "") ?? "";
-      }
-
-      if (aValue < bValue) return sortConfig.direction === "asc" ? -1 : 1;
-      if (aValue > bValue) return sortConfig.direction === "asc" ? 1 : -1;
-      // AST-017 — every primary sort breaks ties by name ascending (the default
-      // order), independent of the primary direction, so equal-key rows stay
-      // alphabetical. A no-op when the primary key is already name.
-      return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-    });
-  }, [assets, searchTerm, showArchived, sortConfig, t]);
+    // AST-017 — in the alphabet of the window's language; equal values stay in the order of
+    // names, whatever the direction.
+    const shownValue = (a: Asset) =>
+      sortConfig.key === "class" ? formatAssetClass(a.class, t) : String(a[sortConfig.key]);
+    const byName = sortedByName(filtered, (a) => a.name, language);
+    return sortConfig.direction === "asc"
+      ? sortedByName(byName, shownValue, language)
+      : sortedByName(byName.reverse(), shownValue, language).reverse();
+  }, [assets, searchTerm, showArchived, sortConfig, t, language]);
 
   return {
     sortedAndFilteredAssets,
