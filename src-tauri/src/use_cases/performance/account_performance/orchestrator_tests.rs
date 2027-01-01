@@ -2670,22 +2670,25 @@ async fn annualized_yield_one_year_equals_cumulative() {
 //     — the cumulative is reported as-is, never extrapolated upward.
 #[tokio::test]
 async fn annualized_yield_sub_year_not_extrapolated() {
-    let today = jiff::ZonedDateTime::now().date();
-    let inception = format!("{}-01-05", today.year());
-    let price_date = format!("{}-01-06", today.year());
     let (account_svc, asset_svc, account_id) =
-        setup_single_stock_account(100_000_000, 100.0, &inception, &[(&price_date, 110.0)]).await;
+        setup_single_stock_account(100_000_000, 100.0, "2024-01-05", &[("2024-01-06", 110.0)])
+            .await;
     let uc = AccountPerformanceUseCase::new(
         account_svc,
         asset_svc,
         make_currency_service_with_no_rate(),
     );
-    let resp = uc.get_account_performance(&account_id, None).await.unwrap();
+    let resp = crate::core::today::reading_at(
+        day("2024-06-30"),
+        uc.get_account_performance(&account_id, None),
+    )
+    .await
+    .unwrap();
 
     let current = resp
         .yearly
         .iter()
-        .find(|p| p.year == i32::from(today.year()))
+        .find(|p| p.year == 2024)
         .expect("current year row");
     let cumulative = current
         .since_inception

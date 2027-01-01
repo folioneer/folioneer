@@ -9824,15 +9824,17 @@ async fn agt_105_an_agent_lists_a_pairs_rates_over_a_period() {
 // the window's own read, figures as text, never a second computation.
 #[tokio::test]
 async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
+    use crate::core::today::reading_at;
     use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
     use crate::use_cases::transaction::shared::figures_as_text;
 
+    let today = jiff::civil::date(2026, 12, 31);
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
     let granted = session(&bench.connections).await;
     let call = |tool: &'static str, arguments: Value| {
         let (tools, granted) = (&bench.tools, &granted);
-        async move { tools.call(granted, tool, &arguments).await }
+        async move { reading_at(today, tools.call(granted, tool, &arguments)).await }
     };
     let window = GlobalPerformanceUseCase::new(
         Arc::clone(&bench.accounts) as Arc<AccountService>,
@@ -9853,10 +9855,12 @@ async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
         .expect("read");
     let shown = figures_as_text(
         serde_json::to_value(
-            window
-                .get_global_performance(Some(&account_id), None)
-                .await
-                .expect("the window's read"),
+            reading_at(
+                today,
+                window.get_global_performance(Some(&account_id), None),
+            )
+            .await
+            .expect("the window's read"),
         )
         .expect("json"),
     );
@@ -9881,8 +9885,7 @@ async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
     let portfolio = call("get_performance", json!({})).await.expect("read");
     let whole = figures_as_text(
         serde_json::to_value(
-            window
-                .get_global_performance(None, None)
+            reading_at(today, window.get_global_performance(None, None))
                 .await
                 .expect("the window's read"),
         )
