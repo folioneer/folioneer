@@ -22,6 +22,7 @@ const show = (row: Partial<HoldingRowViewModel>, typedByHand = false) =>
         <tr>
           <HoldingPriceCell
             row={{ ...priced, ...row }}
+            foreignCurrency={null}
             isPriceRefreshBlocked={typedByHand}
             readOnly
           />

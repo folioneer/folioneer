@@ -512,6 +512,39 @@ describe("HoldingRow — FX rate staleness label (FXR-090)", () => {
   });
 });
 
+// #1600 — a line mixes two currencies when the asset's is not the account's.
+describe("HoldingRow — a figure in another currency than the account's", () => {
+  const unhinted = { ...baseRow, sourceLabel: null, staleness: null };
+  const figures = () =>
+    ["current-price", "current-value", "avg-price", "dividends-received"].map(
+      (figure) => document.querySelector(`#holding-${figure}-asset-1`)?.textContent,
+    );
+  const inAccount = (currency: string) =>
+    useAppStore.setState({ accounts: [{ id: "account-1", name: "Broker", currency }] } as never);
+
+  it("#1600 shows the currency of the price and of the value, and of them alone", () => {
+    inAccount("EUR");
+    renderInTable(unhinted);
+    expect(figures()).toEqual(["150.00 USD", "300.00 USD", "100.00", "0.00"]);
+  });
+
+  it("#1600 shows none in an account in the same currency", () => {
+    inAccount("USD");
+    renderInTable(unhinted);
+    expect(figures()).toEqual(["150.00", "300.00", "100.00", "0.00"]);
+  });
+
+  it("#1600 shows none beside a figure there is not", () => {
+    inAccount("EUR");
+    renderInTable({
+      ...unhinted,
+      currentPrice: { kind: "no_price_available" },
+      currentValue: "—",
+    });
+    expect(figures().slice(0, 2)).toEqual(["mkt.price_state.no_price_available", "—"]);
+  });
+});
+
 describe("HoldingRow — cash row (CSH-110 view transactions)", () => {
   beforeEach(() => {
     useAppStore.setState({ assets: [], accounts: [] });

@@ -8,10 +8,13 @@ import { WarningChip } from "@/ui/components/chip/WarningChip";
 import { formatIsoDayMonth } from "@/ui/format/date";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import { FIGURE_CELL } from "../shared/pinnedColumns";
+import { FigureCurrency } from "./FigureCurrency";
 import { HoverDetail } from "./HoverDetail";
 
 type HoldingPriceCellProps = {
   row: HoldingRowViewModel;
+  /** The asset's currency where it is not the account's, null otherwise. */
+  foreignCurrency: string | null;
   /** MKT-158 — the asset's price is typed by hand (`price_refresh_blocked`). */
   isPriceRefreshBlocked: boolean;
   /** Nothing is recorded here (an archived account, the demo): the edit-missing-ticker shortcut is hidden. */
@@ -22,7 +25,12 @@ type HoldingPriceCellProps = {
  * MKT-030 — the current price on one line, or why there is none (MKT-032). Its source and its
  * age are read on hover (MKT-140, MKT-142); what to watch comes before it.
  */
-export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: HoldingPriceCellProps) {
+export function HoldingPriceCell({
+  row,
+  foreignCurrency,
+  isPriceRefreshBlocked,
+  readOnly,
+}: HoldingPriceCellProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
@@ -87,7 +95,10 @@ export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: Holdi
         )}
         {row.currentPrice.kind === "present" ? (
           <HoverDetail id={`holding-price-source-${row.assetId}`} detail={sourceAndAge}>
-            <span>{row.currentPrice.formatted}</span>
+            <span>
+              {row.currentPrice.formatted}
+              <FigureCurrency currency={foreignCurrency} />
+            </span>
           </HoverDetail>
         ) : row.currentPrice.kind === "missing_ticker" && !readOnly ? (
           <LinkButton
