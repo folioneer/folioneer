@@ -751,6 +751,7 @@
     "column_quantity": "Quantity",
     "column_avg_price": "Avg. Price",
     "column_current_value": "Current Value",
+    "at_cost": "at cost",
     "column_weight_pct": "Weight %",
     "column_realized_pnl": "Realized P&L",
     "total_cost_basis": "Total Cost Basis",
@@ -849,7 +850,11 @@
     "lifetime_unavailable_zero_cost": "Lifetime performance can’t be computed: the opening balance of {{asset}} on {{date}} was recorded with a total cost of 0, so no starting capital is known. Edit that opening balance and enter its value on that date.",
     "lifetime_unavailable_zero_cost_in_account": "Lifetime performance can’t be computed: the opening balance of {{asset}} in {{account}} on {{date}} was recorded with a total cost of 0, so no starting capital is known. Edit that opening balance and enter its value on that date.",
     "lifetime_unavailable_no_invested_capital": "Lifetime performance can’t be computed: more money was taken out than was ever put in, so there is no invested capital to measure it against.",
-    "lifetime_unavailable_mark": "Can’t be computed — see the note above the table"
+    "lifetime_unavailable_mark": "Can’t be computed — see the note above the table",
+    "at_cost_note_one": "{{assets}} had no price at the end of some periods: it is counted there at its cost, so its gain or loss does not show.",
+    "at_cost_note_other": "{{assets}} had no price at the end of some periods: they are counted there at their cost, so their gains or losses do not show.",
+    "at_cost_mark_one": "{{assets}} is counted at its cost",
+    "at_cost_mark_other": "{{assets}} are counted at their cost"
   },
   "global_performance": {
     "title": "Global performance",

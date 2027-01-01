@@ -751,6 +751,7 @@
     "column_quantity": "Menge",
     "column_avg_price": "Ø-Kurs",
     "column_current_value": "Aktueller Wert",
+    "at_cost": "zum Einstand",
     "column_weight_pct": "Gewicht %",
     "column_realized_pnl": "Realisierter G/V",
     "total_cost_basis": "Gesamter Einstandswert",
@@ -849,7 +850,11 @@
     "lifetime_unavailable_zero_cost": "Die Performance seit Beginn kann nicht berechnet werden: Der Anfangsbestand von {{asset}} am {{date}} wurde mit Gesamtkosten von 0 erfasst, daher ist kein Startkapital bekannt. Bearbeiten Sie diesen Anfangsbestand und geben Sie seinen Wert an diesem Datum ein.",
     "lifetime_unavailable_zero_cost_in_account": "Die Performance seit Beginn kann nicht berechnet werden: Der Anfangsbestand von {{asset}} in {{account}} am {{date}} wurde mit Gesamtkosten von 0 erfasst, daher ist kein Startkapital bekannt. Bearbeiten Sie diesen Anfangsbestand und geben Sie seinen Wert an diesem Datum ein.",
     "lifetime_unavailable_no_invested_capital": "Die Performance seit Beginn kann nicht berechnet werden: Es wurde mehr Geld entnommen als je eingezahlt, daher gibt es kein investiertes Kapital als Bezug.",
-    "lifetime_unavailable_mark": "Nicht berechenbar — siehe den Hinweis über der Tabelle"
+    "lifetime_unavailable_mark": "Nicht berechenbar — siehe den Hinweis über der Tabelle",
+    "at_cost_note_one": "{{assets}} hatte am Ende einiger Zeiträume keinen Kurs: Die Position wird dort zum Einstand gezählt, ihr Gewinn oder Verlust ist daher nicht zu sehen.",
+    "at_cost_note_other": "{{assets}} hatten am Ende einiger Zeiträume keinen Kurs: Die Positionen werden dort zum Einstand gezählt, ihre Gewinne oder Verluste sind daher nicht zu sehen.",
+    "at_cost_mark_one": "{{assets}} wird zum Einstand gezählt",
+    "at_cost_mark_other": "{{assets}} werden zum Einstand gezählt"
   },
   "global_performance": {
     "title": "Gesamtperformance",

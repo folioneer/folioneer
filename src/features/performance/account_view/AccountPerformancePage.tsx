@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { AssetScopeSelect } from "../shared/AssetScopeSelect";
+import { AtCostNote } from "../shared/AtCostNote";
 import { LifetimeUnavailableNote } from "../shared/LifetimeUnavailableNote";
 import { AccountValueChart } from "../value_chart/AccountValueChart";
 import { AccountPerformanceTable } from "./AccountPerformanceTable";
@@ -185,6 +186,7 @@ export function AccountPerformancePage() {
               <AccountValueChart points={view.chartPoints} />
 
               <LifetimeUnavailableNote note={view.lifetimeNote} idPrefix="account-performance" />
+              <AtCostNote rows={view.rows} idPrefix="account-performance" />
 
               <AccountPerformanceTable
                 rows={view.rows}

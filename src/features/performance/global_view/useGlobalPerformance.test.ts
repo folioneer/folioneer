@@ -50,6 +50,7 @@ const makeYearRow = (overrides: Partial<PerformancePeriod> = {}): PerformancePer
   year_to_date: null,
   since_inception: { gain: 500_000_000, pct: 5_000_000 },
   since_inception_explained: false,
+  at_cost: [],
   annualized_yield: { gain: 500_000_000, pct: 5_000_000 },
   ...overrides,
 });

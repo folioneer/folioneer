@@ -46,6 +46,7 @@ const makeYearRow = (overrides: Partial<PerformancePeriod> = {}): PerformancePer
   year_to_date: null, // always null for year rows (PRF-037)
   since_inception: makeMetric({ gain: 2_000_000_000, pct: 20_000_000 }),
   since_inception_explained: false,
+  at_cost: [],
   annualized_yield: makeMetric({ gain: 2_000_000_000, pct: 10_000_000 }),
   ...overrides,
 });
@@ -59,6 +60,7 @@ const makeMonthRow = (overrides: Partial<PerformancePeriod> = {}): PerformancePe
   year_to_date: makeMetric({ gain: 350_000_000, pct: 3_500_000 }),
   since_inception: makeMetric({ gain: 2_000_000_000, pct: 20_000_000 }),
   since_inception_explained: false,
+  at_cost: [],
   annualized_yield: null, // year-row concept only
   ...overrides,
 });

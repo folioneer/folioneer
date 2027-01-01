@@ -64,6 +64,9 @@ pub struct PerformancePeriod {
     /// percentage yet, unless an opening balance at a total cost of 0 that day explains it
     /// (PRF-089).
     pub since_inception_explained: bool,
+    /// The names of the assets `end_value` counts at their cost for want of a recorded price, in
+    /// their order; empty when each holding has one (PRF-028).
+    pub at_cost: Vec<String>,
     /// Annualized cumulative since-inception return (CAGR) — populated only for
     /// year rows; None for month rows. `pct` is the annualized rate; `gain`
     /// reuses the cumulative since-inception gain. None when the since-inception

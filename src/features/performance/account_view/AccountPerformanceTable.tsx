@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { AtCostMark } from "../shared/AtCostMark";
 import type { PeriodRowViewModel } from "../shared/presenter";
 
 interface AccountPerformanceTableProps {
@@ -155,7 +156,12 @@ export function AccountPerformanceTable({
               >
                 {row.pnl.formatted}
               </td>
-              <td className="m3-td text-right font-medium">{row.endValueFormatted}</td>
+              <td className="m3-td text-right font-medium">
+                <span className="inline-flex items-center gap-1">
+                  <AtCostMark id={`${idPrefix}-at-cost-${row.rowKey}`} names={row.atCost} />
+                  {row.endValueFormatted}
+                </span>
+              </td>
               <td
                 data-testid={`${idPrefix}-pop-value-${row.rowKey}`}
                 className={`m3-td text-right ${row.periodOverPeriod.colorClass}`}

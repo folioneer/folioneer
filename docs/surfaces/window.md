@@ -55,7 +55,7 @@ journals offering neither edit nor deletion. No form offers an archived account.
 For an account an AI agent created, the header ends with a line that names the agent and the
 time its session started; the owner's accounts have none.
 
-- Mocks: #1600 `1600/` (a holding in another currency), #1380 `1380/` (who created the account), #1223 `1223/` (an archived account), #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
+- Mocks: #1601 `1601/` (a holding with no price), #1600 `1600/` (a holding in another currency), #1380 `1380/` (who created the account), #1223 `1223/` (an archived account), #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
   (the row's fraction action), #1528 `1528/` (the rows, their list of actions, the prices window), #864 `864/` (of this mock, only the header's Global Value), #734 `734/` (the header), #551 `551/` (a removal on the row),
   #529 `529/` (a split the provider reports), #515 `515/` (a holding's lots).
 - Rules: ACD-010 to ACD-012, ACD-034 to ACD-042, ACD-047 to ACD-052, ACD-059; DIV-013; FEE-074 to FEE-076; MKT-070, MKT-140, MKT-142, MKT-158, MKT-190, MKT-207, MKT-222, MKT-231, MKT-235; AGT-069.
@@ -98,17 +98,18 @@ time its session started; the owner's accounts have none.
 
 ## account-performance-past-year
 
-- Mocks: none yet.
+- Mocks: #1601 `1601/` (a holding with no price, counted at its cost).
 - An archived account's page opens on the year of its latest transaction, where its rows end;
   empty, it offers no transaction to add, nor does the portfolio's page with that account chosen.
-- Rules: PRF-010 to PRF-016, PRF-036 to PRF-053, PRF-060, PRF-072 to PRF-075, PRF-088.
+- Rules: PRF-010 to PRF-016, PRF-028, PRF-036 to PRF-053, PRF-060, PRF-072 to PRF-075, PRF-088.
 
 ## global-performance
 
 No E2E screenshot yet: the performance of the whole portfolio, or of a chosen account or asset.
 
-- Mocks: #1407 `1407/` (the selectors on a choice without data).
-- Rules: GPF-010, GPF-011, GPF-014 to GPF-016.
+- Mocks: #1601 `1601/` (a holding with no price, counted at its cost), #1407 `1407/` (the
+  selectors on a choice without data).
+- Rules: PRF-028, GPF-010, GPF-011, GPF-014 to GPF-016.
 
 ## account-import-pick-file
 

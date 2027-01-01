@@ -6126,6 +6126,11 @@ since_inception: PerformanceMetric | null;
  */
 since_inception_explained: boolean; 
 /**
+ * The names of the assets `end_value` counts at their cost for want of a recorded price, in
+ * their order; empty when each holding has one (PRF-028).
+ */
+at_cost: string[]; 
+/**
  * Annualized cumulative since-inception return (CAGR) — populated only for
  * year rows; None for month rows. `pct` is the annualized rate; `gain`
  * reuses the cumulative since-inception gain. None when the since-inception

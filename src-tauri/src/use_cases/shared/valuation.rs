@@ -25,6 +25,9 @@ pub(crate) use average_invested::*;
 /// One asset's position, its value and its performance (PRF-022, PRF-082, PRF-083).
 mod position;
 pub(crate) use position::*;
+/// The holdings a value counts at their cost (PRF-028).
+mod at_cost;
+pub(crate) use at_cost::*;
 /// The rates a period's valuation needs (FXR-035, FXR-038, FXR-042).
 mod rates;
 pub(crate) use rates::*;
@@ -58,6 +61,7 @@ pub(crate) const PERCENT_SCALE: i128 = 100_000_000;
 /// Non-cash asset metadata plus its full recorded price history, preloaded once
 /// per asset so the per-period valuation loop never re-queries the asset context.
 pub(crate) struct PricedAsset {
+    pub(crate) name: String,
     pub(crate) currency: String,
     pub(crate) class: AssetClass,
     /// Recorded prices sorted ascending by date (PRF-022 carry-forward lookup).
@@ -117,6 +121,7 @@ pub(crate) async fn load_priced_assets(
             priced_assets.insert(
                 transaction.asset_id.clone(),
                 PricedAsset {
+                    name: asset.name,
                     currency: asset.currency,
                     class: asset.class,
                     prices: Vec::new(),
@@ -137,6 +142,7 @@ pub(crate) async fn load_priced_assets(
         priced_assets.insert(
             transaction.asset_id.clone(),
             PricedAsset {
+                name: asset.name,
                 currency: asset.currency,
                 class: asset.class,
                 prices,

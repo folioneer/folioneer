@@ -8,6 +8,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) =>
       vars?.year === undefined ? key : `${key}(${vars.year})`,
+    i18n: { language: "en" },
   }),
 }));
 
@@ -24,6 +25,7 @@ const basePeriod: PerformancePeriod = {
   year_to_date: null,
   since_inception: { gain: 400_000_000, pct: 20_000_000 },
   since_inception_explained: false,
+  at_cost: [],
   annualized_yield: { gain: 400_000_000, pct: 5_000_000 },
 };
 
@@ -47,6 +49,18 @@ describe("AccountPerformanceTable", () => {
         cell.querySelector("[title='account_performance.lifetime_unavailable_mark']"),
       ).not.toBeNull();
     }
+  });
+
+  // PRF-S13, PRF-S14 — the period that counts a holding at its cost, and no other.
+  it("#1601 marks the end value of a period that counts a holding at its cost", () => {
+    const rows = [
+      presentPeriodRow({ ...basePeriod, year: 2026 }),
+      presentPeriodRow({ ...basePeriod, at_cost: ["Beta Fund"] }),
+    ];
+    render(<AccountPerformanceTable rows={rows} showYtd={false} showAnnualized />);
+    const marked = (year: number) =>
+      document.querySelector(`#account-performance-at-cost-${year}`) !== null;
+    expect([marked(2026), marked(2025)]).toEqual([false, true]);
   });
 
   // PRF-S11, PRF-089 — on the first day the percentage is absent with no cause: a bare "—".
@@ -83,6 +97,7 @@ describe("AccountPerformanceTable", () => {
       year_to_date: null,
       since_inception: { gain: 250_000_000, pct: 25_000_000 },
       since_inception_explained: false,
+      at_cost: [],
       annualized_yield: null,
     });
     render(

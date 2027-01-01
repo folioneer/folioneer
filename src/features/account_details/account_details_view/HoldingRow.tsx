@@ -136,7 +136,14 @@ export function HoldingRow({
       />
       {/* MKT-143 — Current value = current price × quantity (asset currency) */}
       <td id={`holding-current-value-${row.assetId}`} className={FIGURE_CELL}>
-        {row.currentValue}
+        {row.currentValue !== DASH && row.currentPrice.kind !== "present" ? (
+          /* PRF-022A — no price: the value is the cost */
+          <span className="text-m3-on-surface-variant">
+            {row.currentValue} <span className="text-xs">{t("account_details.at_cost")}</span>
+          </span>
+        ) : (
+          row.currentValue
+        )}
         {row.currentValue !== DASH && <FigureCurrency currency={foreignCurrency} />}
       </td>
       {/* ACD-052 — Weight % of the account's Global Value */}
