@@ -8,10 +8,10 @@ interface AccountHolderFilterProps {
   onChoose: (holder: string | null) => void;
 }
 
-/** ACC-051 (#769, the validated mock) — show one holder's accounts. */
+/** ACC-051 (#769, the validated mock) — show one holder's accounts, from two holders on (#1550). */
 export function AccountHolderFilter({ holders, holder, onChoose }: AccountHolderFilterProps) {
   const { t } = useTranslation();
-  if (holders.length === 0 && holder === null) return null;
+  if (holders.length < 2 && holder === null) return null;
   return (
     <div id="account-holder-filter" className="mb-3 flex items-center gap-2 px-2">
       <span className="text-sm text-m3-on-surface-variant">{t("account.filter_holder")}</span>

@@ -87,7 +87,7 @@ describe("AccountTable — the user's order (ACC-007)", () => {
     gateway.listProfiles.mockResolvedValue({ status: "error", error: { code: "DatabaseError" } });
     gateway.getAccountSummaries.mockResolvedValue({
       status: "ok",
-      data: { summaries, holders: ["Ana"], total: null, outdated_prices: [] },
+      data: { summaries, holders: ["Ana", "Marc"], total: null, outdated_prices: [] },
     });
   });
   afterEach(() => {
