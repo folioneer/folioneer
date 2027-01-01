@@ -3,6 +3,7 @@ import type { AccountDetailsResponse, HoldingDetail, PriceFetchFailure } from "@
 import { accountMutationErrorToI18n } from "@/features/accounts/shared/presenter";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
+import { useFigures } from "@/lib/useFigures";
 import { useToday } from "@/lib/useToday";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway, useCachedAssets } from "../gateway";
@@ -123,7 +124,7 @@ export function useAccountDetails(accountId: string): UseAccountDetailsResult {
 
   // ACD-051 / CSH-092 — group active holdings by asset class: cash first, then Stocks, then
   // every other class; the sort is stable, so each group keeps the core's order (ACD-033).
-  const holdings = useMemo<HoldingRowViewModel[]>(() => {
+  const holdings = useFigures<HoldingRowViewModel[]>(() => {
     if (!data) return [];
     const classById = new Map(assets.map((a) => [a.id, a.class]));
     const groupRank = (row: HoldingRowViewModel): number => {
@@ -138,12 +139,12 @@ export function useAccountDetails(accountId: string): UseAccountDetailsResult {
       .sort((a, b) => groupRank(a) - groupRank(b));
   }, [data, assets, fetchFailures, today]);
 
-  const closedHoldings = useMemo<ClosedHoldingRowViewModel[]>(
+  const closedHoldings = useFigures<ClosedHoldingRowViewModel[]>(
     () => (data ? data.closed_holdings.map(toClosedHoldingRow) : []),
     [data],
   );
 
-  const summary = useMemo<AccountSummaryViewModel | null>(
+  const summary = useFigures<AccountSummaryViewModel | null>(
     () => (data ? toAccountSummary(data) : null),
     [data],
   );

@@ -1,4 +1,5 @@
 import { isCashAsset } from "./cashAsset";
+import { displayLocale } from "./displayLocale";
 
 /**
  * Micro-unit conversion utilities (ADR-001, TRX-024).
@@ -54,20 +55,12 @@ export function microToFieldDecimal(micros: number): string {
   return `${whole}.${decimals.padEnd(3, "0")}`;
 }
 
-// Follows the display language: set from the i18n config at start-up and on every change
-// of language — tests may override via setDisplayLocale("en").
-let _displayLocale = "fr";
-
-export function setDisplayLocale(locale: string): void {
-  _displayLocale = locale;
-}
-
 /** The languages that write a decimal comma (NUM-001). */
 const COMMA_LANGUAGES = ["fr", "de"];
 
 /** NUM-001 — the decimal separator of the display language: a comma in French and German, a dot otherwise. */
 function decimalSeparator(): "," | "." {
-  const language = _displayLocale.toLowerCase().split("-")[0] ?? "";
+  const language = displayLocale().toLowerCase().split("-")[0] ?? "";
   return COMMA_LANGUAGES.includes(language) ? "," : ".";
 }
 
@@ -89,7 +82,7 @@ const NO_NUMBER = "'";
  * with a dot, the form in which every figure travels.
  */
 export function typedToDecimal(typed: string): string {
-  const language = _displayLocale.toLowerCase().split("-")[0] ?? "";
+  const language = displayLocale().toLowerCase().split("-")[0] ?? "";
   const group = GROUP_MARK[language];
   if (group === undefined) return typed;
   const grouped = new RegExp(`^\\d{1,3}(?:${group}\\d{3})+(?:,\\d*)?$`);
@@ -125,7 +118,7 @@ export function decimalToNumber(decimal: string): number {
  * e.g. 1_500_000 → "1,500" (fr) or "1.500" (en) with 3 decimal places
  */
 export function microToFormatted(micros: number, decimals = 3): string {
-  return new Intl.NumberFormat(_displayLocale, {
+  return new Intl.NumberFormat(displayLocale(), {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(micros / MICRO);
@@ -136,7 +129,7 @@ export function microToFormatted(micros: number, decimals = 3): string {
  * e.g. 45_000_000 → "45.00", 50_125_000 → "50.125"
  */
 export function microToFormattedAmount(micros: number): string {
-  return new Intl.NumberFormat(_displayLocale, {
+  return new Intl.NumberFormat(displayLocale(), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
   }).format(micros / MICRO);
@@ -147,7 +140,7 @@ export function microToFormattedAmount(micros: number): string {
  * 20_000_000 → "20", 1_500_000 → "1.5" (en) / "1,5" (fr), 100_000 → "0.1".
  */
 export function microToFormattedFactor(factorMicros: number): string {
-  return new Intl.NumberFormat(_displayLocale, {
+  return new Intl.NumberFormat(displayLocale(), {
     maximumFractionDigits: 6,
   }).format(factorMicros / MICRO);
 }
@@ -160,7 +153,7 @@ export function microToFormattedFactor(factorMicros: number): string {
  */
 export function microToFormattedRate(rateMicros: number): string {
   const shown = Math.abs(rateMicros) < 100 ? rateMicros : Math.trunc(rateMicros / 100) * 100;
-  return new Intl.NumberFormat(_displayLocale, { maximumFractionDigits: 6 }).format(shown / MICRO);
+  return new Intl.NumberFormat(displayLocale(), { maximumFractionDigits: 6 }).format(shown / MICRO);
 }
 
 /**
@@ -180,7 +173,7 @@ export function microToFormattedPrice(micros: number): string {
  * e.g. 2_000_000 → "2", 1_500_000 → "1.5", 1_250_000 → "1.25"
  */
 export function microToFormattedQuantity(micros: number): string {
-  return new Intl.NumberFormat(_displayLocale, {
+  return new Intl.NumberFormat(displayLocale(), {
     minimumFractionDigits: 0,
     maximumFractionDigits: 6,
   }).format(micros / MICRO);
@@ -284,7 +277,7 @@ export function quantityToFieldDecimal(quantity: string): string {
  * default ("2" → "2", "1.5" → "1.5"), or with at least `minimumDecimals` in a journal row.
  */
 export function formatQuantity(quantity: string, minimumDecimals = 0): string {
-  return new Intl.NumberFormat(_displayLocale, {
+  return new Intl.NumberFormat(displayLocale(), {
     minimumFractionDigits: minimumDecimals,
     maximumFractionDigits: QUANTITY_DECIMALS,
   }).format(quantity as Intl.StringNumericLiteral);

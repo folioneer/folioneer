@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CurrencyError, CurrencyRateSource } from "@/bindings";
-import { setDisplayLocale } from "@/lib/microUnits";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import {
   currencyErrorField,
   currencyErrorToI18n,

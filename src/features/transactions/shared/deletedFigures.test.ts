@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction, TransactionType } from "@/bindings";
-import { setDisplayLocale } from "@/lib/microUnits";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { deletedFigures } from "./deletedFigures";
 
 const of = (transaction_type: TransactionType, over: Partial<Transaction> = {}) =>

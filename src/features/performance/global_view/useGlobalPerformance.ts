@@ -4,6 +4,7 @@ import type { AccountPerformanceResponse } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { getGlobalPerfViewMode, setGlobalPerfViewMode } from "@/lib/perfViewModeStorage";
 import { useAppStore } from "@/lib/store";
+import { useFigures } from "@/lib/useFigures";
 import { useToday } from "@/lib/useToday";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { globalPerformanceGateway } from "../gateway";
@@ -190,12 +191,12 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
   }, [data, viewMode, selectedYear]);
 
   const today = useToday();
-  const rows = useMemo<PeriodRowViewModel[]>(
+  const rows = useFigures<PeriodRowViewModel[]>(
     () => activePeriods.map((period) => presentPeriodRow(period, today)),
     [activePeriods, today],
   );
 
-  const chartPoints = useMemo<ValueChartPoint[]>(
+  const chartPoints = useFigures<ValueChartPoint[]>(
     () => presentValueChartSeries(activePeriods),
     [activePeriods],
   );

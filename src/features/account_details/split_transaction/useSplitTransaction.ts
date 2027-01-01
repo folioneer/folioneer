@@ -11,6 +11,7 @@ import {
   microToFieldDecimal,
   microToFormattedPrice,
 } from "@/lib/microUnits";
+import { useFigures } from "@/lib/useFigures";
 import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
@@ -139,7 +140,7 @@ export function useSplitTransaction({
 
   // SPL-061 — read-only preview of the rescaled position, as the core returns it.
   const position = check.data?.position ?? null;
-  const preview = useMemo<SplitPreview | null>(
+  const preview = useFigures<SplitPreview | null>(
     () =>
       position === null
         ? null

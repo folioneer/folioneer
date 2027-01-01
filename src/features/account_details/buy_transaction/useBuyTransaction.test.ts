@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransactionDraft } from "@/bindings";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { logger } from "@/lib/logger";
-import { setDisplayLocale } from "@/lib/microUnits";
 import { useBuyTransaction } from "./useBuyTransaction";
 
 const AUTO_RECORD_PRICE_KEY = "auto_record_price";
@@ -120,6 +120,19 @@ describe("useBuyTransaction", () => {
     });
     const { result } = renderHook(() => useBuyTransaction(BASE_PROPS));
     await waitFor(() => expect(result.current.averageCostAsOfDate).not.toBeNull());
+  });
+
+  // NUM-002 — a figure already shown follows a change of language at once.
+  it("#1552 writes the average cost in the new language at once", async () => {
+    mockGetSnapshot.mockResolvedValue({
+      status: "ok",
+      data: { quantity: "2", average_price: 1_500_000_000 },
+    });
+    const { result, rerender } = renderHook(() => useBuyTransaction(BASE_PROPS));
+    await waitFor(() => expect(result.current.averageCostAsOfDate).toBe("1,500.000"));
+    act(() => setDisplayLocale("de"));
+    rerender();
+    expect(result.current.averageCostAsOfDate).toBe("1.500,000");
   });
 
   // TDI-021 — average cost is hidden when nothing is held as of the date.

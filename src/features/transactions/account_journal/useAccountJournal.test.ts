@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, AccountJournal, Asset, Transaction } from "@/bindings";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { microToFormatted } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
 import { useAccountJournal } from "./useAccountJournal";
@@ -423,5 +424,21 @@ describe("useAccountJournal", () => {
     const { result } = renderHook(() => useAccountJournal());
     await act(async () => {});
     expect(result.current.error).toEqual({ key: "error.Unknown" });
+  });
+
+  // NUM-002 — a figure already shown follows a change of language at once.
+  it("#1552 writes the figures shown in the new language at once", async () => {
+    mockGetJournal.mockResolvedValue({
+      status: "ok",
+      data: { ...JOURNAL, rows: [{ ...JOURNAL.rows[0], cash_balance: 1_500 * MICRO }] },
+    });
+    const { result, rerender } = renderHook(() => useAccountJournal());
+    await act(async () => {});
+    const shown = () => result.current.filteredSortedRows[0]?.balance;
+    expect(shown()).toEqual("1\u202f500,000");
+    act(() => setDisplayLocale("de"));
+    rerender();
+    expect(shown()).toEqual("1.500,000");
+    act(() => setDisplayLocale("fr"));
   });
 });

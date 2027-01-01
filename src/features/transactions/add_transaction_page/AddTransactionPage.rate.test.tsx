@@ -1,7 +1,7 @@
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, Asset, TransactionDraft } from "@/bindings";
-import { setDisplayLocale } from "@/lib/microUnits";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { useAppStore } from "@/lib/store";
 import { AddTransactionPage } from "./AddTransactionPage";
 

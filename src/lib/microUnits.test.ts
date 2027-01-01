@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { setDisplayLocale } from "./displayLocale";
 import {
   addQuantities,
   compareQuantities,
@@ -16,7 +17,6 @@ import {
   microToFormattedRate,
   quantityCost,
   quantityToFieldDecimal,
-  setDisplayLocale,
   subtractQuantities,
   typedToDecimal,
 } from "./microUnits";

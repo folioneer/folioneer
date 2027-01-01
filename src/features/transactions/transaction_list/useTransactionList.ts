@@ -5,6 +5,7 @@ import type { JournalOperation, Transaction } from "@/bindings";
 import { accountMutationErrorToI18n } from "@/features/accounts/shared/presenter";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
+import { useFigures } from "@/lib/useFigures";
 import { sortedByName } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
@@ -229,7 +230,7 @@ export function useTransactionList() {
     }
   }, [selectedAccountId, selectedAssetId, sortDirection, fetchTransactions]);
 
-  const rows = useMemo<TransactionRowViewModel[]>(() => {
+  const rows = useFigures<TransactionRowViewModel[]>(() => {
     return transactions.map((tx) => {
       const asset = assets.find((a) => a.id === tx.asset_id);
       const account = accounts.find((a) => a.id === tx.account_id);

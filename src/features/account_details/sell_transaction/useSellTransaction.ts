@@ -92,20 +92,16 @@ export function useSellTransaction({
   // TDI-020 — average cost as of the entered sell date (or today). Hidden when
   // nothing is held as of that date (TDI-021).
   const { snapshot } = useHoldingSnapshotAsOf(accountId, assetId, formData.date);
-  const averageCostAsOfDate = useMemo(
-    () =>
-      snapshot && isPositiveQuantity(snapshot.quantity)
-        ? microToFormatted(snapshot.average_price)
-        : null,
-    [snapshot],
-  );
+  const averageCostAsOfDate =
+    snapshot && isPositiveQuantity(snapshot.quantity)
+      ? microToFormatted(snapshot.average_price)
+      : null;
 
   // TDI-030/031 — the gain the typed sale would realize is the core's: the draft check
   // returns it, or none when it cannot be computed.
-  const potentialPnl = useMemo(() => {
-    const pnlMicro = preview?.realized_pnl ?? null;
-    return pnlMicro === null ? null : { formatted: microToFormatted(pnlMicro), raw: pnlMicro };
-  }, [preview]);
+  const pnlMicro = preview?.realized_pnl ?? null;
+  const potentialPnl =
+    pnlMicro === null ? null : { formatted: microToFormatted(pnlMicro), raw: pnlMicro };
 
   const handleChange = useCallback(
     (field: keyof TransactionFormData, value: string) => {
