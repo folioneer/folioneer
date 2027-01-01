@@ -662,6 +662,18 @@ describe("HoldingRow — its first cells", () => {
     expect(document.querySelector("tr > td:nth-child(3)")).not.toHaveClass("sticky");
   });
 
+  // ACD-052B — cells in the table's order: actions, asset, quantity, avg. price, realized,
+  // price, current value.
+  it.each(["2,368.50", "0.00"])(
+    "#1626 shows the cash, %s, under Current value and nothing under Quantity",
+    (cash) => {
+      renderInTable({ ...baseRow, isCash: true, quantity: cash });
+      const cells = document.querySelectorAll("td");
+      expect(cells[2]).toBeEmptyDOMElement();
+      expect(cells[6]).toHaveTextContent(cash);
+    },
+  );
+
   it("TODO-001 pins the cash line's actions and asset cells", () => {
     renderInTable({ ...baseRow, isCash: true, assetName: "Cash", assetReference: "EUR" });
     const actionsCell = document.querySelector("tr > td:first-child");
