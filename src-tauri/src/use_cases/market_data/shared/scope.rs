@@ -2,7 +2,7 @@
 //! `scheduled_fetch` so the MKT-116 (system cash) / MKT-151 (refresh-locked)
 //! exclusions are defined once. An in-app fetch keeps apart the assets with no
 //! symbol (`build_fetch_scope`, MKT-114); the scheduled run leaves them out
-//! (`build_scope`).
+//! (`build_scope`). An archived asset an account holds is priced as any other (AST-044).
 
 use crate::context::account::{AccountError, AccountService};
 use crate::context::asset::{

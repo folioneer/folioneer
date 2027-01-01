@@ -100,6 +100,34 @@ impl Portfolio {
             .expect("opening balance");
     }
 
+    /// `units` of the asset bought at `price` each, in whole units, with the money paid in for
+    /// it the same day.
+    pub async fn bought(&self, account: &str, asset: &str, date: &str, units: i64, price: i64) {
+        let date = EntryDate::on_the_day(date.parse().expect("a date written YYYY-MM-DD"));
+        let paid = units * price * 1_000_000;
+        self.services
+            .account_service
+            .record_deposit(account, date, paid, None)
+            .await
+            .expect("deposit");
+        self.trade()
+            .buy_holding(
+                account,
+                TradeFigures {
+                    asset_id: asset.into(),
+                    date,
+                    quantity: from_surface(units * 1_000_000),
+                    unit_price: price * 1_000_000,
+                    exchange_rate: Some(1_000_000),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
+            )
+            .await
+            .expect("purchase");
+    }
+
     /// `units` of the asset sold at `price` each, in whole units.
     pub async fn sold(&self, account: &str, asset: &str, date: &str, units: i64, price: i64) {
         self.trade()

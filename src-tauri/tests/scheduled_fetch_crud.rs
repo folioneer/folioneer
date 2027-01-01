@@ -475,6 +475,25 @@ async fn spf_041_a_sweep_counts_its_updated_and_its_skipped_assets() {
     );
 }
 
+#[tokio::test]
+async fn ast_s13_an_asset_bought_while_archived_gets_the_price_of_the_evening() {
+    let download = Download::of_nothing(Provider::answering(&[("ARDENT", Closes::One)])).await;
+    let p = &download.portfolio;
+    let assets = &p.services.asset_service;
+    assets.seed_cash_asset("USD").await.expect("the cash line");
+    let account = p.account("Broker", "USD").await;
+    let ardent = p.stock("ARDENT", "USD").await;
+    assets.archive_asset(&ardent).await.expect("archived");
+    p.bought(&account, &ardent, "2026-06-01", 10, 50).await;
+    assert_eq!(
+        download.run().await,
+        (ScheduledFetchOutcome::Succeeded, 1, 0)
+    );
+    let price = assets.get_latest_price(&ardent).await.expect("a read");
+    let price = price.expect("the evening's price");
+    assert_eq!((price.date, price.price), (day(TODAY), 100_000_000));
+}
+
 // SPF-032A/B (owner, 2026-11-22, #917) — a known symbol served no close counts nothing while its
 // latest price is under 7 days old (a weekend, a holiday) or cannot be read; from 7 days, or
 // with no price at all, the provider has stopped quoting it: skipped, its reason no data.
