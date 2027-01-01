@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CurrencyRate } from "@/bindings";
-import { setDisplayLocale } from "@/lib/microUnits";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { useRecordRate } from "./useRecordRate";
 
 const { mockRecord, mockUpdate } = vi.hoisted(() => ({

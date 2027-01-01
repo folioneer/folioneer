@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeeFrequency } from "@/bindings";
-import { setDisplayLocale } from "@/lib/microUnits";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { PeriodFeeRateHint } from "./PeriodFeeRateHint";
 import type { PeriodFeeRateReading } from "./usePeriodFeeRate";
 

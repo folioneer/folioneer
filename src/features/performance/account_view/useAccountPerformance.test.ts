@@ -7,6 +7,7 @@ import type {
   HoldingDetail,
   PerformancePeriod,
 } from "@/bindings";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { useAppStore } from "@/lib/store";
 import { formatEndValue } from "../shared/presenter";
 
@@ -450,5 +451,25 @@ describe("useAccountPerformance — asset scope", () => {
     });
 
     expect(result.current.isLoading).toBe(true);
+  });
+
+  // NUM-002 — a figure already shown follows a change of language at once.
+  it("#1552 writes the figures shown in the new language at once", async () => {
+    vi.mocked(gateway.accountPerformanceGateway.getAccountPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse({ yearly: [makeYearRow({ end_value: 1_500_000_000 })] }),
+    });
+    const { result, rerender } = renderHook(() => useAccountPerformance("account-1"));
+    await act(async () => {});
+    act(() => result.current.setViewMode("year"));
+    const shown = () => [
+      result.current.rows[0]?.endValueFormatted,
+      result.current.chartPoints.at(-1)?.valueFormatted,
+    ];
+    expect(shown()).toEqual(["1\u202f500,00", "1\u202f500,00"]);
+    act(() => setDisplayLocale("de"));
+    rerender();
+    expect(shown()).toEqual(["1.500,00", "1.500,00"]);
+    act(() => setDisplayLocale("fr"));
   });
 });

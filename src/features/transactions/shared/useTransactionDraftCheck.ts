@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import type {
   DraftKind,
   TransactionDraft,
@@ -7,6 +7,7 @@ import type {
 } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { decimalToMicro, decimalToQuantity } from "@/lib/microUnits";
+import { useFigures } from "@/lib/useFigures";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { transactionGateway } from "../gateway";
@@ -64,7 +65,7 @@ export function useTransactionDraftCheck(draft: TransactionDraft | null): Transa
     [],
   );
   const answer = useLatestCheck(draft, transactionGateway.validateTransactionDraft, logFailure);
-  return useMemo(
+  return useFigures(
     () => ({
       preview: answer.data,
       problem: answer.error,

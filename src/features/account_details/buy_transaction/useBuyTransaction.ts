@@ -74,13 +74,10 @@ export function useBuyTransaction({
   // TDI-020 — average cost as of the entered trade date (or today). Hidden when
   // nothing is held as of that date (TDI-021).
   const { snapshot } = useHoldingSnapshotAsOf(accountId, assetId, formData.date);
-  const averageCostAsOfDate = useMemo(
-    () =>
-      snapshot && isPositiveQuantity(snapshot.quantity)
-        ? microToFormatted(snapshot.average_price)
-        : null,
-    [snapshot],
-  );
+  const averageCostAsOfDate =
+    snapshot && isPositiveQuantity(snapshot.quantity)
+      ? microToFormatted(snapshot.average_price)
+      : null;
 
   const handleChange = useCallback(
     (field: keyof TransactionFormData, value: string) => {

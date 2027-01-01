@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setDisplayLocale } from "@/lib/microUnits";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { CalcField } from "./CalcField";
 
 /** Controlled wrapper mirroring how a form hook owns the field value. */

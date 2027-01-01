@@ -1,6 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { setDisplayLocale } from "@/lib/microUnits";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import type { LanguageChoice } from "./languageChoices";
 import commonDe from "./locales/de/common.json";
 import commonEn from "./locales/en/common.json";

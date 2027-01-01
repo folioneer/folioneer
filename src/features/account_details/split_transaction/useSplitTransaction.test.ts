@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { logger } from "@/lib/logger";
 import { todayIso } from "@/ui/format/date";
 import { useSplitTransaction } from "./useSplitTransaction";
@@ -151,6 +152,30 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
     expect(result.current.preview?.oldQuantity).toContain("7");
     expect(result.current.priceInput).toBe("66.666667");
     expect(result.current.isFormValid).toBe(true);
+  });
+
+  // NUM-002 — a figure already shown follows a change of language at once.
+  it("#1552 writes the preview in the new language at once", async () => {
+    mockValidateStockSplitDraft.mockResolvedValue(
+      answer({
+        factor: 1_500_000,
+        position: {
+          old_quantity: "7",
+          old_average_price: 33_000_000,
+          new_quantity: "10.5",
+          new_average_price: 22_000_000,
+        },
+        price_after_split: 66_000_000,
+      }),
+    );
+    setDisplayLocale("en");
+    const { result, rerender } = renderHook(() => useSplitTransaction(BASE_PROPS));
+    act(() => result.current.handleChange("ratioNew", "3"));
+    act(() => result.current.handleChange("ratioOld", "2"));
+    await waitFor(() => expect(result.current.preview?.newQuantity).toBe("10.5"));
+    act(() => setDisplayLocale("fr"));
+    rerender();
+    expect(result.current.preview?.newQuantity).toBe("10,5");
   });
 
   // SPL-061 — a ratio part that is not a whole number is sent as not typed yet.

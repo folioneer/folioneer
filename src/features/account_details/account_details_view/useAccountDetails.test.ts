@@ -9,6 +9,7 @@ import type {
   PriceFetchFailuresError,
   Result,
 } from "@/bindings";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { useAccountDetails } from "./useAccountDetails";
@@ -665,5 +666,29 @@ describe("useAccountDetails — the demo (DEM-017)", () => {
       key: "currency.rate_staleness_days_old",
       params: { days: 2 },
     });
+  });
+
+  // NUM-002 — a figure already shown follows a change of language at once.
+  it("#1552 writes the figures shown in the new language at once", async () => {
+    mockGetAccountDetails.mockResolvedValue({
+      status: "ok",
+      data: makeResponse({
+        holdings: [makeHolding({ current_value: 1_500_000_000 })],
+        closed_holdings: [makeClosedHolding({ realized_pnl: 2_500_000_000 })],
+        total_global_value: 3_500_000_000,
+      }),
+    });
+    const { result, rerender } = renderHook(() => useAccountDetails("account-1"));
+    await act(async () => {});
+    const shown = () => [
+      result.current.holdings[0]?.currentValue,
+      result.current.closedHoldings[0]?.realizedPnl,
+      result.current.summary?.totalGlobalValue,
+    ];
+    expect(shown()).toEqual(["1\u202f500,00", "2\u202f500,00", "3\u202f500,00"]);
+    act(() => setDisplayLocale("de"));
+    rerender();
+    expect(shown()).toEqual(["1.500,00", "2.500,00", "3.500,00"]);
+    act(() => setDisplayLocale("fr"));
   });
 });

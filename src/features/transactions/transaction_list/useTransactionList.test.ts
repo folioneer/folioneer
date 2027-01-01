@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, Asset } from "@/bindings";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { useAppStore } from "@/lib/store";
 import { useTransactionList } from "./useTransactionList";
 
@@ -419,5 +420,21 @@ describe("useTransactionList", () => {
     });
 
     expect(mockGetTransactions).toHaveBeenCalledTimes(1);
+  });
+
+  // NUM-002 — a figure already shown follows a change of language at once.
+  it("#1552 writes the figures shown in the new language at once", async () => {
+    mockGetTransactions.mockResolvedValue({
+      status: "ok",
+      data: [{ ...makeTx("tx-1", "2024-01-01"), total_amount: 1_500 * MICRO }],
+    });
+    const { result, rerender } = renderHook(() => useTransactionList());
+    await act(async () => {});
+    const shown = () => result.current.sortedTransactions[0]?.totalAmount;
+    expect(shown()).toEqual("1\u202f500,000");
+    act(() => setDisplayLocale("de"));
+    rerender();
+    expect(shown()).toEqual("1.500,000");
+    act(() => setDisplayLocale("fr"));
   });
 });

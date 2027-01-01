@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransactionDraft } from "@/bindings";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { logger } from "@/lib/logger";
 import { microToFormatted } from "@/lib/microUnits";
 import { todayIso } from "@/ui/format/date";
@@ -119,6 +120,24 @@ describe("useSellTransaction", () => {
     await act(async () => result.current.handleTotalAmountChange("150"));
 
     await waitFor(() => expect(result.current.potentialPnl?.raw).toBe(30_000_000));
+  });
+
+  // NUM-002 — a figure already shown follows a change of language at once.
+  it("#1552 writes the gain in the new language at once", async () => {
+    mockValidateDraft.mockResolvedValue({
+      status: "ok",
+      data: { unit_price: 150_000_000, total_amount: 150_000_000, realized_pnl: 50_000_000 },
+    });
+    setDisplayLocale("en");
+    const { result, rerender } = renderHook(() => useSellTransaction(BASE_PROPS));
+    await act(async () => {
+      result.current.handleChange("quantity", "1");
+      result.current.handleChange("unitPrice", "150");
+    });
+    await waitFor(() => expect(result.current.potentialPnl?.formatted).toBe("50.000"));
+    act(() => setDisplayLocale("fr"));
+    rerender();
+    expect(result.current.potentialPnl?.formatted).toBe("50,000");
   });
 
   // TDI-031 — while the check of what was just typed is unanswered, no gain is shown:

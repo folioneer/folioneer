@@ -5,6 +5,7 @@ import type { AccountJournal, JournalFilter, Transaction, TransactionType } from
 import { accountMutationErrorToI18n } from "@/features/accounts/shared/presenter";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
+import { useFigures } from "@/lib/useFigures";
 import { sortedByName } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
@@ -135,7 +136,7 @@ export function useAccountJournal() {
     [journal],
   );
 
-  const filteredSortedRows = useMemo<TransactionRowViewModel[]>(
+  const filteredSortedRows = useFigures<TransactionRowViewModel[]>(
     () =>
       (journal?.rows ?? []).map((row) => {
         const tx = row.transaction;

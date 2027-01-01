@@ -36,6 +36,14 @@
       "preset": "recommended",
       "suspicious": {
         "noConsole": "error"
+      },
+      "correctness": {
+        "useExhaustiveDependencies": {
+          "level": "error",
+          "options": {
+            "hooks": [{ "name": "useFigures", "closureIndex": 0, "dependenciesIndex": 1 }]
+          }
+        }
       }
     }
   },

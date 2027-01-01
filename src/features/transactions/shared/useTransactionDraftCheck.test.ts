@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransactionDraft } from "@/bindings";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import type { TransactionFormData } from "./types";
 import { toTransactionDraft, useTransactionDraftCheck } from "./useTransactionDraftCheck";
 
@@ -130,5 +131,21 @@ describe("toTransactionDraft — a quantity's decimals (TRX-024B)", () => {
     expect(
       toTransactionDraft("Purchase", { ...FORM, quantity: "0.00000001" }, "price", "").quantity,
     ).toBe("0.00000001");
+  });
+
+  // NUM-002 — a figure already shown follows a change of language at once.
+  it("#1552 writes the cash a refusal names in the new language at once", async () => {
+    mockValidateDraft.mockResolvedValue({
+      status: "error",
+      error: { code: "InsufficientCash", current_balance_micros: 1_500_000_000, currency: "EUR" },
+    });
+    const draft = draftWith("2");
+    const { result, rerender } = renderHook(() => useTransactionDraftCheck(draft));
+    const balance = () => result.current.problemMessage?.vars?.balance;
+    await waitFor(() => expect(balance()).toBe("1\u202f500,00"));
+    act(() => setDisplayLocale("de"));
+    rerender();
+    expect(balance()).toBe("1.500,00");
+    act(() => setDisplayLocale("fr"));
   });
 });
