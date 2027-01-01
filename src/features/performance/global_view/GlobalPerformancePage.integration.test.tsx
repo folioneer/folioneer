@@ -57,6 +57,7 @@ const makeYearRow = (overrides: Partial<PerformancePeriod> = {}): PerformancePer
   year_to_date: null,
   since_inception: makeMetric(2_000_000_000, 20_000_000),
   since_inception_explained: false,
+  at_cost: [],
   annualized_yield: makeMetric(2_000_000_000, 10_000_000),
   ...overrides,
 });
@@ -73,6 +74,7 @@ const makeMonthRow = (
   year_to_date: makeMetric(350_000_000, 3_500_000),
   since_inception: makeMetric(2_000_000_000, 20_000_000),
   since_inception_explained: false,
+  at_cost: [],
   annualized_yield: null,
   ...overrides,
 });
@@ -474,6 +476,19 @@ describe("GlobalPerformancePage", () => {
     expect(screen.queryByTestId("global-performance-year-selector")).not.toBeInTheDocument();
     expect(screen.queryByTestId("global-performance-col-ytd")).not.toBeInTheDocument();
     expect(screen.getByTestId("global-performance-col-annualized")).toBeInTheDocument();
+  });
+
+  // PRF-S13 — the note names the holdings of the periods shown.
+  it("#1601 says above the table which holding is counted at its cost", async () => {
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse({ monthly: [makeMonthRow(5, { at_cost: ["Beta Fund"] })] }),
+    });
+
+    render(<GlobalPerformancePage />);
+
+    expect(await screen.findByRole("note")).toHaveTextContent("account_performance.at_cost_note");
+    expect(document.querySelector("#global-performance-at-cost-2025-5")).not.toBeNull();
   });
 
   // PRF-S12, PRF-088 — the cause the core names stays above the table in both views, and each

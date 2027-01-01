@@ -2,6 +2,7 @@
 //! currency (GPF-020 to GPF-040).
 
 use super::*;
+use std::collections::BTreeMap;
 
 /// One included account with its preloaded valuation inputs and its dated flows
 /// pre-converted to the reference currency (GPF-020/030).
@@ -68,6 +69,23 @@ impl ConvertedAccount {
             Some(rate) => convert_at_rate(own_currency_value, rate),
             None => 0,
         }
+    }
+
+    /// PRF-028 — the assets that value counts at their cost; none when the account counts for 0.
+    pub(super) fn held_at_cost(
+        &self,
+        asset_scope: Option<&str>,
+        period_end: Date,
+    ) -> BTreeMap<String, String> {
+        if self.reference_rate(period_end).is_none() {
+            return BTreeMap::new();
+        }
+        held_at_cost(
+            &self.transactions,
+            &self.priced_assets,
+            asset_scope,
+            period_end,
+        )
     }
 
     /// GPF-040 — this account's bridge terms within `[period_start, period_end]`

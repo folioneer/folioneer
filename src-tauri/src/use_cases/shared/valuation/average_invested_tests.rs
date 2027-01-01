@@ -67,6 +67,7 @@ fn unpriced_but(prices: Vec<AssetPrice>) -> HashMap<String, PricedAsset> {
     HashMap::from([(
         "ardent".to_string(),
         PricedAsset {
+            name: "Ardent".to_string(),
             currency: "EUR".to_string(),
             class: AssetClass::Stocks,
             prices,

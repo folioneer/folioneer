@@ -191,6 +191,8 @@ export interface PeriodRowViewModel {
   isCurrentYear: boolean;
   /** Formatted period-end Global Value (PRF-020). */
   endValueFormatted: string;
+  /** The assets that value counts at their cost, for want of a price (PRF-028). */
+  atCost: string[];
   /** Formatted previous period-end Global Value — the bridge baseline (PRF-074). */
   previousValueFormatted: string;
   /** Combined external in/out within the period — cash (PRF-070) + in-kind asset (PRF-071) flows as one sign-coloured cell (PRF-075). */
@@ -270,6 +272,7 @@ export function presentPeriodRow(
     periodLabel: period.month !== null ? monthLabel(period.month) : String(period.year),
     isCurrentYear: isYearRow && String(period.year) === today.slice(0, 4),
     endValueFormatted: formatEndValue(period.end_value),
+    atCost: period.at_cost,
     previousValueFormatted: formatEndValue(period.previous_value),
     externalFlow: toPnlCell(period.cash_flow + period.asset_flow),
     dividendsFormatted: microToFormatted(period.dividends, 2),

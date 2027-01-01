@@ -19,6 +19,7 @@ fn row(year: i32, since_pct: Option<i64>) -> PerformancePeriod {
             pct: since_pct,
         }),
         since_inception_explained: false,
+        at_cost: Vec::new(),
         annualized_yield: None,
     }
 }

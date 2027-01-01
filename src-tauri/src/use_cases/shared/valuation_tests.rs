@@ -472,6 +472,7 @@ fn price_at(date: &str, price: i64) -> AssetPrice {
 
 fn priced_with(prices: Vec<AssetPrice>) -> PricedAsset {
     PricedAsset {
+        name: "Ardent".to_string(),
         currency: "USD".to_string(),
         class: AssetClass::Stocks,
         prices,
@@ -727,6 +728,7 @@ fn euro_account() -> Account {
 
 fn priced_asset(currency: &str, class: AssetClass) -> PricedAsset {
     PricedAsset {
+        name: "Ardent".to_string(),
         currency: currency.to_string(),
         class,
         prices: Vec::new(),
@@ -991,6 +993,7 @@ pub(crate) mod test_fixtures {
             (
                 asset_id.to_string(),
                 PricedAsset {
+                    name: asset_id.to_string(),
                     currency: currency.to_string(),
                     class: AssetClass::Stocks,
                     prices: vec![AssetPrice {

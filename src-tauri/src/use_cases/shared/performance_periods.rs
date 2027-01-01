@@ -7,7 +7,8 @@ use super::performance::{
 };
 use super::performance_bridge::{bridge_for_scope, residual_pnl};
 use super::valuation::{
-    month_of, month_periods, year_of, year_periods, MonthPeriod, ValuedSpan, YearPeriod,
+    held_at_cost, month_of, month_periods, names_in_order, year_of, year_periods, MonthPeriod,
+    ValuedSpan, YearPeriod,
 };
 use jiff::civil::Date;
 
@@ -76,6 +77,12 @@ pub(super) fn build_yearly(
             since_inception,
             // PRF-088 — said once every row is known.
             since_inception_explained: false,
+            at_cost: names_in_order(held_at_cost(
+                inputs.transactions,
+                inputs.priced_assets,
+                inputs.asset_scope,
+                period_end,
+            )),
             annualized_yield,
         });
         previous_end_value = end_value;
@@ -161,6 +168,12 @@ pub(super) fn build_monthly(
             since_inception,
             // PRF-088 — said once every row is known.
             since_inception_explained: false,
+            at_cost: names_in_order(held_at_cost(
+                inputs.transactions,
+                inputs.priced_assets,
+                inputs.asset_scope,
+                period_end,
+            )),
             // Annualized yield is a year-row concept only.
             annualized_yield: None,
         });

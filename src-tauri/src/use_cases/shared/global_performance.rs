@@ -14,11 +14,12 @@ use crate::use_cases::shared::performance_bridge::{residual_pnl, PeriodBridge};
 use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::{
     at_rate, convert_at_rate, end_value_as_of, external_cash_flows, external_cash_flows_windowed,
-    holding_close_date_as_of, holding_end_value_as_of, load_priced_assets, load_rate_map_for_dates,
-    market_valued_flow_dates, metric_for_span_over_flows, month_of, month_periods,
-    opening_balance_flow_value, position_flows, position_flows_windowed, position_held_as_of,
-    position_transactions, share_exchange_flow_value, year_of, year_periods, DatedFlow,
-    MonthPeriod, PerformanceMetric, PricedAsset, RateMap, YearPeriod,
+    held_at_cost, holding_close_date_as_of, holding_end_value_as_of, load_priced_assets,
+    load_rate_map_for_dates, market_valued_flow_dates, metric_for_span_over_flows, month_of,
+    month_periods, names_in_order, opening_balance_flow_value, position_flows,
+    position_flows_windowed, position_held_as_of, position_transactions, share_exchange_flow_value,
+    year_of, year_periods, DatedFlow, MonthPeriod, PerformanceMetric, PricedAsset, RateMap,
+    YearPeriod,
 };
 use jiff::civil::Date;
 use std::collections::{BTreeSet, HashMap};
@@ -306,6 +307,21 @@ fn summed_end_value(
     total as i64
 }
 
+/// PRF-028 — the assets the portfolio's end value at `period_end` counts at their cost, an
+/// asset held in several accounts once.
+fn named_at_cost(
+    accounts: &[ConvertedAccount],
+    asset_scope: Option<&str>,
+    period_end: Date,
+) -> Vec<String> {
+    names_in_order(
+        accounts
+            .iter()
+            .flat_map(|account| account.held_at_cost(asset_scope, period_end))
+            .collect(),
+    )
+}
+
 /// GPF-040 — Σ over included accounts of the converted bridge terms.
 fn summed_bridge(
     accounts: &[ConvertedAccount],
@@ -404,6 +420,7 @@ fn build_yearly_aggregated(
             since_inception,
             // PRF-088 — said once every row is known.
             since_inception_explained: false,
+            at_cost: named_at_cost(accounts, asset_scope, period_end),
             annualized_yield,
         });
         previous_end_value = end_value;
@@ -495,6 +512,7 @@ fn build_monthly_aggregated(
             since_inception,
             // PRF-088 — said once every row is known.
             since_inception_explained: false,
+            at_cost: named_at_cost(accounts, asset_scope, period_end),
             // Annualized yield is a year-row concept only.
             annualized_yield: None,
         });

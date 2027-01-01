@@ -274,6 +274,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31482526217,
@@ -298,6 +299,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31379261312,
@@ -322,6 +324,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31275996407,
@@ -346,6 +349,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31124731502,
@@ -370,6 +374,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31069466597,
@@ -394,6 +399,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31255026692,
@@ -418,6 +424,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31342253169,
@@ -442,6 +449,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31298086869,
@@ -466,6 +474,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31196770568,
@@ -490,6 +499,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31095454267,
@@ -514,6 +524,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31199137966,
@@ -538,6 +549,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 29458821666,
@@ -562,6 +574,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 29081568353,
@@ -586,6 +599,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 28991447032,
@@ -610,6 +624,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 28901346655,
@@ -634,6 +649,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 28931267253,
@@ -658,6 +674,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 28281208856,
@@ -682,6 +699,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 28174671495,
@@ -706,6 +724,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 75500000,
         "end_value": 27924054000,
@@ -730,6 +749,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 27765700000,
@@ -754,6 +774,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 27800200000,
@@ -778,6 +799,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 7200000000,
         "dividends": 0,
         "end_value": 27639200000,
@@ -802,6 +824,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 20189000000,
@@ -826,6 +849,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 20000000000,
         "dividends": 0,
         "end_value": 20070000000,
@@ -852,6 +876,7 @@
           "pct": 7761268
         },
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 31482526217,
@@ -876,6 +901,7 @@
           "pct": 7227636
         },
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 27200000000,
         "dividends": 75500000,
         "end_value": 29081568353,
@@ -901,6 +927,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 7898737868,
@@ -925,6 +952,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 7906168078,
@@ -949,6 +977,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 7913598288,
@@ -973,6 +1002,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 7921028497,
@@ -997,6 +1027,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 7928458707,
@@ -1021,6 +1052,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 7988388917,
@@ -1045,6 +1077,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 7998319126,
@@ -1069,6 +1102,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8008249336,
@@ -1093,6 +1127,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8018179546,
@@ -1117,6 +1152,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8028109755,
@@ -1141,6 +1177,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8038039965,
@@ -1165,6 +1202,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8047970175,
@@ -1189,6 +1227,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8057900384,
@@ -1213,6 +1252,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8070703296,
@@ -1237,6 +1277,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8083528973,
@@ -1261,6 +1302,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8096377449,
@@ -1285,6 +1327,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8109248757,
@@ -1309,6 +1352,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8122142930,
@@ -1333,6 +1377,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8135060000,
@@ -1357,6 +1402,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8148000000,
@@ -1381,6 +1427,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 8158000000,
@@ -1405,6 +1452,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 8000000000,
         "dividends": 0,
         "end_value": 8168000000,
@@ -1431,6 +1479,7 @@
           "pct": -692036
         },
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 7898737868,
@@ -1455,6 +1504,7 @@
           "pct": 723754
         },
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 8000000000,
         "dividends": 0,
         "end_value": 8057900384,
@@ -1480,6 +1530,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 24136700000,
@@ -1504,6 +1555,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 24026525000,
@@ -1528,6 +1580,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 23916350000,
@@ -1552,6 +1605,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 23758175000,
@@ -1576,6 +1630,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 23696000000,
@@ -1600,6 +1655,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 23825825000,
@@ -1624,6 +1680,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 23743850000,
@@ -1648,6 +1705,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 23690250000,
@@ -1672,6 +1730,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 23579500000,
@@ -1696,6 +1755,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 23468750000,
@@ -1720,6 +1780,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 23563000000,
@@ -1744,6 +1805,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 21813250000,
@@ -1768,6 +1830,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 21668300000,
@@ -1792,6 +1855,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 21566400000,
@@ -1816,6 +1880,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 21464500000,
@@ -1840,6 +1905,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 21482600000,
@@ -1864,6 +1930,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 20820700000,
@@ -1888,6 +1955,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 20702300000,
@@ -1912,6 +1980,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 75500000,
         "end_value": 20602500000,
@@ -1936,6 +2005,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 20432500000,
@@ -1960,6 +2030,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 20458000000,
@@ -1984,6 +2055,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 20288000000,
@@ -2008,6 +2080,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 20189000000,
@@ -2032,6 +2105,7 @@
       {
         "annualized_yield": null,
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 20000000000,
         "dividends": 0,
         "end_value": 20070000000,
@@ -2058,6 +2132,7 @@
           "pct": 9877292
         },
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 0,
         "dividends": 0,
         "end_value": 24136700000,
@@ -2082,6 +2157,7 @@
           "pct": 8341500
         },
         "asset_flow": 0,
+        "at_cost": [],
         "cash_flow": 20000000000,
         "dividends": 75500000,
         "end_value": 21668300000,

@@ -751,6 +751,7 @@
     "column_quantity": "Quantité",
     "column_avg_price": "Prix moyen",
     "column_current_value": "Valeur actuelle",
+    "at_cost": "au coût",
     "column_weight_pct": "Poids %",
     "column_realized_pnl": "P&L réalisé",
     "total_cost_basis": "Coût de revient total",
@@ -849,7 +850,11 @@
     "lifetime_unavailable_zero_cost": "La performance depuis l’origine ne peut pas être calculée : le solde d’ouverture de {{asset}} du {{date}} a été saisi avec un coût total de 0, aucun capital de départ n’est donc connu. Modifiez ce solde d’ouverture et saisissez sa valeur à cette date.",
     "lifetime_unavailable_zero_cost_in_account": "La performance depuis l’origine ne peut pas être calculée : le solde d’ouverture de {{asset}} dans {{account}} du {{date}} a été saisi avec un coût total de 0, aucun capital de départ n’est donc connu. Modifiez ce solde d’ouverture et saisissez sa valeur à cette date.",
     "lifetime_unavailable_no_invested_capital": "La performance depuis l’origine ne peut pas être calculée : plus d’argent a été retiré qu’il n’en a jamais été versé, il n’y a donc aucun capital investi pour la mesurer.",
-    "lifetime_unavailable_mark": "Non calculable — voir la note au-dessus du tableau"
+    "lifetime_unavailable_mark": "Non calculable — voir la note au-dessus du tableau",
+    "at_cost_note_one": "{{assets}} n’avait pas de prix à la fin de certaines périodes : cet actif y est compté à son coût, son gain ou sa perte n’apparaît donc pas.",
+    "at_cost_note_other": "{{assets}} n’avaient pas de prix à la fin de certaines périodes : ces actifs y sont comptés à leur coût, leurs gains ou leurs pertes n’apparaissent donc pas.",
+    "at_cost_mark_one": "{{assets}} : compté à son coût",
+    "at_cost_mark_other": "{{assets}} : comptés à leur coût"
   },
   "global_performance": {
     "title": "Performance globale",

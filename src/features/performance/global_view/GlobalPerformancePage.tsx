@@ -8,6 +8,7 @@ import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { AccountPerformanceTable } from "../account_view/AccountPerformanceTable";
 import { AssetScopeSelect } from "../shared/AssetScopeSelect";
+import { AtCostNote } from "../shared/AtCostNote";
 import { LifetimeUnavailableNote } from "../shared/LifetimeUnavailableNote";
 import { AccountValueChart } from "../value_chart/AccountValueChart";
 import { useGlobalPerformance } from "./useGlobalPerformance";
@@ -234,6 +235,7 @@ export function GlobalPerformancePage() {
               <AccountValueChart points={view.chartPoints} idPrefix="global-performance" />
 
               <LifetimeUnavailableNote note={view.lifetimeNote} idPrefix="global-performance" />
+              <AtCostNote rows={view.rows} idPrefix="global-performance" />
 
               <AccountPerformanceTable
                 rows={view.rows}

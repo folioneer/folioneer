@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asset } from "@/bindings";
 import { useAppStore } from "@/lib/store";
@@ -542,6 +542,37 @@ describe("HoldingRow — a figure in another currency than the account's", () =>
       currentValue: "—",
     });
     expect(figures().slice(0, 2)).toEqual(["mkt.price_state.no_price_available", "—"]);
+  });
+});
+
+// MKT-143, PRF-S13 — with no price, the value is the cost: the line says so.
+describe("HoldingRow — a holding nobody priced", () => {
+  const value = () => document.querySelector("#holding-current-value-asset-1")?.textContent;
+  beforeEach(() => {
+    useAppStore.setState({
+      accounts: [{ id: "account-1", name: "Broker", currency: "USD" }],
+    } as never);
+  });
+
+  it("#1601 says that the value of a holding with no price is its cost", () => {
+    renderInTable({
+      ...baseRow,
+      currentPrice: { kind: "no_price_available" },
+      currentValue: "1,000.00",
+    });
+    expect(value()).toBe("1,000.00 account_details.at_cost");
+  });
+
+  it("#1601 says nothing beside a value that comes from a price, nor beside no value", () => {
+    renderInTable(baseRow);
+    expect(value()).toBe("300.00");
+    cleanup();
+    renderInTable({
+      ...baseRow,
+      currentPrice: { kind: "no_price_available" },
+      currentValue: "—",
+    });
+    expect(value()).toBe("—");
   });
 });
 
