@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { UnpricedPricesModal } from "@/features/unpriced_prices/UnpricedPricesModal";
 import { logger } from "@/lib/logger";
 import { selectUnpricedModalOpen, useAppStore } from "@/lib/store";
@@ -20,5 +21,9 @@ export function UnpricedPricesModalMount() {
 
   if (!isOpen) return null;
 
-  return <UnpricedPricesModal assets={unpricedAssets} onClose={clearUnpricedAssets} />;
+  // On the body, as Settings are: the last one opened is the one seen.
+  return createPortal(
+    <UnpricedPricesModal assets={unpricedAssets} onClose={clearUnpricedAssets} />,
+    document.body,
+  );
 }
