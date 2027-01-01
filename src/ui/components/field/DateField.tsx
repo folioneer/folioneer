@@ -84,7 +84,7 @@ export function DateField({
           className={`h-9 rounded-full text-xs font-medium transition-colors cursor-pointer ${
             isToday
               ? "bg-m3-primary text-m3-on-primary"
-              : "hover:bg-m3-surface-container text-m3-on-surface"
+              : "hover:bg-m3-on-surface/5 text-m3-on-surface"
           }`}
         >
           {day}
@@ -143,7 +143,7 @@ export function DateField({
               onMouseDown={(e) => e.preventDefault()}
               role="dialog"
               style={{ top: calendarPos.top, left: calendarPos.left }}
-              className="fixed bg-m3-surface-container-lowest rounded-2xl shadow-elevation-3 p-3 z-200 w-64"
+              className="popup fixed rounded-2xl p-3 z-200 w-64"
             >
               <div className="flex items-center justify-between mb-3">
                 <button
