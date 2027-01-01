@@ -25,7 +25,7 @@ import type { PriceableAsset } from "./types";
 
 export { type AccountSummaryViewModel, toAccountSummary } from "./accountSummaryPresenter";
 
-const DASH = "—";
+export const DASH = "—";
 
 /**
  * MKT-032 — Derives the Current Price cell state from a holding's data.

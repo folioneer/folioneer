@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { LinkButton } from "@/ui/components/button/LinkButton";
-import { useCachedAssets } from "../gateway";
+import { useCachedAccounts, useCachedAssets } from "../gateway";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import { PnlCell } from "../shared/PnlCell";
 import {
@@ -9,9 +9,11 @@ import {
   PINNED_ACTIONS_CELL,
   PINNED_ASSET_CELL,
 } from "../shared/pinnedColumns";
+import { DASH } from "../shared/presenter";
 import type { CashTransferTarget } from "../shared/types";
 import { AssetLabel } from "./AssetLabel";
 import { CashHoldingRow } from "./CashHoldingRow";
+import { FigureCurrency } from "./FigureCurrency";
 import { HoldingPriceCell } from "./HoldingPriceCell";
 import { HoldingRowActions } from "./HoldingRowActions";
 import { HoverDetail } from "./HoverDetail";
@@ -53,6 +55,12 @@ export function HoldingRow({
   const { t } = useTranslation();
   const asset = useCachedAssets().find((a) => a.id === row.assetId);
   const isArchived = asset?.is_archived ?? false;
+  const accountCurrency = useCachedAccounts().find((a) => a.id === accountId)?.currency;
+  // The price and the value are in the asset's currency, every other figure in the account's.
+  const foreignCurrency =
+    accountCurrency !== undefined && accountCurrency !== row.assetCurrency
+      ? row.assetCurrency
+      : null;
   const isPriceRefreshBlocked = asset?.price_refresh_blocked ?? false;
   const { handleOpenAssetDetail, handleRowKeyDown } = useOpenAssetDetail(row.assetId, isArchived);
   const handleRecordFxRate = useRecordFxRate(accountId, row.assetCurrency);
@@ -122,12 +130,14 @@ export function HoldingRow({
       </td>
       <HoldingPriceCell
         row={row}
+        foreignCurrency={foreignCurrency}
         isPriceRefreshBlocked={isPriceRefreshBlocked}
         readOnly={readOnly}
       />
       {/* MKT-143 — Current value = current price × quantity (asset currency) */}
       <td id={`holding-current-value-${row.assetId}`} className={FIGURE_CELL}>
         {row.currentValue}
+        {row.currentValue !== DASH && <FigureCurrency currency={foreignCurrency} />}
       </td>
       {/* ACD-052 — Weight % of the account's Global Value */}
       <td id={`holding-weight-pct-${row.assetId}`} className={FIGURE_CELL}>

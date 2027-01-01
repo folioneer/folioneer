@@ -55,7 +55,7 @@ journals offering neither edit nor deletion. No form offers an archived account.
 For an account an AI agent created, the header ends with a line that names the agent and the
 time its session started; the owner's accounts have none.
 
-- Mocks: #1380 `1380/` (who created the account), #1223 `1223/` (an archived account), #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
+- Mocks: #1600 `1600/` (a holding in another currency), #1380 `1380/` (who created the account), #1223 `1223/` (an archived account), #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
   (the row's fraction action), #1528 `1528/` (the rows, their list of actions, the prices window), #864 `864/` (of this mock, only the header's Global Value), #734 `734/` (the header), #551 `551/` (a removal on the row),
   #529 `529/` (a split the provider reports), #515 `515/` (a holding's lots).
 - Rules: ACD-010 to ACD-012, ACD-034 to ACD-042, ACD-047 to ACD-052, ACD-059; DIV-013; FEE-074 to FEE-076; MKT-070, MKT-140, MKT-142, MKT-158, MKT-190, MKT-207, MKT-222, MKT-231, MKT-235; AGT-069.
