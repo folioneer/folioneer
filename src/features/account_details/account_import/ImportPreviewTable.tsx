@@ -25,6 +25,11 @@ export function ImportPreviewTable({ rows, currency, onUnknown }: ImportPreviewT
       const date = formatIsoDateNumeric(row.transferDate, i18n.language);
       return t("account_import.note_transfer", { date });
     }
+    if (row.cashShort !== null && row.date !== null && row.note) {
+      const amount = moneyOf(row.cashShort, currency, i18n.language);
+      const date = formatIsoDateNumeric(row.date, i18n.language);
+      return t(row.note.key, { amount, date });
+    }
     return messageText(t, row.note);
   };
   return (

@@ -23,6 +23,8 @@ export interface PreviewRowView {
   funding: number | null;
   /** The date of the cash transfer it is, when it is not the row's (IMP-036B). */
   transferDate: string | null;
+  /** The cash there is for a row refused for lack of it, on its date or later (CSH-081). */
+  cashShort: number | null;
   note: I18nMessage | null;
   /** IMP-067 — the row's status opens its unknown asset's step; not when it reads nothing. */
   opensAsset: boolean;
@@ -112,6 +114,7 @@ const empty = {
   amountCurrency: null,
   funding: null,
   transferDate: null,
+  cashShort: null,
   note: null,
   opensAsset: false,
 };
@@ -126,6 +129,11 @@ function ofOperation(operation: Extract<PreviewRow["status"], { status: "Ready" 
     amountCurrency: operation.currency,
   };
 }
+
+const cashShortOf = (reason: RowReason) =>
+  reason.code === "ManualEntry" && reason.refusal.code === "InsufficientCash"
+    ? reason.refusal.current_balance_micros
+    : null;
 
 /** The table's view of a row (IMP-066). */
 export function rowViewOf(row: PreviewRow): PreviewRowView {
@@ -175,6 +183,7 @@ export function rowViewOf(row: PreviewRow): PreviewRowView {
           : {}),
         status: { key: "account_import.status_rejected" },
         tone: "rejected",
+        cashShort: cashShortOf(status.reason),
         note: rowReasonToI18n(status.reason),
       };
     case "NotImported":

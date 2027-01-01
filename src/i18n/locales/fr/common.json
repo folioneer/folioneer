@@ -1311,7 +1311,7 @@
     "note_not_imported": "Ce modèle l'écarte : saisissez-le à la main si besoin.",
     "reason_over_held": "Plus que les {{held}} détenus à cette date.",
     "reason_none_held": "Aucun détenu à cette date.",
-    "reason_no_cash": "Le solde ne le couvre pas.",
+    "reason_no_cash": "Le solde ne le couvre pas : {{amount}} au {{date}} ou après.",
     "reason_archived_cost": "Elle changerait le coût d'un transfert vers « {{account}} », qui est clôturé.",
     "reason_past_limit": "Elle mène à un nombre trop grand pour être enregistré.",
     "reason_other_currency": "Autre devise : saisissez-le à la main.",

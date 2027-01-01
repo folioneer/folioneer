@@ -1311,7 +1311,7 @@
     "note_not_imported": "This mapper leaves it out: record it by hand if you need it.",
     "reason_over_held": "More than the {{held}} held on this date.",
     "reason_none_held": "None held on this date.",
-    "reason_no_cash": "The cash doesn't fund it.",
+    "reason_no_cash": "The cash doesn't fund it: {{amount}} on {{date}} or later.",
     "reason_archived_cost": "It would change the cost of a transfer to “{{account}}”, which is archived.",
     "reason_past_limit": "It leads to a figure too large to record.",
     "reason_other_currency": "Another currency: record it by hand.",
