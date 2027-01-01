@@ -58,13 +58,14 @@ export function CashHoldingRow({
       <td className={PINNED_ASSET_CELL}>
         <AssetLabel name={row.assetName} reference={row.assetReference} />
       </td>
-      <td id={`holding-cash-balance-${row.assetId}`} className={`${FIGURE_CELL} font-medium`}>
+      <td className={HOLDING_CELL} />
+      <td className={HOLDING_CELL} />
+      <td className={HOLDING_CELL} />
+      <td className={HOLDING_CELL} />
+      {/* ACD-052B — the cash's value is its balance */}
+      <td id={`holding-cash-balance-${row.assetId}`} className={FIGURE_CELL}>
         {row.quantity}
       </td>
-      <td className={HOLDING_CELL} />
-      <td className={HOLDING_CELL} />
-      <td className={HOLDING_CELL} />
-      <td className={HOLDING_CELL} />
       {/* ACD-052 — cash weight % of the account's Global Value */}
       <td id={`holding-weight-pct-${row.assetId}`} className={FIGURE_CELL}>
         {row.weightPct}
