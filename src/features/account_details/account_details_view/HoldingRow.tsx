@@ -9,6 +9,7 @@ import {
   PINNED_ACTIONS_CELL,
   PINNED_ASSET_CELL,
 } from "../shared/pinnedColumns";
+import { DASH } from "../shared/presenter";
 import type { CashTransferTarget } from "../shared/types";
 import { AssetLabel } from "./AssetLabel";
 import { CashHoldingRow } from "./CashHoldingRow";
@@ -136,7 +137,7 @@ export function HoldingRow({
       {/* MKT-143 — Current value = current price × quantity (asset currency) */}
       <td id={`holding-current-value-${row.assetId}`} className={FIGURE_CELL}>
         {row.currentValue}
-        {row.currentValue !== "—" && <FigureCurrency currency={foreignCurrency} />}
+        {row.currentValue !== DASH && <FigureCurrency currency={foreignCurrency} />}
       </td>
       {/* ACD-052 — Weight % of the account's Global Value */}
       <td id={`holding-weight-pct-${row.assetId}`} className={FIGURE_CELL}>
