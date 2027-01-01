@@ -7,6 +7,7 @@ import {
   microToFormattedFactor,
 } from "@/lib/microUnits";
 import type { I18nMessage } from "@/ui/format/i18n";
+import { type DeletedFigures, deletedFigures } from "./deletedFigures";
 
 /** FRA-052 — the operation a journal line shares, as the delete dialog names it. */
 export interface RowOperation {
@@ -79,6 +80,8 @@ export interface TransactionRowViewModel {
   cashOut?: string;
   cashIn?: string;
   balance?: string;
+  /** #1602 — what the question before its deletion gives; none for a row built without it. */
+  deletedFigures?: DeletedFigures;
 }
 
 /**
@@ -135,6 +138,7 @@ export function toTransactionRow(
     note: tx.note ?? null,
     realizedPnl: tx.realized_pnl != null ? microToFormatted(tx.realized_pnl) : null,
     realizedPnlRaw: tx.realized_pnl ?? null,
+    deletedFigures: deletedFigures(tx),
   };
 }
 

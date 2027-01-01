@@ -198,7 +198,8 @@ removed from the journals, each part naming the asset on its other side.
 No E2E screenshot yet: a Fraction in the journals, corrected as a sale, and a line of an
 operation of several lines deleted alone or with its whole operation.
 
-- Mocks: #525 `525/` (the journal, the delete confirmation).
+- Mocks: #1602 `1602/` (the transaction named above the question), #525 `525/` (the journal, the
+  delete confirmation).
 - Rules: FRA-020 (the cash it brings in), FRA-030, FRA-040, FRA-041, FRA-052.
 
 ## account-details-return-of-capital

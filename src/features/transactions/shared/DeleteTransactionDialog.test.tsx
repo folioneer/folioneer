@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Account } from "@/bindings";
+import { useAppStore } from "@/lib/store";
 import { DeleteTransactionDialog } from "./DeleteTransactionDialog";
 import type { TransactionRowViewModel } from "./presenter";
 
@@ -68,6 +70,70 @@ function renderDialog(deleting: TransactionRowViewModel) {
   );
   return { onClose, onDeleted };
 }
+
+// #1602 (the validated mock) — the question says which transaction: its kind and its asset, then
+// its date and its figures.
+describe("DeleteTransactionDialog — the transaction named (#1602)", () => {
+  const before = useAppStore.getState();
+  beforeEach(() => {
+    useAppStore.setState({ accounts: [{ id: "acc-1", currency: "EUR" } as Account] });
+  });
+  afterEach(() => {
+    useAppStore.setState(before);
+  });
+
+  const transfer = { transferAccount: { id: "b", name: "Broker B" } };
+  const exchange = { shareExchangeAsset: { id: "glx", name: "Globex Inc" } };
+  const spinOff = { ...exchange, shareExchangeSpinOff: true };
+  const money = { quantity: null, amount: "1,500.00" };
+  const moved = { quantity: "10", amount: "1,000.00" };
+  const to = (way: string, name: string) => `transaction.delete_named_${way} {"name":"${name}"}`;
+
+  it.each([
+    ["a purchase", "Purchase", {}, money, "", "1,500.00 EUR"],
+    ["a split, with no amount", "Split", {}, { quantity: null, amount: null }, "", ""],
+    ["a transfer out", "TransferOut", transfer, moved, to("to", "Broker B"), "10 · 1,000.00 EUR"],
+    ["a transfer in", "TransferIn", transfer, moved, to("from", "Broker B"), "10 · 1,000.00 EUR"],
+    [
+      "an exchange",
+      "ShareExchangeGiven",
+      exchange,
+      moved,
+      to("for", "Globex Inc"),
+      "10 · 1,000.00 EUR",
+    ],
+    [
+      "a spin-off's cost",
+      "ShareExchangeGiven",
+      spinOff,
+      moved,
+      to("to", "Globex Inc"),
+      "1,000.00 EUR",
+    ],
+    [
+      "a spin-off's shares",
+      "ShareExchangeReceived",
+      spinOff,
+      moved,
+      to("from", "Globex Inc"),
+      "10 · 1,000.00 EUR",
+    ],
+  ])("#1602 names %s", (_, type, over, deletedFigures, other, figures) => {
+    renderDialog(row({ type, ...over, deletedFigures }));
+    const line = (of: string) =>
+      document.getElementById(`journal-delete-confirm-subject-${of}`)?.textContent;
+    const kind =
+      type.startsWith("Share") && "shareExchangeSpinOff" in over
+        ? type.replace("ShareExchange", "SpinOff")
+        : type;
+    expect(line("name")).toBe(
+      [`transaction.type_${kind.toLowerCase()}`, "Delta Chemicals", other]
+        .filter(Boolean)
+        .join(" · "),
+    );
+    expect(line("details")).toBe(["6/19/2026", figures].filter(Boolean).join(" · "));
+  });
+});
 
 describe("DeleteTransactionDialog (TXL-040, FRA-041, FRA-052)", () => {
   beforeEach(() => {

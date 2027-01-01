@@ -5,6 +5,7 @@ import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { SortIcon } from "@/ui/components/SortIcon";
 import { formatIsoDateNumeric, formatIsoDateTime } from "@/ui/format/date";
+import { movesNoMoney } from "../shared/deletedFigures";
 import { type TransactionRowViewModel, transactionTypeKey } from "../shared/presenter";
 import { NoteRow, ShareExchangeLine, TransferLine } from "./TransactionLines";
 
@@ -91,17 +92,8 @@ export function TransactionTable({
         </thead>
         <tbody>
           {rows.map((row) => {
-            // FSD-050 / FEE-055 / SPL-060 / INT-030 / WOF-057 — a free-share distribution,
-            // a management-fee deduction, a stock split, an interest credit or a write-off
-            // moves no money: the unit-price and total-amount columns render the neutral
-            // placeholder (the quantity column still shows the credited/removed
-            // units, or the ×N ratio label for a split).
-            const isQuantityOnly =
-              row.type === "FreeShares" ||
-              row.type === "ManagementFee" ||
-              row.type === "Split" ||
-              row.type === "Interest" ||
-              row.type === "WriteOff";
+            // The quantity column still shows the units credited or removed, or a split's ×N.
+            const isQuantityOnly = movesNoMoney(row.type);
             // SHX-020A — a spin-off's given side has no quantity and no unit price.
             const spinOffGiven =
               row.shareExchangeSpinOff === true && row.type === "ShareExchangeGiven";
