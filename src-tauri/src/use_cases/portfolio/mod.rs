@@ -12,8 +12,6 @@ pub mod account_details;
 pub mod account_summary;
 /// Archive asset: guards archiving against active holdings across bounded contexts (OQ-6).
 pub mod archive_asset;
-/// Delete asset: guards hard-deletion against existing transactions.
-pub mod delete_asset;
 /// First steps: which of a new portfolio's steps are done, read as it stands (FST).
 pub mod first_steps;
 /// The profile in use chosen or removed, the AI agents then disconnected (PFL-032, AGT-100D).

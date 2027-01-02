@@ -69,7 +69,6 @@
     "success_updated": "Anlage aktualisiert.",
     "success_archived": "Anlage archiviert.",
     "success_unarchived": "Archivierung der Anlage aufgehoben.",
-    "success_deleted": "Anlage gelöscht.",
     "create_new": "+ Neue Anlage",
     "web_lookup": {
       "idle_hint": "Geben Sie eine ISIN oder einen Namen/ein Tickersymbol für die Suche ein.",
@@ -1464,9 +1463,8 @@
     "WrapperNotAvailable": "Diese Steuerhülle ist in den Listen nicht enthalten: {{wrapper}}.",
     "AssetAlreadyExists": "Sie haben diese Anlage bereits: {{existing_name}}.",
     "Archived": "Diese Anlage ist archiviert und kann nicht bearbeitet werden.",
-    "CashAssetNotEditable": "Die Liquiditätsanlage des Systems kann nicht bearbeitet, archiviert oder gelöscht werden.",
+    "CashAssetNotEditable": "Die Liquiditätsanlage des Systems kann nicht bearbeitet oder archiviert werden.",
     "ActiveHoldings": "Eine Anlage mit noch aktiven Positionen kann nicht archiviert werden.",
-    "ExistingTransactions": "Eine Anlage mit vorhandenen Transaktionen kann nicht gelöscht werden.",
     "NotPositive": "Der Kurs muss strikt positiv sein.",
     "NonFinite": "Der Kurs muss eine endliche Zahl sein.",
     "DateInFuture": "Das Datum darf nicht in der Zukunft liegen.",

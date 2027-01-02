@@ -96,24 +96,6 @@ export function useAssets() {
     [fetchAssets, showSnackbar, t],
   );
 
-  const deleteAsset = useCallback(
-    async (id: string) => {
-      try {
-        const res = await assetGateway.deleteAsset(id);
-        if (res.status === "ok") {
-          await fetchAssets();
-          showSnackbar(t("asset.success_deleted"), "info");
-          return { error: null };
-        }
-        return { error: assetMutationErrorToI18n(res.error) };
-      } catch (e) {
-        logger.error("Failed to delete asset", { error: e });
-        return { error: UNKNOWN_ERROR };
-      }
-    },
-    [fetchAssets, showSnackbar, t],
-  );
-
   return {
     assets,
     loading,
@@ -122,7 +104,6 @@ export function useAssets() {
     updateAsset,
     archiveAsset,
     unarchiveAsset,
-    deleteAsset,
     fetchAssets,
   };
 }

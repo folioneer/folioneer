@@ -419,23 +419,6 @@ impl AssetService {
         }
         Ok(())
     }
-
-    /// Soft-deletes an asset and publishes an AssetUpdated event. The
-    /// system-asset invariant (CSH-016) is enforced inside
-    /// `Asset::ensure_user_managed` on the loaded aggregate.
-    pub async fn delete_asset(&self, asset_id: &str) -> StdResult<(), AssetError> {
-        let existing = load_asset_for_crud(&*self.asset_repo, asset_id).await?;
-        existing.ensure_user_managed()?;
-        self.asset_repo.delete(asset_id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "delete_asset: repository failure");
-            AssetError::DatabaseError
-        })?;
-        tracing::info!(target: BACKEND, asset_id = %asset_id, "Asset deleted");
-        if let Some(bus) = &self.event_bus {
-            bus.publish(Event::AssetUpdated);
-        }
-        Ok(())
-    }
 }
 
 /// The system Cash Asset of `currency` (CSH-010, CSH-011).
@@ -481,8 +464,6 @@ pub trait AssetServiceContract: Send + Sync {
     fn notify_asset_updated(&self);
     /// Archives an asset (reversible — R6).
     async fn archive_asset(&self, asset_id: &str) -> StdResult<(), AssetError>;
-    /// Soft-deletes an asset and publishes an AssetUpdated event.
-    async fn delete_asset(&self, asset_id: &str) -> StdResult<(), AssetError>;
     /// Returns the most recently dated market price for the given asset, or None (MKT-031).
     async fn get_latest_price(&self, asset_id: &str) -> Result<Option<AssetPrice>>;
     /// Returns all recorded market prices for the given asset, sorted date descending (MKT-072).
@@ -591,10 +572,6 @@ impl AssetServiceContract for AssetService {
 
     async fn archive_asset(&self, asset_id: &str) -> StdResult<(), AssetError> {
         AssetService::archive_asset(self, asset_id).await
-    }
-
-    async fn delete_asset(&self, asset_id: &str) -> StdResult<(), AssetError> {
-        AssetService::delete_asset(self, asset_id).await
     }
 
     async fn get_latest_price(&self, asset_id: &str) -> Result<Option<AssetPrice>> {

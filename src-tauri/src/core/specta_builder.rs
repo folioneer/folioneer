@@ -13,7 +13,7 @@ use crate::{
         performance::{account_performance, global_performance},
         portfolio::{
             account_creation, account_deletion, account_details, account_summary, archive_asset,
-            delete_asset, first_steps, profile_in_use, update_asset,
+            first_steps, profile_in_use, update_asset,
         },
         support::{problem_report, update_checker},
         transaction::{
@@ -156,8 +156,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<csv_import::PreviewCounts>()
         .typ::<archive_asset::ArchiveAssetTask>()
         .typ::<archive_asset::ArchiveAssetError>()
-        .typ::<delete_asset::DeleteAssetTask>()
-        .typ::<delete_asset::DeleteAssetError>()
         .typ::<update_asset::UpdateAssetError>()
         .typ::<trade::BuyHoldingDTO>()
         .typ::<trade::SellHoldingDTO>()
@@ -271,7 +269,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             csv_import::preview_import,
             csv_import::confirm_import,
             archive_asset::archive_asset,
-            delete_asset::delete_asset,
             update_asset::update_asset,
             trade::open_holding,
             trade::buy_holding,

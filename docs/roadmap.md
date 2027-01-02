@@ -24,9 +24,7 @@ Manage the list of tradable instruments the user can reference in transactions.
 | Edit asset                | ✅ Done |                                                                                                                          |
 | Archive asset             | ✅ Done | Soft delete; preserves history                                                                                           |
 | Unarchive asset           | ✅ Done |                                                                                                                          |
-| Delete asset              | ✅ Done | Hard delete; only safe when no holdings exist                                                                            |
 | Archive eligibility guard | ✅ Done | Block archiving if `Holding.quantity > 0` (OQ-6) — `ArchiveAssetUseCase`                                                 |
-| Delete eligibility guard  | ✅ Done | Block hard delete if any transaction exists for the asset                                                                |
 | Inline asset creation     | ✅ Done | A purchase or a position asks for the asset over its form, which keeps its values and takes the asset created (WEB-010B) |
 
 Spec: `docs/spec/asset.md`

@@ -900,22 +900,6 @@ async fn test_unarchive_asset_emits_event_when_bus_present() {
     assert_eq!(event, Event::AssetUpdated);
 }
 
-#[tokio::test]
-async fn test_delete_asset_emits_event_when_bus_present() {
-    let mut ar = MockAssetRepository::new();
-    ar.expect_get_by_id()
-        .return_once(|_| Ok(Some(make_asset("a-id", false))));
-    ar.expect_delete().times(1).return_once(|_| Ok(()));
-    let bus = Arc::new(SideEffectEventBus::new());
-    let mut rx = bus.subscribe();
-    let svc = make_svc(ar, MockAssetPriceRepository::new()).with_event_bus(Arc::clone(&bus));
-
-    svc.delete_asset("a-id").await.unwrap();
-
-    let event = rx.drain().pop().expect("the event fired");
-    assert_eq!(event, Event::AssetUpdated);
-}
-
 // CSH-016 — update_asset rejects a system Cash Asset
 #[tokio::test]
 async fn test_update_asset_rejects_cash_asset() {
@@ -978,21 +962,6 @@ async fn test_unarchive_asset_rejects_cash_asset() {
     );
 }
 
-// CSH-016 — delete_asset rejects a system Cash Asset
-#[tokio::test]
-async fn test_delete_asset_rejects_cash_asset() {
-    let mut ar = MockAssetRepository::new();
-    ar.expect_get_by_id()
-        .return_once(|_| Ok(Some(make_cash_asset("system-cash-USD"))));
-    let svc = make_svc(ar, MockAssetPriceRepository::new());
-
-    let err = svc.delete_asset("system-cash-USD").await.unwrap_err();
-    assert!(
-        matches!(&err, AssetError::CashAssetNotEditable),
-        "got: {err}"
-    );
-}
-
 // CSH-016 — archive_asset surfaces NotFound when the id is unknown
 #[tokio::test]
 async fn test_archive_asset_returns_not_found_for_unknown_id() {
@@ -1044,20 +1013,6 @@ async fn test_archive_asset_returns_not_found_with_id() {
         ),
         "got: {err:?}"
     );
-}
-
-// delete_asset surfaces asset_repo.delete failure as DatabaseError after
-// the ensure_user_managed invariant passes.
-#[tokio::test]
-async fn test_delete_asset_returns_database_error_when_repo_delete_fails() {
-    let asset = make_asset("some-id", false);
-    let mut ar = MockAssetRepository::new();
-    ar.expect_get_by_id().return_once(move |_| Ok(Some(asset)));
-    ar.expect_delete()
-        .return_once(|_| Err(SimulatedDbError.into()));
-    let svc = make_svc(ar, MockAssetPriceRepository::new());
-    let err = svc.delete_asset("some-id").await.unwrap_err();
-    assert!(matches!(err, AssetError::DatabaseError), "got: {err:?}");
 }
 
 // load_asset_for_crud surfaces a get_by_id repo error (distinct from

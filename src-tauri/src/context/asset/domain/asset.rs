@@ -281,8 +281,8 @@ impl Asset {
         self.class == AssetClass::Cash
     }
 
-    /// Aggregate-level invariant: the system Cash Asset cannot be edited, archived,
-    /// unarchived, or deleted by the user (CSH-016).
+    /// Aggregate-level invariant: the system Cash Asset cannot be edited, archived
+    /// or unarchived by the user (CSH-016).
     pub fn ensure_user_managed(&self) -> Result<(), AssetError> {
         if self.is_cash() {
             return Err(AssetError::CashAssetNotEditable);
@@ -390,8 +390,6 @@ pub trait AssetRepository: Send + Sync {
     async fn create_in(&self, unit: &mut UnitOfWork, asset: Asset) -> Result<Asset>;
     /// Updates an existing asset.
     async fn update(&self, asset: Asset) -> Result<Asset>;
-    /// Soft-deletes an asset.
-    async fn delete(&self, id: &str) -> Result<()>;
     /// Archives an asset (reversible).
     async fn archive(&self, id: &str) -> Result<()>;
     /// Unarchives an asset.

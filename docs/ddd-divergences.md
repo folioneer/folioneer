@@ -98,7 +98,7 @@ Read this when:
 
 **Pattern**: When one BC consumes another's model, an anti-corruption layer (ACL) translates the foreign types so the consumer doesn't depend on them.
 
-**Practice**: `delete_asset` use case directly calls `AccountService::has_holding_entries_for_asset(...)` and wraps `AccountError`. No translation layer.
+**Practice**: `archive_asset` use case directly calls `AccountService::has_active_holdings_for_asset(...)` and wraps `AccountError`. No translation layer.
 
 **Trade**: Both BCs are first-party, evolving together in the same monorepo. An ACL would protect against the foreign BC changing its types — but we control both. If `AccountService` changes, the use case changes. Pure ceremony otherwise.
 

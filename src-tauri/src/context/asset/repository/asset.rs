@@ -211,14 +211,6 @@ impl AssetRepository for SqliteAssetRepository {
         Ok(asset)
     }
 
-    async fn delete(&self, id: &str) -> Result<()> {
-        sqlx::query!(r#"UPDATE assets SET is_deleted = 1 WHERE id = ?"#, id)
-            .execute(&self.pool)
-            .await
-            .with_context(|| format!("Failed to soft delete asset with id: {}", id))?;
-        Ok(())
-    }
-
     async fn archive(&self, id: &str) -> Result<()> {
         self.update_flag(
             id,

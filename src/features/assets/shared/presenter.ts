@@ -5,7 +5,6 @@ import type {
   AssetError,
   AssetInvalidReason,
   AssetKind,
-  DeleteAssetError,
   Exchange,
   OtherListing,
   UpdateAssetError,
@@ -13,7 +12,7 @@ import type {
 import type { I18nMessage } from "@/ui/format/i18n";
 
 /**
- * F27 — Maps any asset-BC mutation error (add / update / archive / unarchive / delete)
+ * F27 — Maps any asset-BC mutation error (add / update / archive / unarchive)
  * to an i18n key + interpolation vars. Pure function, no React, no useTranslation.
  *
  * Handles the codes reachable for these commands; the wrapped `AccountError` is a
@@ -22,7 +21,7 @@ import type { I18nMessage } from "@/ui/format/i18n";
  * `assets` when the existing asset is among them.
  */
 export function assetMutationErrorToI18n(
-  err: AssetError | ArchiveAssetError | DeleteAssetError,
+  err: AssetError | ArchiveAssetError,
   assets: readonly Asset[] = [],
 ): I18nMessage {
   switch (err.code) {
@@ -44,7 +43,6 @@ export function assetMutationErrorToI18n(
     case "AccountNotFound":
     case "NameAlreadyExists":
     case "ActiveHoldings":
-    case "ExistingTransactions":
       return { key: `error.${err.code}` };
     default:
       return { key: "error.Unknown" };

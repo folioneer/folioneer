@@ -39,7 +39,6 @@ use crate::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::portfolio::archive_asset::ArchiveAssetUseCase;
-use crate::use_cases::portfolio::delete_asset::DeleteAssetUseCase;
 use crate::use_cases::portfolio::first_steps::FirstStepsUseCase;
 use crate::use_cases::portfolio::profile_in_use::ProfileInUseUseCase;
 use crate::use_cases::portfolio::update_asset::UpdateAssetUseCase;
@@ -242,11 +241,6 @@ pub fn run() {
                     asset_service.clone(),
                 );
 
-                let delete_asset_uc = DeleteAssetUseCase::new(
-                    account_service.clone(),
-                    asset_service.clone(),
-                );
-
                 let update_asset_uc = UpdateAssetUseCase::new(
                     account_service.clone(),
                     asset_service.clone(),
@@ -344,7 +338,6 @@ pub fn run() {
                 app_handle.manage(account_performance_uc);
                 app_handle.manage(global_performance_uc);
                 app_handle.manage(archive_asset_uc);
-                app_handle.manage(delete_asset_uc);
                 app_handle.manage(update_asset_uc);
                 app_handle.manage(account_deletion_uc);
                 app_handle.manage(account_creation_uc);
