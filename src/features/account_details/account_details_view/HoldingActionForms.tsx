@@ -6,107 +6,108 @@ import { ShareExchangeModal } from "../share_exchange_transaction/ShareExchangeM
 import { SplitModal } from "../split_transaction/SplitModal";
 import { TransferModal } from "../transfer_transaction/TransferModal";
 import { WriteOffModal } from "../write_off_transaction/WriteOffModal";
-import type { useAccountDetailsView } from "./useAccountDetailsView";
+import type { useHoldingForms } from "./useHoldingForms";
 
 interface HoldingActionFormsProps {
   accountId: string;
-  view: ReturnType<typeof useAccountDetailsView>;
+  accountCurrency: string;
+  forms: ReturnType<typeof useHoldingForms>;
 }
 
 /** The forms a holding row's actions open, each mounted while the view holds its target. */
-export function HoldingActionForms({ accountId, view }: HoldingActionFormsProps) {
+export function HoldingActionForms({ accountId, accountCurrency, forms }: HoldingActionFormsProps) {
   return (
     <>
       {/* SPL-061 — split modal for a specific holding (opened from its row action) */}
-      {view.splitTarget && (
+      {forms.splitTarget && (
         <SplitModal
           isOpen
-          onClose={view.handleSplitClose}
+          onClose={forms.handleSplitClose}
           accountId={accountId}
-          target={view.splitTarget}
-          accountCurrency={view.accountCurrency}
-          onSubmitSuccess={view.handleSplitSuccess}
-          onMarkRestored={view.handleSplitMarkRestored}
+          target={forms.splitTarget}
+          accountCurrency={accountCurrency}
+          onSubmitSuccess={forms.handleSplitSuccess}
+          onMarkRestored={forms.handleSplitMarkRestored}
         />
       )}
 
       {/* FRA-010 — a fraction sold for cash, recorded on its own (opened from its row action) */}
-      {view.fractionTarget && (
+      {forms.fractionTarget && (
         <FractionModal
           isOpen
-          onClose={view.handleFractionClose}
+          onClose={forms.handleFractionClose}
           accountId={accountId}
-          target={view.fractionTarget}
-          accountCurrency={view.accountCurrency}
-          onSubmitSuccess={view.handleFractionSuccess}
+          target={forms.fractionTarget}
+          accountCurrency={accountCurrency}
+          onSubmitSuccess={forms.handleFractionSuccess}
         />
       )}
 
       {/* WOF-050 — write-off form for a specific holding (opened from its row action) */}
-      {view.writeOffTarget && (
+      {forms.writeOffTarget && (
         <WriteOffModal
           isOpen
-          onClose={view.handleWriteOffClose}
+          onClose={forms.handleWriteOffClose}
           accountId={accountId}
-          target={view.writeOffTarget}
-          onSubmitSuccess={view.handleWriteOffSuccess}
+          target={forms.writeOffTarget}
+          onSubmitSuccess={forms.handleWriteOffSuccess}
         />
       )}
 
       {/* TRF-050 — transfer form for a specific holding (opened from its row action) */}
-      {view.transferTarget && (
+      {forms.transferTarget && (
         <TransferModal
           isOpen
-          onClose={view.handleTransferClose}
+          onClose={forms.handleTransferClose}
           accountId={accountId}
-          target={view.transferTarget}
-          destinations={view.transferDestinations}
-          onSubmitSuccess={view.handleTransferSuccess}
+          target={forms.transferTarget}
+          destinations={forms.transferDestinations}
+          onSubmitSuccess={forms.handleTransferSuccess}
         />
       )}
 
       {/* #619 (window.md § cash-transfer-form) — cash transfer form, opened from the Cash row */}
-      {view.cashTransferTarget && (
+      {forms.cashTransferTarget && (
         <CashTransferModal
           isOpen
-          onClose={view.handleCashTransferClose}
+          onClose={forms.handleCashTransferClose}
           accountId={accountId}
-          target={view.cashTransferTarget}
-          destinations={view.transferDestinations}
-          onSubmitSuccess={view.handleCashTransferSuccess}
+          target={forms.cashTransferTarget}
+          destinations={forms.transferDestinations}
+          onSubmitSuccess={forms.handleCashTransferSuccess}
         />
       )}
 
       {/* #521 (window.md § share-exchange-form) — share exchange form for a specific holding */}
-      {view.shareExchangeTarget && (
+      {forms.shareExchangeTarget && (
         <ShareExchangeModal
           isOpen
-          onClose={view.handleShareExchangeClose}
+          onClose={forms.handleShareExchangeClose}
           accountId={accountId}
-          target={view.shareExchangeTarget}
-          onSubmitSuccess={view.handleShareExchangeSuccess}
+          target={forms.shareExchangeTarget}
+          onSubmitSuccess={forms.handleShareExchangeSuccess}
         />
       )}
 
       {/* #515 (the validated mock) — a holding's lots (opened from its row action) */}
-      {view.lotsTarget && (
+      {forms.lotsTarget && (
         <HoldingLotsModal
           isOpen
-          onClose={view.handleLotsClose}
+          onClose={forms.handleLotsClose}
           accountId={accountId}
-          target={view.lotsTarget}
+          target={forms.lotsTarget}
         />
       )}
 
       {/* FEE-011/030 — recurring fee-schedule modal for a specific holding */}
-      {view.feeScheduleTarget && (
+      {forms.feeScheduleTarget && (
         <FeeScheduleModal
           isOpen
-          onClose={view.handleFeeScheduleClose}
+          onClose={forms.handleFeeScheduleClose}
           accountId={accountId}
-          assetId={view.feeScheduleTarget.assetId}
-          assetName={view.feeScheduleTarget.assetName}
-          onSubmitSuccess={view.handleFeeScheduleSuccess}
+          assetId={forms.feeScheduleTarget.assetId}
+          assetName={forms.feeScheduleTarget.assetName}
+          onSubmitSuccess={forms.handleFeeScheduleSuccess}
         />
       )}
     </>

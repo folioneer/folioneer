@@ -1,29 +1,22 @@
 import { useParams } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
 import { selectHasExternalProvider, useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { FAB } from "@/ui/components/fab/FAB";
-import { AccountImportModal } from "../account_import/AccountImportModal";
 import { BuyTransactionModal } from "../buy_transaction/BuyTransactionModal";
-import { FreeSharesModal } from "../free_shares_transaction/FreeSharesModal";
-import { InterestModal } from "../interest_transaction/InterestModal";
-import { ManagementFeeModal } from "../management_fee_transaction/ManagementFeeModal";
-import { OpenBalanceModal } from "../open_balance/OpenBalanceModal";
 import { PriceHistoryModal } from "../price_history/PriceHistoryModal";
 import { SellTransactionModal } from "../sell_transaction/SellTransactionModal";
-import { FIGURE_HEADER, PINNED_ACTIONS_HEADER, PINNED_ASSET_HEADER } from "../shared/pinnedColumns";
 import { AccountDetailsHeader } from "./AccountDetailsHeader";
 import { CashActionForms } from "./CashActionForms";
-import { ClosedHoldingRow } from "./ClosedHoldingRow";
+import { ClosedPositions } from "./ClosedPositions";
 import { EmptyPositions } from "./EmptyPositions";
+import { HeaderForms } from "./HeaderForms";
 import { HoldingActionForms } from "./HoldingActionForms";
 import { HoldingPaymentForms } from "./HoldingPaymentForms";
-import { HoldingRow } from "./HoldingRow";
+import { HoldingsTable } from "./HoldingsTable";
 import { useAccountDetailsView } from "./useAccountDetailsView";
-import { useClosedSection } from "./useClosedSection";
 import { usePinnedScrollbar } from "./usePinnedScrollbar";
 import { useReachedHolding } from "./useReachedHolding";
 
@@ -34,7 +27,6 @@ export function AccountDetailsView() {
   // MKT-212 — without an External provider nothing here may start a fetch.
   const hasExternalProvider = useAppStore(selectHasExternalProvider);
   const { scrollAreaRef, scrollbarRef, scrollbar } = usePinnedScrollbar();
-  const { closedSectionOpen, toggleClosedSection } = useClosedSection(accountId);
   useReachedHolding(accountId, !view.isLoading && !view.error);
 
   useEffect(() => {
@@ -69,80 +61,7 @@ export function AccountDetailsView() {
             </div>
           ) : (
             <div className="flex flex-col w-max min-w-full">
-              {/* CSH-095 — active holdings table; the Cash row is always present
-                  (even at €0), so this table always renders. */}
-              <div className="w-max min-w-full bg-m3-surface-container-low">
-                <table id="holdings-table" className="w-full border-collapse">
-                  <thead className="sticky top-0 bg-m3-surface-container z-20">
-                    <tr>
-                      <th className={PINNED_ACTIONS_HEADER}>{t("transaction.column_actions")}</th>
-                      <th className={PINNED_ASSET_HEADER}>{t("account_details.column_asset")}</th>
-                      <th className={FIGURE_HEADER}>{t("account_details.column_quantity")}</th>
-                      <th className={FIGURE_HEADER}>{t("account_details.column_avg_price")}</th>
-                      {/* SEL-042 — Realized P&L column */}
-                      <th className={FIGURE_HEADER}>{t("account_details.column_realized_pnl")}</th>
-                      {/* MKT-030 — Current price column */}
-                      <th className={FIGURE_HEADER}>{t("account_details.column_current_price")}</th>
-                      {/* MKT-143 — Current value column */}
-                      <th className={FIGURE_HEADER}>{t("account_details.column_current_value")}</th>
-                      {/* ACD-052 — Weight % column */}
-                      <th className={FIGURE_HEADER}>{t("account_details.column_weight_pct")}</th>
-                      {/* MKT-032/034 — Unrealized P&L column */}
-                      <th className={FIGURE_HEADER}>
-                        {t("account_details.column_unrealized_pnl")}
-                      </th>
-                      {/* MKT-035 / ACD-059 — Performance % column, since the start */}
-                      <th className={FIGURE_HEADER}>
-                        {t("account_details.column_performance_pct")}
-                      </th>
-                      {/* DIV-072 — Dividends received column */}
-                      <th className={FIGURE_HEADER}>
-                        {t("account_details.column_dividends_received")}
-                      </th>
-                      {/* DIV-072 — Total return % column */}
-                      <th className={FIGURE_HEADER}>
-                        {t("account_details.column_total_return_pct")}
-                      </th>
-                      {/* FEE-052 — Management fees deducted column; hidden when the
-                          account has the mechanism disabled (FEE-076) */}
-                      {view.managementFeesEnabled && (
-                        <th className={FIGURE_HEADER}>
-                          {t("account_details.column_management_fees")}
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {view.holdings.map((row) => (
-                      <HoldingRow
-                        key={row.assetId}
-                        row={row}
-                        accountId={accountId}
-                        onBuy={view.handleBuyOpen}
-                        onSell={view.handleSellOpen}
-                        onWriteOff={view.handleWriteOffOpen}
-                        onTransfer={view.handleTransferOpen}
-                        onTransferCash={view.handleCashTransferOpen}
-                        onShareExchange={view.handleShareExchangeOpen}
-                        onPriceHistory={view.handlePriceHistory}
-                        onDeposit={view.handleDepositOpen}
-                        onWithdraw={view.handleWithdrawalOpen}
-                        onAccountFee={view.handleAccountFeeOpen}
-                        onDividend={view.handleDividendOpenFor}
-                        onManageFee={
-                          view.managementFeesEnabled ? view.handleFeeScheduleOpen : undefined
-                        }
-                        onSplit={view.handleSplitOpen}
-                        onSplitMark={view.handleSplitMark}
-                        onFraction={view.handleFractionOpen}
-                        onLots={view.showsLots ? view.handleLotsOpen : undefined}
-                        showManagementFees={view.managementFeesEnabled}
-                        readOnly={view.readOnly}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <HoldingsTable accountId={accountId} view={view} />
 
               {!view.hasNonCashActiveHoldings && (
                 <EmptyPositions
@@ -152,84 +71,8 @@ export function AccountDetailsView() {
                 />
               )}
 
-              {/* ACD-048 — Closed positions section (collapsible) */}
-              {/* TODO-022 — as wide as the window so it stays put while the active table
-                  scrolls; when its own columns need more, it scrolls with the rest. */}
               {view.hasClosedHoldings && (
-                <div
-                  id="closed-holdings-section"
-                  className={`mt-2 min-w-max ${scrollbar.closedStaysPut ? "sticky left-0" : ""} ${
-                    scrollbar.viewportWidth === 0 ? "w-full" : ""
-                  }`}
-                  style={
-                    scrollbar.viewportWidth === 0 ? undefined : { width: scrollbar.viewportWidth }
-                  }
-                >
-                  <button
-                    type="button"
-                    id="account-closed-positions-toggle"
-                    aria-expanded={closedSectionOpen}
-                    onClick={toggleClosedSection}
-                    className="w-full flex items-center px-6 py-3 bg-m3-surface-container-high text-left hover:bg-m3-surface-container-highest"
-                  >
-                    {/* TODO-001 — the label stays in view while the tables scroll sideways */}
-                    <span className="sticky left-6 flex items-center gap-2">
-                      <ChevronDown
-                        size={16}
-                        className={`text-m3-on-surface-variant transition-transform ${
-                          closedSectionOpen ? "" : "-rotate-90"
-                        }`}
-                      />
-                      <h3 className="text-sm font-semibold text-m3-on-surface-variant uppercase tracking-wide">
-                        {t("account_details.closed_positions_header")}
-                      </h3>
-                    </span>
-                  </button>
-                  {closedSectionOpen && (
-                    <table className="w-full border-collapse">
-                      <thead className="sticky top-0 bg-m3-surface-container z-20">
-                        <tr>
-                          <th className={PINNED_ACTIONS_HEADER}>
-                            {t("transaction.column_actions")}
-                          </th>
-                          {/* TODO-021 — as wide as its content, like the rows' Asset cell */}
-                          <th className={`${PINNED_ASSET_HEADER} w-px whitespace-nowrap`}>
-                            {t("account_details.column_asset")}
-                          </th>
-                          {/* ACD-049 — P&L and last sold date */}
-                          <th className={FIGURE_HEADER}>
-                            {t("account_details.column_realized_pnl")}
-                          </th>
-                          {/* DIV-073 — dividends received + total revenues */}
-                          <th className={FIGURE_HEADER}>
-                            {t("account_details.column_dividends_received")}
-                          </th>
-                          <th className={FIGURE_HEADER}>
-                            {t("account_details.column_total_revenues")}
-                          </th>
-                          <th className={FIGURE_HEADER}>{t("account_details.column_closed_on")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {view.closedHoldings.map((row) => (
-                          <ClosedHoldingRow
-                            key={row.assetId}
-                            row={row}
-                            accountId={accountId}
-                            onBackfillPriceHistory={
-                              view.readOnly || !hasExternalProvider
-                                ? undefined
-                                : view.handleBackfillPriceHistory
-                            }
-                            isBackfillingPriceHistory={view.backfillingAssetIds.includes(
-                              row.assetId,
-                            )}
-                          />
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
+                <ClosedPositions accountId={accountId} view={view} scrollbar={scrollbar} />
               )}
             </div>
           )}
@@ -297,67 +140,18 @@ export function AccountDetailsView() {
         />
       )}
 
-      {/* IMP — Mounted only while open: each opening starts from picking a file. */}
-      {view.importOpen && (
-        <AccountImportModal
-          onClose={view.handleImportClose}
-          accountId={accountId}
-          accountName={view.summary?.accountName ?? ""}
-          accountCurrency={view.accountCurrency}
-        />
-      )}
-
-      {/* #864's mock — Open balance modal (account pre-filled, user picks asset inside) */}
-      <OpenBalanceModal
-        isOpen={view.openBalanceOpen}
-        onClose={view.handleOpenBalanceClose}
-        accountId={accountId}
-        accountName={view.summary?.accountName ?? ""}
-        assetId=""
-        assetName=""
-        onSubmitSuccess={view.handleOpenBalanceSuccess}
-      />
+      <HeaderForms accountId={accountId} view={view} />
 
       <CashActionForms accountId={accountId} view={view} />
 
       <HoldingPaymentForms accountId={accountId} view={view} />
 
-      {/* #864's mock, FSD-020 — Free-shares modal (distributing asset chosen inside) */}
-      {view.freeSharesOpen && (
-        <FreeSharesModal
-          isOpen
-          onClose={view.handleFreeSharesClose}
-          accountId={accountId}
-          heldAssets={view.activeNonCashHoldings}
-          accountCurrency={view.accountCurrency}
-          onSubmitSuccess={view.handleFreeSharesSuccess}
-        />
-      )}
-
-      {/* #864's mock, FEE-011 — one-off management-fee modal (charged asset chosen inside) */}
-      {view.managementFeeOpen && (
-        <ManagementFeeModal
-          isOpen
-          onClose={view.handleManagementFeeClose}
-          accountId={accountId}
-          heldAssets={view.activeNonCashHoldings}
-          onSubmitSuccess={view.handleManagementFeeSuccess}
-        />
-      )}
-
-      {/* #864's mock, INT-020 — interest modal (credited asset chosen inside, cash line included) */}
-      {view.interestOpen && (
-        <InterestModal
-          isOpen
-          onClose={view.handleInterestClose}
-          accountId={accountId}
-          heldAssets={view.interestEligibleHoldings}
-          onSubmitSuccess={view.handleInterestSuccess}
-        />
-      )}
-
       {/* The forms a holding row's actions open (split, fraction, write-off, transfer…) */}
-      <HoldingActionForms accountId={accountId} view={view} />
+      <HoldingActionForms
+        accountId={accountId}
+        accountCurrency={view.accountCurrency}
+        forms={view.holdingForms}
+      />
 
       {/* ACD-035/036 — add-transaction entry point is a global FAB (replaces the
           former contextual "Add Transaction" buttons in the header / empty states).

@@ -297,30 +297,30 @@ describe("useAccountDetailsView — free-shares modal state (#864's mock)", () =
   // #864's mock — freeSharesOpen starts as false
   it("freeSharesOpen starts as false (#864's mock)", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    expect(result.current.freeSharesOpen).toBe(false);
+    expect(result.current.headerForms.freeSharesOpen).toBe(false);
   });
 
   // #864's mock — handleFreeSharesOpen sets freeSharesOpen to true
   it("handleFreeSharesOpen sets freeSharesOpen to true (#864's mock)", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.handleFreeSharesOpen());
-    expect(result.current.freeSharesOpen).toBe(true);
+    act(() => result.current.headerForms.handleFreeSharesOpen());
+    expect(result.current.headerForms.freeSharesOpen).toBe(true);
   });
 
   // #864's mock — handleFreeSharesClose resets freeSharesOpen to false
   it("handleFreeSharesClose resets freeSharesOpen to false (#864's mock)", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.handleFreeSharesOpen());
-    act(() => result.current.handleFreeSharesClose());
-    expect(result.current.freeSharesOpen).toBe(false);
+    act(() => result.current.headerForms.handleFreeSharesOpen());
+    act(() => result.current.headerForms.handleFreeSharesClose());
+    expect(result.current.headerForms.freeSharesOpen).toBe(false);
   });
 
   // #864's mock — handleFreeSharesSuccess closes the modal
   it("handleFreeSharesSuccess closes the modal (#864's mock)", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.handleFreeSharesOpen());
-    act(() => result.current.handleFreeSharesSuccess());
-    expect(result.current.freeSharesOpen).toBe(false);
+    act(() => result.current.headerForms.handleFreeSharesOpen());
+    act(() => result.current.headerForms.handleFreeSharesSuccess());
+    expect(result.current.headerForms.freeSharesOpen).toBe(false);
   });
 });
 
@@ -335,19 +335,19 @@ describe("useAccountDetailsView — management-fee modal state (#864's mock)", (
 
   it("managementFeeOpen starts false and flips on open", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    expect(result.current.managementFeeOpen).toBe(false);
-    act(() => result.current.handleManagementFeeOpen());
-    expect(result.current.managementFeeOpen).toBe(true);
+    expect(result.current.headerForms.managementFeeOpen).toBe(false);
+    act(() => result.current.headerForms.handleManagementFeeOpen());
+    expect(result.current.headerForms.managementFeeOpen).toBe(true);
   });
 
   it("handleManagementFeeClose and handleManagementFeeSuccess close the modal", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.handleManagementFeeOpen());
-    act(() => result.current.handleManagementFeeClose());
-    expect(result.current.managementFeeOpen).toBe(false);
-    act(() => result.current.handleManagementFeeOpen());
-    act(() => result.current.handleManagementFeeSuccess());
-    expect(result.current.managementFeeOpen).toBe(false);
+    act(() => result.current.headerForms.handleManagementFeeOpen());
+    act(() => result.current.headerForms.handleManagementFeeClose());
+    expect(result.current.headerForms.managementFeeOpen).toBe(false);
+    act(() => result.current.headerForms.handleManagementFeeOpen());
+    act(() => result.current.headerForms.handleManagementFeeSuccess());
+    expect(result.current.headerForms.managementFeeOpen).toBe(false);
   });
 });
 
@@ -362,19 +362,19 @@ describe("useAccountDetailsView — interest modal state (#864's mock)", () => {
 
   it("interestOpen starts false and flips on open", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    expect(result.current.interestOpen).toBe(false);
-    act(() => result.current.handleInterestOpen());
-    expect(result.current.interestOpen).toBe(true);
+    expect(result.current.headerForms.interestOpen).toBe(false);
+    act(() => result.current.headerForms.handleInterestOpen());
+    expect(result.current.headerForms.interestOpen).toBe(true);
   });
 
   it("handleInterestClose and handleInterestSuccess close the modal", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.handleInterestOpen());
-    act(() => result.current.handleInterestClose());
-    expect(result.current.interestOpen).toBe(false);
-    act(() => result.current.handleInterestOpen());
-    act(() => result.current.handleInterestSuccess());
-    expect(result.current.interestOpen).toBe(false);
+    act(() => result.current.headerForms.handleInterestOpen());
+    act(() => result.current.headerForms.handleInterestClose());
+    expect(result.current.headerForms.interestOpen).toBe(false);
+    act(() => result.current.headerForms.handleInterestOpen());
+    act(() => result.current.headerForms.handleInterestSuccess());
+    expect(result.current.headerForms.interestOpen).toBe(false);
   });
 });
 
@@ -389,9 +389,9 @@ describe("useAccountDetailsView — fee-schedule modal target (FEE-011)", () => 
 
   it("feeScheduleTarget starts null and captures asset id + name on open", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    expect(result.current.feeScheduleTarget).toBeNull();
-    act(() => result.current.handleFeeScheduleOpen("asset-9", "Vanguard ETF"));
-    expect(result.current.feeScheduleTarget).toEqual({
+    expect(result.current.holdingForms.feeScheduleTarget).toBeNull();
+    act(() => result.current.holdingForms.handleFeeScheduleOpen("asset-9", "Vanguard ETF"));
+    expect(result.current.holdingForms.feeScheduleTarget).toEqual({
       assetId: "asset-9",
       assetName: "Vanguard ETF",
     });
@@ -399,12 +399,12 @@ describe("useAccountDetailsView — fee-schedule modal target (FEE-011)", () => 
 
   it("handleFeeScheduleClose and handleFeeScheduleSuccess clear the target", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.handleFeeScheduleOpen("asset-9", "Vanguard ETF"));
-    act(() => result.current.handleFeeScheduleClose());
-    expect(result.current.feeScheduleTarget).toBeNull();
-    act(() => result.current.handleFeeScheduleOpen("asset-9", "Vanguard ETF"));
-    act(() => result.current.handleFeeScheduleSuccess());
-    expect(result.current.feeScheduleTarget).toBeNull();
+    act(() => result.current.holdingForms.handleFeeScheduleOpen("asset-9", "Vanguard ETF"));
+    act(() => result.current.holdingForms.handleFeeScheduleClose());
+    expect(result.current.holdingForms.feeScheduleTarget).toBeNull();
+    act(() => result.current.holdingForms.handleFeeScheduleOpen("asset-9", "Vanguard ETF"));
+    act(() => result.current.holdingForms.handleFeeScheduleSuccess());
+    expect(result.current.holdingForms.feeScheduleTarget).toBeNull();
   });
 });
 
@@ -570,7 +570,7 @@ describe("useAccountDetailsView — activeNonCashHoldings filter (DIV-011, #734'
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
     await act(async () => {});
 
-    expect(result.current.interestEligibleHoldings).toEqual([
+    expect(result.current.headerForms.interestEligibleHoldings).toEqual([
       { assetId: "system-cash-eur", assetName: "Cash EUR", assetCurrency: "EUR" },
       { assetId: "asset-active", assetName: "Active Co", assetCurrency: "USD" },
     ]);
@@ -619,7 +619,7 @@ describe("useAccountDetailsView — activeNonCashHoldings filter (DIV-011, #734'
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
     await act(async () => {});
 
-    expect(result.current.interestEligibleHoldings).toEqual([
+    expect(result.current.headerForms.interestEligibleHoldings).toEqual([
       { assetId: "system-cash-eur", assetName: "Cash EUR", assetCurrency: "EUR" },
       { assetId: "asset-flagged", assetName: "Flagged Co", assetCurrency: "EUR" },
     ]);
@@ -643,12 +643,12 @@ describe("useAccountDetailsView — where nothing is recorded (ACC-061, DEM-020)
     act(() => result.current.handleAddTransaction());
     act(() => result.current.handleDividendOpen());
     act(() => result.current.handleReturnOfCapitalOpen());
-    act(() => result.current.handleFreeSharesOpen());
+    act(() => result.current.headerForms.handleFreeSharesOpen());
     act(() => result.current.handleDepositOpen());
     act(() => result.current.handleWithdrawalOpen());
     act(() => result.current.handleAccountFeeOpen());
-    act(() => result.current.handleOpenBalanceOpen());
-    act(() => result.current.handleImportOpen());
+    act(() => result.current.headerForms.handleOpenBalanceOpen());
+    act(() => result.current.headerForms.handleImportOpen());
     act(() =>
       result.current.handleBuyOpen({
         accountName: "Main",
@@ -672,12 +672,12 @@ describe("useAccountDetailsView — where nothing is recorded (ACC-061, DEM-020)
 
     expect(result.current.dividendOpen).toBe(false);
     expect(result.current.returnOfCapitalOpen).toBe(false);
-    expect(result.current.freeSharesOpen).toBe(false);
+    expect(result.current.headerForms.freeSharesOpen).toBe(false);
     expect(result.current.depositOpen).toBe(false);
     expect(result.current.withdrawalOpen).toBe(false);
     expect(result.current.accountFeeOpen).toBe(false);
-    expect(result.current.openBalanceOpen).toBe(false);
-    expect(result.current.importOpen).toBe(false);
+    expect(result.current.headerForms.openBalanceOpen).toBe(false);
+    expect(result.current.headerForms.importOpen).toBe(false);
     expect(result.current.buyTarget).toBeNull();
     expect(result.current.sellTarget).toBeNull();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -706,15 +706,15 @@ describe("useAccountDetailsView — where nothing is recorded (ACC-061, DEM-020)
 
     const target = { assetId: "a1", assetName: "A1", accountCurrency: "EUR" } as never;
     act(() => {
-      result.current.handleManagementFeeOpen();
-      result.current.handleInterestOpen();
-      result.current.handleFeeScheduleOpen("a1", "A1");
-      result.current.handleSplitOpen("a1");
-      result.current.handleFractionOpen("a1");
-      result.current.handleWriteOffOpen(target);
-      result.current.handleTransferOpen(target);
-      result.current.handleCashTransferOpen(target);
-      result.current.handleShareExchangeOpen(target);
+      result.current.headerForms.handleManagementFeeOpen();
+      result.current.headerForms.handleInterestOpen();
+      result.current.holdingForms.handleFeeScheduleOpen("a1", "A1");
+      result.current.holdingForms.handleSplitOpen("a1");
+      result.current.holdingForms.handleFractionOpen("a1");
+      result.current.holdingForms.handleWriteOffOpen(target);
+      result.current.holdingForms.handleTransferOpen(target);
+      result.current.holdingForms.handleCashTransferOpen(target);
+      result.current.holdingForms.handleShareExchangeOpen(target);
     });
     await act(async () => {
       await result.current.handleTogglePriceRefreshBlocked("a1", false);
@@ -723,15 +723,15 @@ describe("useAccountDetailsView — where nothing is recorded (ACC-061, DEM-020)
 
     const { current: view } = result;
     const forms = [
-      view.managementFeeOpen,
-      view.interestOpen,
-      view.feeScheduleTarget,
-      view.splitTarget,
-      view.fractionTarget,
-      view.writeOffTarget,
-      view.transferTarget,
-      view.cashTransferTarget,
-      view.shareExchangeTarget,
+      view.headerForms.managementFeeOpen,
+      view.headerForms.interestOpen,
+      view.holdingForms.feeScheduleTarget,
+      view.holdingForms.splitTarget,
+      view.holdingForms.fractionTarget,
+      view.holdingForms.writeOffTarget,
+      view.holdingForms.transferTarget,
+      view.holdingForms.cashTransferTarget,
+      view.holdingForms.shareExchangeTarget,
     ];
     expect(forms.filter(Boolean)).toHaveLength(opened);
     expect(mockBlock).toHaveBeenCalledTimes(archived ? 0 : 1);
@@ -823,9 +823,9 @@ describe("useAccountDetailsView — split modal target (SPL-061)", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
     await act(async () => {});
 
-    expect(result.current.splitTarget).toBeNull();
-    act(() => result.current.handleSplitOpen("asset-split"));
-    expect(result.current.splitTarget).toEqual({
+    expect(result.current.holdingForms.splitTarget).toBeNull();
+    act(() => result.current.holdingForms.handleSplitOpen("asset-split"));
+    expect(result.current.holdingForms.splitTarget).toEqual({
       assetId: "asset-split",
       assetName: "Alphabet Inc",
       markedSplits: [],
@@ -837,8 +837,8 @@ describe("useAccountDetailsView — split modal target (SPL-061)", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
     await act(async () => {});
 
-    act(() => result.current.handleSplitOpen("asset-missing"));
-    expect(result.current.splitTarget).toBeNull();
+    act(() => result.current.holdingForms.handleSplitOpen("asset-missing"));
+    expect(result.current.holdingForms.splitTarget).toBeNull();
   });
 
   it("handleSplitClose and handleSplitSuccess clear the target", async () => {
@@ -846,13 +846,13 @@ describe("useAccountDetailsView — split modal target (SPL-061)", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
     await act(async () => {});
 
-    act(() => result.current.handleSplitOpen("asset-split"));
-    act(() => result.current.handleSplitClose());
-    expect(result.current.splitTarget).toBeNull();
+    act(() => result.current.holdingForms.handleSplitOpen("asset-split"));
+    act(() => result.current.holdingForms.handleSplitClose());
+    expect(result.current.holdingForms.splitTarget).toBeNull();
 
-    act(() => result.current.handleSplitOpen("asset-split"));
-    act(() => result.current.handleSplitSuccess());
-    expect(result.current.splitTarget).toBeNull();
+    act(() => result.current.holdingForms.handleSplitOpen("asset-split"));
+    act(() => result.current.holdingForms.handleSplitSuccess());
+    expect(result.current.holdingForms.splitTarget).toBeNull();
   });
 
   // FRA-010 — the Fraction's form opens on the holding of its row, never in an archived account.
@@ -861,19 +861,19 @@ describe("useAccountDetailsView — split modal target (SPL-061)", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
     await act(async () => {});
 
-    act(() => result.current.handleFractionOpen("asset-missing"));
-    expect(result.current.fractionTarget).toBeNull();
-    act(() => result.current.handleFractionOpen("asset-split"));
-    expect(result.current.fractionTarget).toEqual({
+    act(() => result.current.holdingForms.handleFractionOpen("asset-missing"));
+    expect(result.current.holdingForms.fractionTarget).toBeNull();
+    act(() => result.current.holdingForms.handleFractionOpen("asset-split"));
+    expect(result.current.holdingForms.fractionTarget).toEqual({
       assetId: "asset-split",
       assetName: "Alphabet Inc",
     });
-    act(() => result.current.handleFractionClose());
-    expect(result.current.fractionTarget).toBeNull();
+    act(() => result.current.holdingForms.handleFractionClose());
+    expect(result.current.holdingForms.fractionTarget).toBeNull();
 
-    act(() => result.current.handleFractionOpen("asset-split"));
-    act(() => result.current.handleFractionSuccess());
-    expect(result.current.fractionTarget).toBeNull();
+    act(() => result.current.holdingForms.handleFractionOpen("asset-split"));
+    act(() => result.current.holdingForms.handleFractionSuccess());
+    expect(result.current.holdingForms.fractionTarget).toBeNull();
   });
 });
 
@@ -886,9 +886,9 @@ describe("useAccountDetailsView — an account not archived (ACC-061)", () => {
     });
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
     act(() => {
-      result.current.handleImportOpen();
+      result.current.headerForms.handleImportOpen();
       result.current.handleDepositOpen();
-      result.current.handleOpenBalanceOpen();
+      result.current.headerForms.handleOpenBalanceOpen();
     });
     return result.current;
   };
@@ -896,7 +896,11 @@ describe("useAccountDetailsView — an account not archived (ACC-061)", () => {
   it("opens them in any other account", () => {
     const view = open(false);
     expect([view.archived, view.readOnly]).toEqual([false, false]);
-    expect([view.importOpen, view.depositOpen, view.openBalanceOpen]).toEqual([true, true, true]);
+    expect([
+      view.headerForms.importOpen,
+      view.depositOpen,
+      view.headerForms.openBalanceOpen,
+    ]).toEqual([true, true, true]);
   });
 
   // #1671 — from the first steps, "Enter the available cash" arrives on the deposit's form.

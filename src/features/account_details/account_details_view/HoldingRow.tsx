@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { LinkButton } from "@/ui/components/button/LinkButton";
-import { useCachedAccounts, useCachedAssets } from "../gateway";
+import { useCachedAccounts } from "../gateway";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import { PnlCell } from "../shared/PnlCell";
 import {
@@ -18,6 +18,7 @@ import { HoldingPriceCell } from "./HoldingPriceCell";
 import { HoldingRowActions } from "./HoldingRowActions";
 import { HoverDetail } from "./HoverDetail";
 import { UnrecordedSplitChip } from "./UnrecordedSplitChip";
+import { useAssetFlags } from "./useAssetFlags";
 import {
   type HoldingRowActionHandlers,
   useOpenAssetDetail,
@@ -53,15 +54,13 @@ export function HoldingRow({
   ...handlers
 }: HoldingRowProps) {
   const { t } = useTranslation();
-  const asset = useCachedAssets().find((a) => a.id === row.assetId);
-  const isArchived = asset?.is_archived ?? false;
+  const { isArchived, isPriceRefreshBlocked } = useAssetFlags(row.assetId);
   const accountCurrency = useCachedAccounts().find((a) => a.id === accountId)?.currency;
   // The price and the value are in the asset's currency, every other figure in the account's.
   const foreignCurrency =
     accountCurrency !== undefined && accountCurrency !== row.assetCurrency
       ? row.assetCurrency
       : null;
-  const isPriceRefreshBlocked = asset?.price_refresh_blocked ?? false;
   const { handleOpenAssetDetail, handleRowKeyDown } = useOpenAssetDetail(row.assetId, isArchived);
   const handleRecordFxRate = useRecordFxRate(accountId, row.assetCurrency);
 
