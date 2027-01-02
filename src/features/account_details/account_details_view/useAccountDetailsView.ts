@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
-import type { HoldingDetail } from "@/bindings";
 import { isArchivedAccount } from "@/lib/accountChoices";
 import { isCashAsset } from "@/lib/cashAsset";
 import { isPositiveQuantity } from "@/lib/microUnits";
@@ -8,7 +7,7 @@ import { patchModalSearch } from "@/lib/modalSearch";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { useCachedAssets } from "../gateway";
 import { toPriceableAssets } from "../shared/presenter";
-import type { ModalTarget, SellTarget } from "../shared/types";
+import type { ModalTarget, PricedAsset, SellTarget } from "../shared/types";
 import { useAccountDetails } from "./useAccountDetails";
 import { useCashActions } from "./useCashActions";
 import { useHeaderForms } from "./useHeaderForms";
@@ -45,7 +44,9 @@ export function useAccountDetailsView(accountId: string) {
   // ---------------------------------------------------------------------------
   const [buyTarget, setBuyTarget] = useState<ModalTarget | null>(null);
   const [sellTarget, setSellTarget] = useState<SellTarget | null>(null);
-  const [historyTarget, setHistoryTarget] = useState<HoldingDetail | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<(PricedAsset & { isHeld: boolean }) | null>(
+    null,
+  );
 
   // ---------------------------------------------------------------------------
   // Handlers
@@ -84,13 +85,20 @@ export function useAccountDetailsView(accountId: string) {
     data.retry();
   }, [data]);
 
-  // MKT-072 — open price history modal for a holding
+  // MKT-070 — the prices of an active holding's asset, or of a closed position's
   const handlePriceHistory = useCallback(
     (assetId: string) => {
-      const holding = data.holdingDetails.find((h) => h.asset_id === assetId);
-      if (holding) setHistoryTarget(holding);
+      const asset = cachedAssets.find((a) => a.id === assetId);
+      if (!asset) return;
+      setHistoryTarget({
+        assetId,
+        assetName: asset.name,
+        assetCurrency: asset.currency,
+        isArchived: asset.is_archived,
+        isHeld: data.holdingDetails.some((h) => h.asset_id === assetId),
+      });
     },
-    [data.holdingDetails],
+    [cachedAssets, data.holdingDetails],
   );
   const handleHistoryClose = useCallback(() => setHistoryTarget(null), []);
 
@@ -141,7 +149,11 @@ export function useAccountDetailsView(accountId: string) {
   // MKT-011 — priceable holdings for the price modal's asset combobox. Memoized
   // so the stable reference does not thrash the combobox on every parent render
   // (e.g. an AssetPriceUpdated event while the modal is open).
-  const priceableAssets = useMemo(() => toPriceableAssets(data.holdings), [data.holdings]);
+  // MKT-070A — an archived asset takes no price.
+  const priceableAssets = useMemo(() => {
+    const closedToPrices = new Set(cachedAssets.filter((a) => a.is_archived).map((a) => a.id));
+    return toPriceableAssets(data.holdings).filter((a) => !closedToPrices.has(a.assetId));
+  }, [data.holdings, cachedAssets]);
   return {
     // Data layer (re-exposed)
     isLoading: data.isLoading,

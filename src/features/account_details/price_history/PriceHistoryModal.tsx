@@ -1,29 +1,28 @@
-import { CalendarSync, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarSync, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AssetPrice, HoldingDetail } from "@/bindings";
+import type { AssetPrice } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { formatPrice } from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
-import { IconButton } from "@/ui/components/button/IconButton";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
 import { ListModal } from "@/ui/components/modal/ListModal";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import { PriceModal } from "../account_details_view/PriceModal";
-import { formatSource } from "../shared/presenter";
-import type { PriceableAsset } from "../shared/types";
+import type { PriceableAsset, PricedAsset } from "../shared/types";
 import { EditPriceForm } from "./EditPriceForm";
+import { PriceHistoryTable } from "./PriceHistoryTable";
 import { PriceSourceChoice } from "./PriceSourceChoice";
 import { usePriceHistory } from "./usePriceHistory";
 
 interface PriceHistoryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  holding: HoldingDetail;
-  /** Account whose holdings are selectable in the add-price combobox (MKT-011). */
-  accountId: string;
-  /** Active non-cash holdings selectable when adding a price. */
+  asset: PricedAsset;
+  /** The account that actively holds the asset; null where none gives it (MKT-075A). */
+  accountId: string | null;
+  /** That account's active non-cash holdings, selectable when adding a price (MKT-011). */
   priceableAssets: PriceableAsset[];
   /** MKT-156 — price fetched or typed by hand; absent when nothing can be fetched (MKT-212). */
   onTogglePriceRefreshBlocked?: (assetId: string, currentlyBlocked: boolean) => void;
@@ -36,7 +35,7 @@ interface PriceHistoryModalProps {
 export function PriceHistoryModal({
   isOpen,
   onClose,
-  holding,
+  asset,
   accountId,
   priceableAssets,
   onTogglePriceRefreshBlocked,
@@ -54,15 +53,15 @@ export function PriceHistoryModal({
     confirmDelete,
     refetch,
     reload,
-  } = usePriceHistory({ assetId: holding.asset_id });
+  } = usePriceHistory({ assetId: asset.assetId });
 
   const [editTarget, setEditTarget] = useState<AssetPrice | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AssetPrice | null>(null);
   const [showAddPrice, setShowAddPrice] = useState(false);
 
   useEffect(() => {
-    logger.info("[PriceHistoryModal] mounted", { assetId: holding.asset_id });
-  }, [holding.asset_id]);
+    logger.info("[PriceHistoryModal] mounted", { assetId: asset.assetId });
+  }, [asset.assetId]);
 
   // MKT-075 — "Add price" re-uses the existing PriceModal; refetch on success
   const handleAddPriceSuccess = useCallback(() => {
@@ -72,9 +71,9 @@ export function PriceHistoryModal({
 
   // MKT-190 — the prices written show once the history is filled.
   const handleBackfill = useCallback(async () => {
-    await onBackfillPriceHistory?.(holding.asset_id);
+    await onBackfillPriceHistory?.(asset.assetId);
     refetch();
-  }, [onBackfillPriceHistory, holding.asset_id, refetch]);
+  }, [onBackfillPriceHistory, asset.assetId, refetch]);
 
   // MKT-086 — snackbar + refetch after successful edit
   const handleEditSuccess = useCallback(() => {
@@ -97,9 +96,9 @@ export function PriceHistoryModal({
     return (
       <EditPriceForm
         isOpen={isOpen}
-        assetId={holding.asset_id}
-        assetName={holding.asset_name}
-        assetCurrency={holding.asset_currency}
+        assetId={asset.assetId}
+        assetName={asset.assetName}
+        assetCurrency={asset.assetCurrency}
         target={editTarget}
         onSuccess={handleEditSuccess}
         onBack={() => setEditTarget(null)}
@@ -113,37 +112,41 @@ export function PriceHistoryModal({
       <ListModal
         isOpen={isOpen}
         onClose={onClose}
-        title={`${t("price_history.title")} — ${holding.asset_name}`}
+        title={`${t("price_history.title")} — ${asset.assetName}`}
         maxWidth="max-w-2xl"
         footer={
-          /* MKT-075 — always-visible "Add price" action */
-          <div className="flex flex-wrap justify-end gap-2">
-            {onBackfillPriceHistory && (
-              <Button
-                id="price-history-backfill"
-                variant="secondary"
-                size="sm"
-                icon={<CalendarSync size={14} />}
-                onClick={handleBackfill}
-                loading={isBackfilling}
-              >
-                {t("mkt.backfill.action")}
-              </Button>
-            )}
-            <Button
-              id="price-history-add"
-              variant="primary"
-              size="sm"
-              icon={<Plus size={14} />}
-              onClick={() => setShowAddPrice(true)}
-            >
-              {t("price_history.add_price")}
-            </Button>
-          </div>
+          // MKT-075, MKT-070A — "Add price", but for an archived asset
+          (onBackfillPriceHistory || !asset.isArchived) && (
+            <div className="flex flex-wrap justify-end gap-2">
+              {onBackfillPriceHistory && (
+                <Button
+                  id="price-history-backfill"
+                  variant="secondary"
+                  size="sm"
+                  icon={<CalendarSync size={14} />}
+                  onClick={handleBackfill}
+                  loading={isBackfilling}
+                >
+                  {t("mkt.backfill.action")}
+                </Button>
+              )}
+              {!asset.isArchived && (
+                <Button
+                  id="price-history-add"
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus size={14} />}
+                  onClick={() => setShowAddPrice(true)}
+                >
+                  {t("price_history.add_price")}
+                </Button>
+              )}
+            </div>
+          )
         }
       >
         {onTogglePriceRefreshBlocked && (
-          <PriceSourceChoice assetId={holding.asset_id} onToggle={onTogglePriceRefreshBlocked} />
+          <PriceSourceChoice assetId={asset.assetId} onToggle={onTogglePriceRefreshBlocked} />
         )}
         {/* MKT-096 */}
         {deleteError && (
@@ -175,67 +178,28 @@ export function PriceHistoryModal({
           /* MKT-073 — empty state with "Add price" CTA */
           <div className="flex flex-col items-center gap-3 py-4">
             <p className="text-sm text-m3-on-surface-variant italic">{t("price_history.empty")}</p>
-            <Button
-              id="price-history-empty-add"
-              variant="primary"
-              size="sm"
-              icon={<Plus size={14} />}
-              onClick={() => setShowAddPrice(true)}
-            >
-              {t("price_history.add_price")}
-            </Button>
+            {!asset.isArchived && (
+              <Button
+                id="price-history-empty-add"
+                variant="primary"
+                size="sm"
+                icon={<Plus size={14} />}
+                onClick={() => setShowAddPrice(true)}
+              >
+                {t("price_history.add_price")}
+              </Button>
+            )}
           </div>
         ) : (
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className="m3-th text-left">{t("price_history.column_date")}</th>
-                <th className="m3-th text-right">
-                  {t("price_history.column_price")} ({holding.asset_currency})
-                </th>
-                <th className="m3-th text-left">{t("price_history.column_source")}</th>
-                <th className="m3-th" />
-              </tr>
-            </thead>
-            <tbody>
-              {prices.map((row) => {
-                const sourceLabel = formatSource(row.source);
-                return (
-                  <tr key={row.date} className="m3-tr">
-                    <td className="m3-td">{formatIsoDateNumeric(row.date, i18n.language)}</td>
-                    <td className="m3-td text-right tabular-nums">{formatPrice(row.price)}</td>
-                    <td className="m3-td">
-                      {sourceLabel && (
-                        <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-m3-surface-container-highest text-m3-on-surface-variant">
-                          {t(sourceLabel)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="m3-td">
-                      <div className="flex items-center gap-1 justify-end">
-                        <IconButton
-                          id={`price-history-edit-${row.date}`}
-                          icon={<Pencil size={14} />}
-                          size="sm"
-                          aria-label={t("price_history.action_edit")}
-                          onClick={() => setEditTarget(row)}
-                        />
-                        <IconButton
-                          id={`price-history-delete-${row.date}`}
-                          icon={<Trash2 size={14} />}
-                          size="sm"
-                          variant="error"
-                          aria-label={t("price_history.action_delete")}
-                          onClick={() => setDeleteTarget(row)}
-                          disabled={deletingDate === row.date}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <PriceHistoryTable
+            prices={prices}
+            currency={asset.assetCurrency}
+            actions={
+              asset.isArchived
+                ? null
+                : { onEdit: setEditTarget, onDelete: setDeleteTarget, deletingDate }
+            }
+          />
         )}
       </ListModal>
 
@@ -245,13 +209,13 @@ export function PriceHistoryModal({
           isOpen
           onClose={() => setShowAddPrice(false)}
           assets={priceableAssets}
-          initialAssetId={holding.asset_id}
+          initialAssetId={asset.assetId}
           accountId={accountId}
           onSubmitSuccess={handleAddPriceSuccess}
           onRecorded={(recordedAssetId) => {
             // Only the displayed asset's history needs refreshing; a price for a
             // switched-to asset shows on its own history (MKT-014).
-            if (recordedAssetId === holding.asset_id) refetch();
+            if (recordedAssetId === asset.assetId) refetch();
           }}
         />
       )}
@@ -266,7 +230,7 @@ export function PriceHistoryModal({
           title={t("price_history.delete_confirm_title")}
           message={t("price_history.delete_confirm_message", {
             date: formatIsoDateNumeric(deleteTarget.date, i18n.language),
-            price: `${formatPrice(deleteTarget.price)} ${holding.asset_currency}`,
+            price: `${formatPrice(deleteTarget.price)} ${asset.assetCurrency}`,
           })}
           busy={deletingDate !== null}
           confirmLabel={t("action.delete")}

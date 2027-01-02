@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Edit2 } from "lucide-react";
+import { Archive, ArchiveRestore, Edit2, LineChart } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Asset, AssetListLine, OtherListing } from "@/bindings";
 import { formatPrice } from "@/lib/shownFigures";
@@ -24,6 +24,8 @@ interface AssetRowProps {
   isSelected: boolean;
   onSelect: (assetId: string) => void;
   onEdit: (assetId: string) => void;
+  /** MKT-070 — opens its prices. */
+  onPrices: (assetId: string) => void;
   onArchive: (asset: Asset) => void;
   onUnarchive: (asset: Asset) => void;
 }
@@ -37,6 +39,7 @@ export function AssetRow({
   isSelected,
   onSelect,
   onEdit,
+  onPrices,
   onArchive,
   onUnarchive,
 }: AssetRowProps) {
@@ -81,6 +84,18 @@ export function AssetRow({
         <td className={CELL}>
           {!isCash && (
             <div className="flex items-center gap-0.5">
+              <IconButton
+                icon={<LineChart size={16} />}
+                size="xs"
+                shape="round"
+                tooltip
+                id={`action-prices-asset-${asset.id}`}
+                aria-label={t("asset.action_prices")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPrices(asset.id);
+                }}
+              />
               <IconButton
                 icon={<Edit2 size={16} />}
                 size="xs"

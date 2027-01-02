@@ -57,6 +57,23 @@ describe("usePriceModal", () => {
     expect(result.current.date).toBe(STORED_DATE);
   });
 
+  // MKT-075A — no active holding gives the asset: its date is today's, and no account keeps it.
+  it("mkt_075a starts at today without an account, and keeps no date for one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 3, 2, 12) });
+    try {
+      const props = { ...BASE_PROPS, accountId: null };
+      mockRecordAssetPrice.mockResolvedValue({ status: "ok", data: null });
+      const { result } = renderHook(() => usePriceModal(props));
+      expect(result.current.date).toBe("2026-04-02");
+      act(() => result.current.handleChange("price", "104.20"));
+      await act(async () => result.current.handleSubmit(fakeSubmit));
+      expect(mockRecordAssetPrice).toHaveBeenCalledTimes(1);
+      expect(mockSetLastOperationDate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // MKT-011 — asset is pre-selected to the launched holding; price starts empty.
   it("MKT-011 — pre-selects the initial asset and opens with an empty price", () => {
     const { result } = renderHook(() => usePriceModal(BASE_PROPS));

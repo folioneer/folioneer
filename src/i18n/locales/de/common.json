@@ -65,6 +65,7 @@
     "unarchive_confirm_message": "Die Anlage wird wieder aktiv, kann bearbeitet werden und erhält neue Kurse.",
     "action_archive": "Archivieren",
     "action_unarchive": "Archivierung aufheben",
+    "action_prices": "Kurs der Anlage",
     "action_edit": "Bearbeiten",
     "open_edit": "Anlage {{name}} bearbeiten",
     "error_load": "Die Anlagen konnten nicht geladen werden.",

@@ -48,6 +48,7 @@ export function AssetTable({ searchTerm, showArchived, heldOnly }: AssetTablePro
     sortConfig,
     handleSort,
     openEditAsset,
+    openPrices,
   } = useAssetTable(assets, searchTerm, showArchived, heldOnly);
 
   // Archive state
@@ -180,6 +181,7 @@ export function AssetTable({ searchTerm, showArchived, heldOnly }: AssetTablePro
                 isSelected={selectedAssetId === asset.id}
                 onSelect={setSelectedAssetId}
                 onEdit={openEditAsset}
+                onPrices={openPrices}
                 onArchive={({ id, name }) => {
                   setAssetToArchive({ id, name });
                   setIsArchiveDialogOpen(true);

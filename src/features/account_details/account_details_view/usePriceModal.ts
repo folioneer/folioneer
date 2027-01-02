@@ -4,6 +4,7 @@ import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationD
 import { logger } from "@/lib/logger";
 import { decimalToNumber } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
+import { todayIso } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
 import { assetPriceMutationErrorToI18n } from "../shared/priceMessages";
@@ -15,8 +16,9 @@ export interface UsePriceModalProps {
   assets: PriceableAsset[];
   /** Asset pre-selected when the modal opens (the holding it was launched from). */
   initialAssetId: string;
-  /** Account whose stored last-operation date seeds the date field (MKT-011). */
-  accountId: string;
+  /** Account whose stored last-operation date seeds the date field (MKT-011); null where no
+   * active holding gives the asset: the date starts at today (MKT-075A). */
+  accountId: string | null;
   onSubmitSuccess?: () => void;
   /**
    * Refresh-only callback for "record & add another" — keeps the modal open
@@ -56,7 +58,9 @@ export function usePriceModal({
   const { t } = useTranslation();
   const showSnackbar = useSnackbar();
   const [assetId, setAssetId] = useState(initialAssetId);
-  const [date, setDate] = useState(() => getLastOperationDate(accountId));
+  const [date, setDate] = useState(() =>
+    accountId === null ? todayIso() : getLastOperationDate(accountId),
+  );
   const [price, setPrice] = useState("");
   const [submitError, setSubmitError] = useState<I18nMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -96,7 +100,7 @@ export function usePriceModal({
       if (result.status === "ok") {
         // Remember the date so the next operation on this account pre-fills it,
         // consistent with every other operation hook (MKT-011).
-        setLastOperationDate(accountId, date);
+        if (accountId !== null) setLastOperationDate(accountId, date);
         showSnackbar(t("price_modal.success"));
         return true;
       }

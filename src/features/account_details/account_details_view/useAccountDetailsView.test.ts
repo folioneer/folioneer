@@ -127,6 +127,72 @@ describe("useAccountDetailsView — price history backfill (MKT-190/197)", () =>
   });
 });
 
+// MKT-070, MKT-075A — a closed position leads to its asset's prices as an active holding does.
+describe("useAccountDetailsView — an asset's prices", () => {
+  it.each([
+    ["held", true, false],
+    ["sold", false, false],
+    ["sold", false, true],
+  ])(
+    "mkt_s17 opens the prices of an asset %s (held: %s, archived: %s)",
+    async (assetId, isHeld, isArchived) => {
+      const asset = { id: assetId, name: "Ardent", currency: "EUR", is_archived: isArchived };
+      useAppStore.setState({
+        assets: [asset] as never,
+        accounts: [{ id: "acc-1", name: "Main", currency: "EUR" }] as never,
+      });
+      mockGetAccountDetails.mockResolvedValue({
+        status: "ok",
+        data: {
+          account_name: "Main",
+          holdings: [{ asset_id: "held", quantity: "1" }],
+          closed_holdings: [],
+        },
+      } as never);
+      const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+      await act(async () => {});
+
+      act(() => result.current.handlePriceHistory(assetId));
+      expect(result.current.historyTarget).toEqual({
+        assetId,
+        assetName: "Ardent",
+        assetCurrency: "EUR",
+        isArchived,
+        isHeld,
+      });
+      act(() => result.current.handleHistoryClose());
+      expect(result.current.historyTarget).toBeNull();
+    },
+  );
+
+  // MKT-070A — no price is offered to record for an archived asset, from another's form either.
+  it("leaves an archived asset out of those a price can be given to", async () => {
+    const asset = (id: string, is_archived: boolean) => ({
+      id,
+      name: id,
+      currency: "EUR",
+      is_archived,
+    });
+    useAppStore.setState({
+      assets: [asset("held", false), asset("archived", true)] as never,
+      accounts: [{ id: "acc-1", name: "Main", currency: "EUR" }] as never,
+    });
+    mockGetAccountDetails.mockResolvedValue({
+      status: "ok",
+      data: {
+        account_name: "Main",
+        holdings: ["held", "archived"].map((asset_id) =>
+          makeHoldingDetail({ asset_id, asset_name: asset_id }),
+        ),
+        closed_holdings: [],
+      },
+    } as never);
+    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+    await act(async () => {});
+    expect(result.current.priceableAssets.map((a) => a.assetId)).toEqual(["held"]);
+  });
+});
+
 describe("useAccountDetailsView — price typed by hand toggle (MKT-156/157)", () => {
   beforeEach(() => {
     mockBlock.mockReset();

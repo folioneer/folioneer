@@ -601,3 +601,22 @@ async fn mkt_195_what_cannot_be_saved_rejects_the_backfill() {
         assert!(ctx.price_days().await.is_empty(), "{table}");
     }
 }
+
+// MKT-S17 — from the closed position, the prices of the time the asset was held are filled and
+// read.
+#[tokio::test]
+async fn mkt_s17_the_price_of_an_asset_sold() {
+    let served = ScriptedProvider::serving(vec![
+        close("2024-06-11", 10_000_000),
+        close("2024-06-12", 11_000_000),
+    ]);
+    let sold = build_ctx("2024-06-10", "2024-06-30", served).await;
+    sold.portfolio
+        .sold(&sold.account_id, &sold.asset_id, "2024-06-12", 1, 100)
+        .await;
+
+    sold.backfill().await.expect("filled");
+
+    let days = sold.portfolio.price_days(&sold.asset_id).await;
+    assert_eq!(days, ["2024-06-11", "2024-06-12"]);
+}

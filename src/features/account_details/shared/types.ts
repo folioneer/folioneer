@@ -45,6 +45,12 @@ export interface PriceableAsset {
   assetCurrency: string;
 }
 
+/** The asset whose prices are shown (MKT-070). */
+export interface PricedAsset extends PriceableAsset {
+  /** MKT-070A — its prices are read, none is recorded, corrected or deleted. */
+  isArchived: boolean;
+}
+
 /** The holding a write-off takes a quantity out of (WOF-050/051). */
 export type WriteOffTarget = {
   assetId: string;
