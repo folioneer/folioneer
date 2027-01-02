@@ -33,4 +33,14 @@ describe("deletedFigures (#1602)", () => {
     const cash = { asset_id: "system-cash-eur", total_amount: 0 };
     expect(of("Interest", cash)).toEqual({ quantity: null, amount: "10.00" });
   });
+
+  // A Cash Asset's quantity is its amount.
+  it("#1658 gives the amount alone of a cash transfer's side", () => {
+    setDisplayLocale("en");
+    const cash = { asset_id: "system-cash-eur", transfer_id: "t", quantity: "1500" };
+    for (const type of ["TransferIn", "TransferOut"] as const) {
+      expect(of(type, cash)).toEqual({ quantity: null, amount: "1,500.00" });
+      expect(of(type, { transfer_id: "t" })).toEqual({ quantity: "10", amount: "1,500.00" });
+    }
+  });
 });

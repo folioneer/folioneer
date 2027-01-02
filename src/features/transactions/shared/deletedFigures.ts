@@ -12,7 +12,10 @@ export function movesNoMoney(type: string): boolean {
 
 /** The figures the question before a deletion gives of a transaction. */
 export interface DeletedFigures {
-  /** The units of a part of a transfer or of a share exchange; null for any other. */
+  /**
+   * The units of a part of a transfer or of a share exchange; null for any other, and for cash
+   * whose amount is given: a Cash Asset's quantity is its amount.
+   */
   quantity: string | null;
   /** In the account's currency; null where the journal shows none. */
   amount: string | null;
@@ -32,8 +35,9 @@ export function deletedFigures(tx: Transaction): DeletedFigures {
   // A part of a transfer, its fee in units included, goes with the whole transfer.
   const moved = tx.transfer_id != null || EXCHANGED.includes(tx.transaction_type);
   const amount = amountOf(tx);
+  const givenAsAmount = isCashAsset(tx.asset_id) && amount !== null;
   return {
-    quantity: moved ? formatQuantity(tx.quantity) : null,
+    quantity: moved && !givenAsAmount ? formatQuantity(tx.quantity) : null,
     amount: amount === null ? null : microToFormatted(amount, 2),
   };
 }
