@@ -7,13 +7,14 @@ import type {
   TransferView,
 } from "@/bindings";
 import { isCashAsset } from "@/lib/cashAsset";
+import { decimalToMicro, microPerUnit } from "@/lib/microUnits";
 import {
-  decimalToMicro,
+  exactWhenCut,
+  formatAmount,
+  formatPercent,
+  formatPrice,
   formatQuantity,
-  microPerUnit,
-  microToFormatted,
-  microToFormattedPrice,
-} from "@/lib/microUnits";
+} from "@/lib/shownFigures";
 import { todayIso } from "@/ui/format/date";
 import type {
   ClosedHoldingRowViewModel,
@@ -29,11 +30,11 @@ export const DASH = "—";
 
 /**
  * MKT-032 — Derives the Current Price cell state from a holding's data.
- * Pure function: no i18n; price formatting delegates to `microToFormattedPrice`.
+ * Pure function: no i18n; price formatting delegates to `formatPrice`.
  */
 function derivePriceState(detail: HoldingDetail): CurrentPriceState {
   if (detail.current_price !== null) {
-    return { kind: "present", formatted: microToFormattedPrice(detail.current_price) };
+    return { kind: "present", formatted: formatPrice(detail.current_price) };
   }
   if (detail.asset_reference.trim() === "") {
     return { kind: "missing_ticker" };
@@ -75,7 +76,7 @@ export function toPriceableAssets(holdings: HoldingRowViewModel[]): PriceableAss
  * (micro-percent), formatted with 2 decimals; "—" when it has none.
  */
 function formatWeightPct(weightPctMicros: number | null): string {
-  return weightPctMicros === null ? DASH : `${microToFormatted(weightPctMicros, 2)}%`;
+  return weightPctMicros === null ? DASH : `${formatPercent(weightPctMicros)}%`;
 }
 
 export function toHoldingRow(
@@ -93,7 +94,8 @@ export function toHoldingRow(
       assetName: detail.asset_name,
       assetReference: detail.asset_reference,
       assetCurrency: detail.asset_currency,
-      quantity: microToFormatted(decimalToMicro(detail.quantity), 2),
+      quantity: formatAmount(decimalToMicro(detail.quantity)),
+      exactQuantity: null,
       heldQuantity: detail.quantity,
       averagePrice: "",
       averagePriceMicro: 0,
@@ -128,34 +130,34 @@ export function toHoldingRow(
     assetReference: detail.asset_reference,
     assetCurrency: detail.asset_currency,
     quantity: formatQuantity(detail.quantity),
+    exactQuantity: exactWhenCut(detail.quantity),
     heldQuantity: detail.quantity,
-    averagePrice: microToFormattedPrice(detail.average_price),
+    averagePrice: formatPrice(detail.average_price),
     averagePriceMicro: detail.average_price,
     // MKT-143 — the backend's current value, asset currency: current price × quantity, or
     // the holding's cost basis when no price is recorded and the asset is in its account's
     // currency (PRF-022A).
-    currentValue: detail.current_value !== null ? microToFormatted(detail.current_value, 2) : DASH,
-    realizedPnl: microToFormatted(detail.realized_pnl, 2),
+    currentValue: detail.current_value !== null ? formatAmount(detail.current_value) : DASH,
+    realizedPnl: formatAmount(detail.realized_pnl),
     realizedPnlRaw: detail.realized_pnl,
-    realizedLost: detail.realized_lost !== 0 ? microToFormatted(detail.realized_lost, 2) : null,
+    realizedLost: detail.realized_lost !== 0 ? formatAmount(detail.realized_lost) : null,
     canEnterPrice: true,
     currentPrice: derivePriceState(detail),
     currentPriceDate: detail.current_price_date,
-    unrealizedPnl:
-      detail.unrealized_pnl !== null ? microToFormatted(detail.unrealized_pnl, 2) : DASH,
+    unrealizedPnl: detail.unrealized_pnl !== null ? formatAmount(detail.unrealized_pnl) : DASH,
     unrealizedPnlRaw: detail.unrealized_pnl,
     performancePct:
-      detail.performance_pct !== null ? `${microToFormatted(detail.performance_pct, 2)}%` : DASH,
-    dividendsReceived: microToFormatted(detail.dividends_received, 2),
-    managementFees: microToFormatted(detail.management_fees, 2),
+      detail.performance_pct !== null ? `${formatPercent(detail.performance_pct)}%` : DASH,
+    dividendsReceived: formatAmount(detail.dividends_received),
+    managementFees: formatAmount(detail.management_fees),
     weightPct: formatWeightPct(detail.weight_pct),
     // FEE-074 — annual rate of the active fee schedule, shown next to the fees.
     feeRatePct:
       detail.fee_rate_percent_micros !== null
-        ? `${microToFormatted(detail.fee_rate_percent_micros, 2)}%`
+        ? `${formatPercent(detail.fee_rate_percent_micros)}%`
         : null,
     totalReturnPct:
-      detail.total_return_pct !== null ? `${microToFormatted(detail.total_return_pct, 2)}%` : DASH,
+      detail.total_return_pct !== null ? `${formatPercent(detail.total_return_pct)}%` : DASH,
     totalReturnPctRaw: detail.total_return_pct,
     isCash: false,
     staleness: formatStaleness(detail.current_price_date, readOn),
@@ -174,11 +176,11 @@ export function toClosedHoldingRow(detail: ClosedHoldingDetail): ClosedHoldingRo
     assetId: detail.asset_id,
     assetName: detail.asset_name,
     assetReference: detail.asset_reference,
-    realizedPnl: microToFormatted(detail.realized_pnl, 2),
+    realizedPnl: formatAmount(detail.realized_pnl),
     realizedPnlRaw: detail.realized_pnl,
-    dividendsReceived: microToFormatted(detail.dividends_received, 2),
+    dividendsReceived: formatAmount(detail.dividends_received),
     dividendsReceivedRaw: detail.dividends_received,
-    totalRevenues: microToFormatted(detail.realized_pnl + detail.dividends_received, 2),
+    totalRevenues: formatAmount(detail.realized_pnl + detail.dividends_received),
     totalRevenuesRaw: detail.realized_pnl + detail.dividends_received,
     lastSoldDate: detail.last_sold_date,
   };

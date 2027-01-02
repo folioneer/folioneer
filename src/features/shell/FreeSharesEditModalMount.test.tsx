@@ -80,8 +80,8 @@ describe("FreeSharesEditModalMount (FSD-040)", () => {
 
     expect(mockGetTransactions).toHaveBeenCalledWith("acc-1", "asset-equity-1");
     const modal = await screen.findByTestId("free-shares-modal");
-    // 5_000_000 micros prefills as "5.000".
-    expect(modal).toHaveTextContent("tx-fsd-1:5.000");
+    // 5_000_000 micros prefills as "5".
+    expect(modal).toHaveTextContent("tx-fsd-1:5");
   });
 
   // DEBT-073 — a quantity recorded with more than three decimals fills the form as it is.

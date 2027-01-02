@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { microToFormattedQuantity } from "@/lib/microUnits";
+import { microToExactDecimal } from "@/lib/microUnits";
+import { quoting } from "@/lib/shownFigures";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import { messageText } from "@/ui/format/i18n";
 import { moneyOf, type PreviewRowView } from "./previewPresenter";
@@ -69,7 +71,11 @@ export function ImportPreviewTable({ rows, currency, onUnknown }: ImportPreviewT
                 <td className="m3-td">{messageText(t, row.operation)}</td>
                 <td className="m3-td">{row.assetName ?? (row.date ? dash : "")}</td>
                 <td className="m3-td text-right">
-                  {row.quantity !== null ? microToFormattedQuantity(row.quantity) : ""}
+                  {row.quantity !== null && (
+                    <Quantity
+                      {...quoting((quantity) => quantity(microToExactDecimal(row.quantity ?? 0)))}
+                    />
+                  )}
                 </td>
                 <td className="m3-td whitespace-nowrap text-right">
                   {row.amount !== null

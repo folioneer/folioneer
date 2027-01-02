@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { microToFormattedQuantity } from "@/lib/microUnits";
+import { formatExactQuantity } from "@/lib/shownFigures";
 import { takeOutRefusal } from "./takeOutErrors";
 
 // SEL-046 / WOF-055 — a refusal for lack of units names what was held of the asset on the
@@ -10,7 +10,7 @@ describe("takeOutRefusal", () => {
       takeOutRefusal({ code: "Oversell", available: "0.2" }, "BTC", "2026-10-21", "fr"),
     ).toEqual({
       key: "transaction.error_over_held_on",
-      vars: { held: microToFormattedQuantity(200_000), reference: "BTC", date: "21/10/2026" },
+      vars: { held: formatExactQuantity("0.2"), reference: "BTC", date: "21/10/2026" },
     });
   });
 

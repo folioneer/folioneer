@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AssetPrice, HoldingDetail } from "@/bindings";
 import { logger } from "@/lib/logger";
-import { microToFormattedPrice } from "@/lib/microUnits";
+import { formatPrice } from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
@@ -203,9 +203,7 @@ export function PriceHistoryModal({
                 return (
                   <tr key={row.date} className="m3-tr">
                     <td className="m3-td">{formatIsoDateNumeric(row.date, i18n.language)}</td>
-                    <td className="m3-td text-right tabular-nums">
-                      {microToFormattedPrice(row.price)}
-                    </td>
+                    <td className="m3-td text-right tabular-nums">{formatPrice(row.price)}</td>
                     <td className="m3-td">
                       {sourceLabel && (
                         <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-m3-surface-container-highest text-m3-on-surface-variant">
@@ -268,7 +266,7 @@ export function PriceHistoryModal({
           title={t("price_history.delete_confirm_title")}
           message={t("price_history.delete_confirm_message", {
             date: formatIsoDateNumeric(deleteTarget.date, i18n.language),
-            price: `${microToFormattedPrice(deleteTarget.price)} ${holding.asset_currency}`,
+            price: `${formatPrice(deleteTarget.price)} ${holding.asset_currency}`,
           })}
           busy={deletingDate !== null}
           confirmLabel={t("action.delete")}

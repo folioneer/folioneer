@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import type { CashTransferShown, ReplacedShown, TransferShown } from "@/bindings";
-import { formatQuantity, microToFormatted, microToFormattedQuantity } from "@/lib/microUnits";
+import { formatExactFigure, formatExactQuantity } from "@/lib/shownFigures";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { TransactionRow } from "./transactionRows";
 
@@ -17,7 +17,7 @@ function signed(moved: number, format: (magnitude: number) => string): string {
 /** A holding's move as its sign and its figure. */
 function signedQuantity(moved: string): string {
   const negative = moved.startsWith("-");
-  return `${negative ? MINUS : "+"}${formatQuantity(negative ? moved.slice(1) : moved)}`;
+  return `${negative ? MINUS : "+"}${formatExactQuantity(negative ? moved.slice(1) : moved)}`;
 }
 
 /**
@@ -42,7 +42,7 @@ export function replacedRow(
     ["quantity", quantity],
     [
       "amount",
-      `${signed(replaced.cash_moved, (magnitude) => microToFormatted(magnitude, 2))} ${shown.currency}`,
+      `${signed(replaced.cash_moved, (magnitude) => formatExactFigure(magnitude))} ${shown.currency}`,
     ],
   ];
 }
@@ -57,13 +57,13 @@ export function transferRows(
   t: TFunction,
   language: string,
 ): { rows: TransactionRow[]; feeInKind: string | null } {
-  const cost = `${microToFormatted(transfer.cost, 2)} ${transfer.from_currency}`;
+  const cost = `${formatExactFigure(transfer.cost)} ${transfer.from_currency}`;
   const costMoved =
     transfer.exchange_rate !== null && transfer.converted_cost !== null
       ? t("agent.replacement_cost_converted", {
           cost,
-          converted: `${microToFormatted(transfer.converted_cost, 2)} ${transfer.to_currency}`,
-          rate: microToFormattedQuantity(transfer.exchange_rate),
+          converted: `${formatExactFigure(transfer.converted_cost)} ${transfer.to_currency}`,
+          rate: formatExactFigure(transfer.exchange_rate),
         })
       : cost;
   const asset = transfer.asset_reference
@@ -79,8 +79,8 @@ export function transferRows(
         "quantity",
         t("agent.transaction_quantity"),
         t("agent.replacement_quantity", {
-          sent: formatQuantity(transfer.quantity_sent),
-          received: formatQuantity(transfer.quantity_received),
+          sent: formatExactQuantity(transfer.quantity_sent),
+          received: formatExactQuantity(transfer.quantity_received),
         }),
       ],
       ["cost", t("agent.replacement_cost"), costMoved],
@@ -88,7 +88,7 @@ export function transferRows(
     feeInKind:
       transfer.quantity_not_received === null
         ? null
-        : formatQuantity(transfer.quantity_not_received),
+        : formatExactQuantity(transfer.quantity_not_received),
   };
 }
 
@@ -101,13 +101,13 @@ export function cashTransferRows(
   t: TFunction,
   language: string,
 ): TransactionRow[] {
-  const sent = `${microToFormatted(transfer.amount_sent, 2)} ${transfer.from_currency}`;
+  const sent = `${formatExactFigure(transfer.amount_sent)} ${transfer.from_currency}`;
   const amount =
     transfer.exchange_rate !== null && transfer.amount_received !== null
       ? t("agent.replacement_cost_converted", {
           cost: sent,
-          converted: `${microToFormatted(transfer.amount_received, 2)} ${transfer.to_currency}`,
-          rate: microToFormattedQuantity(transfer.exchange_rate),
+          converted: `${formatExactFigure(transfer.amount_received)} ${transfer.to_currency}`,
+          rate: formatExactFigure(transfer.exchange_rate),
         })
       : sent;
   return [

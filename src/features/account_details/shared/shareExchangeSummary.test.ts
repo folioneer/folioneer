@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount, formatQuantity } from "@/lib/shownFigures";
 import { shareExchangeSummary, shareExchangeValueHint } from "./shareExchangeSummary";
 
 // #521 (window.md § share-exchange-form) — the exchange form's summary and the line under an
@@ -30,15 +30,15 @@ describe("share exchange form messages (#521)", () => {
 
   // SHX-052 — what moves and what the cash part realizes, from the core's figures.
   it("summarizes the preview, with the cash part's line when there is one", () => {
-    const lines = shareExchangeSummary(view, "ALP", "BET", "EUR");
+    const lines = shareExchangeSummary(view, "ALP", "BET", "EUR", formatQuantity);
     expect(lines.map((l) => l.key)).toEqual([
       "share_exchange.summary_moved",
       "share_exchange.summary_cash",
     ]);
     expect(lines[1]?.vars).toEqual({
-      cash: microToFormatted(240_000_000, 2),
-      share: microToFormatted(220_930_000, 2),
-      realized: microToFormatted(19_070_000, 2),
+      cash: formatAmount(240_000_000),
+      share: formatAmount(220_930_000),
+      realized: formatAmount(19_070_000),
       currency: "EUR",
     });
     const plain = shareExchangeSummary(
@@ -53,6 +53,7 @@ describe("share exchange form messages (#521)", () => {
       "ALP",
       "BET",
       "EUR",
+      formatQuantity,
     );
     expect(plain.map((l) => l.key)).toEqual(["share_exchange.summary_moved_nothing_realized"]);
   });
@@ -75,6 +76,7 @@ describe("share exchange form messages (#521)", () => {
       "ALP",
       "NEW",
       "EUR",
+      formatQuantity,
     );
     expect(lines.map((l) => l.key)).toEqual(["share_exchange.summary_spin_off"]);
     expect(lines[0]?.vars).toEqual(

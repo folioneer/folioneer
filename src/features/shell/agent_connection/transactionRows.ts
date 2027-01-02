@@ -1,14 +1,7 @@
 import type { TFunction } from "i18next";
 import type { ShownValue, TransactionShown } from "@/bindings";
-import {
-  decimalToMicro,
-  formatQuantity,
-  microToFormatted,
-  microToFormattedAmount,
-  microToFormattedFactor,
-  microToFormattedPrice,
-  microToFormattedQuantity,
-} from "@/lib/microUnits";
+import { decimalToMicro } from "@/lib/microUnits";
+import { formatExactFigure, formatExactQuantity, formatFactor } from "@/lib/shownFigures";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 
 /** One row of a transaction as the owner is shown it: a stable key, its label, its value. */
@@ -44,9 +37,9 @@ export function transactionRows(
       shown.asset_reference ? `${shown.asset_name} (${shown.asset_reference})` : shown.asset_name,
     ]);
   }
-  const total = `${microToFormatted(shown.amount, 2)} ${shown.currency}`;
+  const total = `${formatExactFigure(shown.amount)} ${shown.currency}`;
   if (shown.received_currency !== null) {
-    const received = `${microToFormattedAmount(decimalToMicro(shown.quantity))} ${shown.received_currency}`;
+    const received = `${formatExactFigure(decimalToMicro(shown.quantity))} ${shown.received_currency}`;
     rows.push(["quantity", t("agent.transaction_received"), received]);
     if (credited) rows.push(["amount", t("agent.transaction_credited"), total]);
     return rows;
@@ -56,8 +49,8 @@ export function transactionRows(
       "quantity",
       t("agent.transaction_quantity"),
       shown.kind === "Split"
-        ? microToFormattedFactor(decimalToMicro(shown.quantity))
-        : formatQuantity(shown.quantity),
+        ? formatFactor(decimalToMicro(shown.quantity))
+        : formatExactQuantity(shown.quantity),
     ]);
   }
   rows.push(["amount", t("agent.transaction_amount"), total]);
@@ -75,11 +68,11 @@ export function movedRow(
 ): TransactionRow[] {
   switch (value) {
     case "unit_price":
-      return [[value, t("agent.change_unit_price"), microToFormattedPrice(shown.unit_price)]];
+      return [[value, t("agent.change_unit_price"), formatExactFigure(shown.unit_price)]];
     case "fees":
-      return [[value, t("agent.change_fees"), microToFormatted(shown.fees, 2)]];
+      return [[value, t("agent.change_fees"), formatExactFigure(shown.fees)]];
     case "exchange_rate":
-      return [[value, t("agent.change_rate"), microToFormattedQuantity(shown.exchange_rate)]];
+      return [[value, t("agent.change_rate"), formatExactFigure(shown.exchange_rate)]];
     case "note":
       return [[value, t("agent.change_note"), shown.note ?? ""]];
     default:

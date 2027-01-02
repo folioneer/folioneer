@@ -4,7 +4,7 @@ import type { CurrencyRate } from "@/bindings";
 import {
   decimalToDisplayed,
   decimalToNumber,
-  microToFieldDecimal,
+  microToExactDecimal,
   typedToDecimal,
 } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
@@ -47,7 +47,7 @@ export function useRecordRate({
   // NUM-010/011 — the field shows the decimal separator of the display language, a rate
   // being corrected with every decimal recorded (TRX-024).
   const [rate, setRateText] = useState(
-    initialRate !== undefined ? decimalToDisplayed(microToFieldDecimal(initialRate.rate)) : "",
+    initialRate !== undefined ? decimalToDisplayed(microToExactDecimal(initialRate.rate)) : "",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<I18nMessage | null>(null);

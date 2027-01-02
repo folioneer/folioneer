@@ -1,13 +1,14 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
-import { formatQuantity, microToFormattedQuantity } from "@/lib/microUnits";
+import { formatExactQuantity, formatPercent, quoting } from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import { sortedByName } from "@/ui/format/choiceOptions";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { ManagementFeeHolding } from "./useManagementFee";
@@ -170,12 +171,17 @@ export function ManagementFeeModal({
               {/* FEE-029 — what the entry removes, as the backend computed it */}
               {preview && (
                 <p id="management-fee-preview" className="text-sm text-m3-on-surface-variant">
-                  {t("management_fee.preview", {
-                    date: formatIsoDateNumeric(formData.date, i18n.language),
-                    held: formatQuantity(preview.held_quantity),
-                    removed: formatQuantity(preview.removed_quantity),
-                    percent: microToFormattedQuantity(preview.percent_micros),
-                  })}
+                  <Quantity
+                    {...quoting((quantity) =>
+                      t("management_fee.preview", {
+                        date: formatIsoDateNumeric(formData.date, i18n.language),
+                        // NUM-015 — what is held is whole.
+                        held: formatExactQuantity(preview.held_quantity),
+                        removed: quantity(preview.removed_quantity),
+                        percent: formatPercent(preview.percent_micros),
+                      }),
+                    )}
+                  />
                 </p>
               )}
             </>

@@ -194,7 +194,7 @@ describe("useWithdrawalTransaction — edit mode (CSH-111)", () => {
       useWithdrawalTransaction({ accountId: "account-1", editTransaction: editWithdrawal }),
     );
     expect(result.current.formData.date).toBe("2026-05-10");
-    expect(result.current.formData.amount).toBe("120.000");
+    expect(result.current.formData.amount).toBe("120");
     expect(result.current.formData.note).toBe("");
   });
 

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { transactionMutationErrorToI18n } from "@/features/transactions/shared/transactionErrors";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { accountImportErrorToI18n } from "../account_import/presenter";
 import { splitErrorToI18n, splitMarkErrorToI18n } from "../split_transaction/presenter";
 import { dividendErrorToI18n, interestErrorToI18n } from "./incomeErrors";
@@ -22,6 +23,10 @@ import {
 // correct_transaction): e.g. CascadingOversell, TransactionNotFound. Every flat
 // { code } maps to error.{code}.
 // ---------------------------------------------------------------------------
+
+afterEach(() => {
+  setDisplayLocale("fr");
+});
 
 describe("transactionDraftErrorToI18n", () => {
   // TRX-062 — a field not filled yet keeps the form's own message
@@ -58,6 +63,20 @@ describe("transactionDraftErrorToI18n", () => {
     ).toEqual({
       key: "error.Oversell",
       vars: { available: expect.stringContaining("1"), requested: expect.stringContaining("2") },
+    });
+  });
+
+  it("num_s3 names whole what is held when a little too much is sold", () => {
+    setDisplayLocale("en");
+    expect(
+      transactionDraftErrorToI18n({
+        code: "Oversell",
+        available: "0.01234567",
+        requested: "0.01234568",
+      }),
+    ).toEqual({
+      key: "error.Oversell",
+      vars: { available: "0.01234567", requested: "0.01234568" },
     });
   });
 

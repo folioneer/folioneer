@@ -1,12 +1,14 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
+import { formatExactQuantity, quoting } from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { DateField } from "@/ui/components/field/DateField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import { FractionFields } from "../shared/fraction/FractionFields";
 import type { SplitTarget } from "../shared/types";
 import { MarkedSplits } from "./MarkedSplits";
@@ -178,12 +180,16 @@ export function SplitModal({
             {/* SPL-061 — read-only preview of the rescaled position */}
             {preview && (
               <p id="split-trx-preview" className="text-sm text-m3-on-surface-variant">
-                {t("split.preview", {
-                  oldQty: preview.oldQuantity,
-                  oldAvg: preview.oldAveragePrice,
-                  newQty: preview.newQuantity,
-                  newAvg: preview.newAveragePrice,
-                })}
+                <Quantity
+                  {...quoting((quantity) =>
+                    t("split.preview", {
+                      oldQty: formatExactQuantity(preview.oldQuantity),
+                      oldAvg: preview.oldAveragePrice,
+                      newQty: quantity(preview.newQuantity),
+                      newAvg: preview.newAveragePrice,
+                    }),
+                  )}
+                />
               </p>
             )}
 

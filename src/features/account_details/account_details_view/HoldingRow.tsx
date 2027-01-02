@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { LinkButton } from "@/ui/components/button/LinkButton";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import { useCachedAccounts } from "../gateway";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import { PnlCell } from "../shared/PnlCell";
@@ -109,7 +110,7 @@ export function HoldingRow({
         </AssetLabel>
       </td>
       <td id={`holding-quantity-${row.assetId}`} className={FIGURE_CELL}>
-        {row.quantity}
+        <Quantity shown={row.quantity} exact={row.exactQuantity} />
       </td>
       <td id={`holding-avg-price-${row.assetId}`} className={FIGURE_CELL}>
         {row.averagePrice}

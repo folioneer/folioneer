@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import type { EditedReturnOfCapital } from "./presenter";
 import { useEditReturnOfCapital } from "./useEditReturnOfCapital";
 
@@ -67,7 +67,7 @@ describe("useEditReturnOfCapital (ROC-030)", () => {
       entered: { mode: "UnitPrice", unit_price: 0, exchange_rate: 920_000, fees: 0 },
       correcting: "tx-roc-1",
     });
-    expect(result.current.totalDisplay).toBe(microToFormatted(41_400_000));
+    expect(result.current.totalDisplay).toBe(formatAmount(41_400_000));
   });
 
   // ROC-S8 — the amount corrected goes to the return of capital's own command.
@@ -160,7 +160,7 @@ describe("useEditReturnOfCapital (ROC-030)", () => {
 
     expect(result.current.error).toEqual({
       key: "cash.insufficient_cash_inline",
-      vars: { balance: microToFormatted(12_500_000, 2), currency: "EUR" },
+      vars: { balance: formatAmount(12_500_000), currency: "EUR" },
     });
     expect(onSubmitSuccess).not.toHaveBeenCalled();
   });

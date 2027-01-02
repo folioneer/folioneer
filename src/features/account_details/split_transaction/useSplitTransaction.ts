@@ -3,14 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { StockSplitDraft } from "@/bindings";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
-import {
-  decimalToMicro,
-  decimalToNumber,
-  formatQuantity,
-  microToExactDecimal,
-  microToFieldDecimal,
-  microToFormattedPrice,
-} from "@/lib/microUnits";
+import { decimalToMicro, decimalToNumber, microToExactDecimal } from "@/lib/microUnits";
+import { formatPrice } from "@/lib/shownFigures";
 import { useFigures } from "@/lib/useFigures";
 import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
@@ -54,6 +48,7 @@ interface SplitFormData {
 
 /** Read-only preview of the rescaled position, formatted from the core's answer (SPL-062). */
 export interface SplitPreview {
+  /** Decimal text, as the new one. */
   oldQuantity: string;
   oldAveragePrice: string;
   newQuantity: string;
@@ -145,10 +140,10 @@ export function useSplitTransaction({
       position === null
         ? null
         : {
-            oldQuantity: formatQuantity(position.old_quantity),
-            oldAveragePrice: microToFormattedPrice(position.old_average_price),
-            newQuantity: formatQuantity(position.new_quantity),
-            newAveragePrice: microToFormattedPrice(position.new_average_price),
+            oldQuantity: position.old_quantity,
+            oldAveragePrice: formatPrice(position.old_average_price),
+            newQuantity: position.new_quantity,
+            newAveragePrice: formatPrice(position.new_average_price),
           },
     [position],
   );
@@ -161,7 +156,7 @@ export function useSplitTransaction({
     setPriceAfterSplit(check.data.price_after_split);
   }
   const priceInput =
-    priceOverride ?? (priceAfterSplit === null ? "" : microToFieldDecimal(priceAfterSplit));
+    priceOverride ?? (priceAfterSplit === null ? "" : microToExactDecimal(priceAfterSplit));
   // SPL-040A — checked by default when the core carries a price before the split date;
   // unchecked (and the derived field empty) when it carries none. Absent in edit mode.
   const recordPrice = !isEditMode && (recordPriceChoice ?? priceAfterSplit !== null);

@@ -63,7 +63,8 @@ describe("ImportPreviewTable", () => {
     ]);
     const first = shown[0]?.textContent ?? "";
     expect(first).toContain("Demo");
-    expect(first).toContain("30");
+    // NUM-014 — no useless zero.
+    expect(shown[0]?.querySelectorAll("td")[5]?.textContent).toBe("30");
     expect(first).toContain("1,500.00");
   });
 

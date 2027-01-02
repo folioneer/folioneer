@@ -37,6 +37,7 @@ const row = (over: Partial<TransactionRowViewModel> = {}): TransactionRowViewMod
   transferAccount: null,
   date: "2026-06-19",
   quantity: "0.400",
+  exactQuantity: null,
   unitPrice: "45.500",
   exchangeRate: "1.000",
   fees: "0.000",
@@ -86,7 +87,7 @@ describe("DeleteTransactionDialog — the transaction named (#1602)", () => {
   const exchange = { shareExchangeAsset: { id: "glx", name: "Globex Inc" } };
   const spinOff = { ...exchange, shareExchangeSpinOff: true };
   const money = { quantity: null, amount: "1,500.00" };
-  const moved = { quantity: "10", amount: "1,000.00" };
+  const moved = { quantity: "10", exactQuantity: null, amount: "1,000.00" };
   const to = (way: string, name: string) => `transaction.delete_named_${way} {"name":"${name}"}`;
 
   it.each([

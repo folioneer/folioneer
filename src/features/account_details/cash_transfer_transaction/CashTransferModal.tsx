@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
-import { decimalToMicro, microToFormatted } from "@/lib/microUnits";
+import { decimalToMicro } from "@/lib/microUnits";
+import { formatAmount, formatRate } from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { DateField } from "@/ui/components/field/DateField";
@@ -80,7 +81,7 @@ export function CashTransferModal({
   );
 
   const rateDate = formatIsoDateNumeric(formData.date, i18n.language);
-  const amount = microToFormatted(decimalToMicro(formData.amount), 2);
+  const amount = formatAmount(decimalToMicro(formData.amount));
 
   const footer = (
     <div className="flex items-center justify-end gap-2">
@@ -120,7 +121,7 @@ export function CashTransferModal({
           <span className="font-semibold">{t("asset.class.Cash")}</span>
           {" · "}
           {t("cash_transfer.held_line", {
-            amount: microToFormatted(decimalToMicro(target.heldCash), 2),
+            amount: formatAmount(decimalToMicro(target.heldCash)),
             currency: target.accountCurrency,
             account: target.accountName,
           })}
@@ -185,9 +186,9 @@ export function CashTransferModal({
                   currency: target.accountCurrency,
                   from: target.accountName,
                   to: destination.name,
-                  received: microToFormatted(preview.amount_received_micros, 2),
+                  received: formatAmount(preview.amount_received_micros),
                   to_currency: destination.currency,
-                  rate: microToFormatted(preview.exchange_rate, 4),
+                  rate: formatRate(preview.exchange_rate),
                 })
               : t("cash_transfer.summary", {
                   amount,

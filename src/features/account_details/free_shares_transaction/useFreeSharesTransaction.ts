@@ -4,6 +4,7 @@ import type { FractionView, FreeSharesDTO, FreeSharesError } from "@/bindings";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
 import { decimalToQuantity, isPositiveQuantity } from "@/lib/microUnits";
+import { quoting, type ShownText } from "@/lib/shownFigures";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
@@ -192,19 +193,27 @@ export function useFreeSharesTransaction({
 
   /** FRA-025 — the summary lines, for the asset named `asset`. */
   const fractionSummary = useCallback(
-    (asset: string, currency: string, locale: string): string[] => {
+    (asset: string, currency: string, locale: string): ShownText[] => {
       const view = preview.data;
       if (!withFraction || !view) return [];
+      const delivered = decimalToQuantity(formData.quantity);
       return [
-        freeSharesWithFractionMessage(
-          decimalToQuantity(formData.quantity),
-          view,
-          asset,
-          formData.date,
-          locale,
-        ),
-        fractionSoldMessage(view, asset, currency, locale),
-      ].map((m) => t(m.key, m.vars));
+        quoting((quantity) => {
+          const shares = freeSharesWithFractionMessage(
+            delivered,
+            view,
+            asset,
+            formData.date,
+            locale,
+            quantity,
+          );
+          return t(shares.key, shares.vars);
+        }),
+        quoting((quantity) => {
+          const sold = fractionSoldMessage(view, asset, currency, locale, quantity);
+          return t(sold.key, sold.vars);
+        }),
+      ];
     },
     [preview.data, withFraction, formData.quantity, formData.date, t],
   );

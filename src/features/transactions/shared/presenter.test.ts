@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { Transaction } from "@/bindings";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import {
   deleteConfirmKey,
   rowOperation,
@@ -54,7 +55,7 @@ describe("toTransactionRow — OpeningBalance", () => {
   // TRX-053: unit price column shows the stored computed unit_price (total_cost / quantity)
   it("TRX-053: unitPrice shows stored unit_price value", () => {
     const row = toTransactionRow(openingBalanceTx, "Apple", "My Account");
-    expect(row.unitPrice).toBe("50,000");
+    expect(row.unitPrice).toBe("50,00");
   });
 
   // TRX-054: realized P&L is null — no P&L event for opening balance entries
@@ -152,16 +153,15 @@ describe("toTransactionRow — FreeShares (FSD-022/050)", () => {
     expect(row.type).toBe("FreeShares");
   });
 
-  // FSD-022 — quantity shows the distributed share count (microToFormatted default 3 decimals)
-  it("FSD-022: quantity reflects the distributed shares formatted to 3 decimals", () => {
+  it("FSD-022: quantity reflects the distributed shares", () => {
     const row = toTransactionRow(freeSharesTx, "Apple Inc", "My Account");
-    expect(row.quantity).toBe("5,000");
+    expect(row.quantity).toBe("5");
   });
 
-  // FSD-023 — total_amount is 0 (no money moved); formatted to 3 decimals
-  it("FSD-023: totalAmount is '0,000' (no money moved)", () => {
+  // FSD-023 — total_amount is 0 (no money moved)
+  it("FSD-023: totalAmount is '0,00' (no money moved)", () => {
     const row = toTransactionRow(freeSharesTx, "Apple Inc", "My Account");
-    expect(row.totalAmount).toBe("0,000");
+    expect(row.totalAmount).toBe("0,00");
   });
 
   // FSD-023 — realized P&L is null (no capital event)
@@ -276,18 +276,54 @@ const splitTx = (factorMicros: number) => ({
   received_currency: null,
 });
 
-describe("toTransactionRow — a quantity's decimals (TXL-025)", () => {
-  const quantityOf = (quantity: string) =>
+describe("toTransactionRow — the decimals of its figures (NUM-014)", () => {
+  afterEach(() => {
+    setDisplayLocale("fr");
+  });
+  const purchase = (over: Partial<Transaction>) =>
     toTransactionRow(
-      { ...splitTx(0), transaction_type: "Purchase" as const, split_factor: null, quantity },
+      { ...splitTx(0), transaction_type: "Purchase" as const, split_factor: null, ...over },
       "Bitcoin",
       "My Account",
-    ).quantity;
+    );
 
-  it("TXL-025: a satoshi shows whole, a round quantity with three decimals", () => {
-    expect(quantityOf("0.00000001")).toBe("0,00000001");
-    expect(quantityOf("5")).toBe("5,000");
-    expect(quantityOf("1.2345")).toBe("1,2345");
+  it.each([
+    ["en", "20", "0.125", "0.0123…", "0.01234567"],
+    ["fr", "20", "0,125", "0,0123…", "0,01234567"],
+  ])(
+    "writes a quantity without useless zeros, cut when long (%s)",
+    (locale, whole, short, cut, exact) => {
+      setDisplayLocale(locale);
+      expect(purchase({ quantity: "20" })).toMatchObject({ quantity: whole, exactQuantity: null });
+      expect(purchase({ quantity: "0.125" })).toMatchObject({
+        quantity: short,
+        exactQuantity: null,
+      });
+      expect(purchase({ quantity: "0.01234567" })).toMatchObject({
+        quantity: cut,
+        exactQuantity: exact,
+      });
+    },
+  );
+
+  it("num_s5 shows what a coin worth almost nothing costs, at its rate", () => {
+    setDisplayLocale("en");
+    const row = purchase({
+      quantity: "1000000",
+      unit_price: 12,
+      exchange_rate: 936_600,
+      fees: 1_250_000,
+      total_amount: 11_239_200,
+      realized_pnl: 2_345_678,
+    });
+    expect(row).toMatchObject({
+      quantity: "1,000,000",
+      unitPrice: "0.000012",
+      exchangeRate: "0.9366",
+      fees: "1.25",
+      totalAmount: "11.24",
+      realizedPnl: "2.35",
+    });
   });
 });
 
@@ -329,7 +365,7 @@ describe("toTransactionRow — Dividend (DIV-023)", () => {
       received_amount: null,
       received_currency: null,
     };
-    expect(toTransactionRow(dividend, "Asset", "Account").quantity).toBe("2,500");
+    expect(toTransactionRow(dividend, "Asset", "Account").quantity).toBe("2,50");
   });
 
   // DIV-050 (#734) — a dividend row is typed "Dividend" and has no realized result: the
@@ -370,15 +406,15 @@ describe("toTransactionRow — a return of capital (#848's mock)", () => {
 
   it("reads as a dividend's row: the amount received in the quantity column", () => {
     const row = toTransactionRow(returnOfCapital(0), "Borealis", "Broker");
-    // Money, at three decimals: a quantity of an asset would show all six.
-    expect(row.quantity).toBe("500,123");
-    expect(row.totalAmount).toBe("460,000");
+    // Money, at two decimals: a quantity of an asset would show its own.
+    expect(row.quantity).toBe("500,12");
+    expect(row.totalAmount).toBe("460,00");
     expect(transactionTypeKey(row)).toBe("transaction.type_returnofcapital");
   });
 
   it("shows what went beyond cost as its realized result", () => {
     const row = toTransactionRow(returnOfCapital(120_000_000), "Borealis", "Broker");
-    expect(row.realizedPnl).toBe("120,000");
+    expect(row.realizedPnl).toBe("120,00");
     expect(row.realizedPnlRaw).toBe(120_000_000);
   });
 });
@@ -400,7 +436,7 @@ describe("transactionMutationErrorToI18n", () => {
     });
   });
 
-  it("Oversell interpolates available + requested (formatted to 6 decimals)", () => {
+  it("Oversell interpolates available + requested (every decimal they have)", () => {
     expect(
       transactionMutationErrorToI18n({
         code: "Oversell",
@@ -409,7 +445,7 @@ describe("transactionMutationErrorToI18n", () => {
       }),
     ).toEqual({
       key: "error.Oversell",
-      vars: { available: "1,500000", requested: "2,000000" },
+      vars: { available: "1,5", requested: "2" },
     });
   });
 

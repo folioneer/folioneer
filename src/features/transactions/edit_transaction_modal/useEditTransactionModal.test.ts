@@ -124,11 +124,11 @@ describe("useEditTransactionModal", () => {
     const { result } = renderHook(() =>
       useEditTransactionModal({ referenceOf, transaction: baseTransaction }),
     );
-    expect(result.current.formData.quantity).toBe("2.000");
-    expect(result.current.formData.unitPrice).toBe("50.000");
-    expect(result.current.formData.exchangeRate).toBe("1.000");
+    expect(result.current.formData.quantity).toBe("2");
+    expect(result.current.formData.unitPrice).toBe("50");
+    expect(result.current.formData.exchangeRate).toBe("1");
     expect(result.current.formData.note).toBe("initial note");
-    await waitFor(() => expect(result.current.totalAmountDisplay).toBe("100,000"));
+    await waitFor(() => expect(result.current.totalAmountDisplay).toBe("100,00"));
     // TRX-063 — a correction names the transaction it replaces
     expect(mockValidateDraft).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: "Purchase", correcting: "tx-existing" }),
@@ -336,11 +336,11 @@ describe("useEditTransactionModal", () => {
 
   // DEBT-073 — a correction opened and saved without typing changes no figure: the form
   // is filled with every decimal recorded, and sends them back as they were.
-  it("DEBT-073: a correction saved untouched keeps every recorded decimal", async () => {
+  it("num_s1 a correction saved untouched keeps every recorded decimal", async () => {
     const precise: Transaction = {
       ...baseTransaction,
       id: "tx-precise",
-      quantity: "0.123456",
+      quantity: "0.01234567",
       unit_price: 12_345_678,
       exchange_rate: 921_400,
       fees: 1_500,
@@ -352,7 +352,7 @@ describe("useEditTransactionModal", () => {
       useEditTransactionModal({ referenceOf, transaction: precise }),
     );
     expect(result.current.formData).toMatchObject({
-      quantity: "0.123456",
+      quantity: "0.01234567",
       unitPrice: "12.345678",
       exchangeRate: "0.9214",
       fees: "0.0015",
@@ -368,7 +368,7 @@ describe("useEditTransactionModal", () => {
       "tx-precise",
       "account-1",
       expect.objectContaining({
-        quantity: "0.123456",
+        quantity: "0.01234567",
         unit_price: 12_345_678,
         exchange_rate: 921_400,
         fees: 1_500,
@@ -383,7 +383,7 @@ describe("useEditTransactionModal", () => {
     const { result } = renderHook(() =>
       useEditTransactionModal({ referenceOf, transaction: openingBalanceTransaction }),
     );
-    expect(result.current.formData.unitPrice).toBe("100.000");
+    expect(result.current.formData.unitPrice).toBe("100");
   });
 
   // TRX-051 / DEBT-033: submit sends the typed total cost; the backend derives the unit price
@@ -497,7 +497,7 @@ describe("useEditTransactionModal", () => {
       const { result } = renderHook(() =>
         useEditTransactionModal({ referenceOf, transaction: openingBalanceTransaction }),
       );
-      expect(result.current.totalAmountDisplay).toBe("100,000");
+      expect(result.current.totalAmountDisplay).toBe("100,00");
     });
 
     it("offers total-entry for Purchase and Sell but not OpeningBalance", async () => {
@@ -543,7 +543,7 @@ describe("useEditTransactionModal", () => {
       );
       expect(result.current.isFraction).toBe(true);
       expect(result.current.isTotalMode).toBe(true);
-      expect(result.current.totalAmountInput).toBe("10.000");
+      expect(result.current.totalAmountInput).toBe("10");
       await waitFor(() => expect(result.current.isFormValid).toBe(true));
       expect(mockValidateDraft).toHaveBeenCalledWith(
         expect.objectContaining({ kind: "Sell", correcting: "tx-fraction" }),
@@ -759,11 +759,11 @@ describe("useEditTransactionModal", () => {
       await act(async () => {
         result.current.handleTotalAmountChange("110");
       });
-      await waitFor(() => expect(result.current.unitPriceDisplay).toBe("55,000"));
+      await waitFor(() => expect(result.current.unitPriceDisplay).toBe("55,00"));
       await act(async () => {
         result.current.handleEntryModeChange("price");
       });
-      expect(result.current.formData.unitPrice).toBe("55.000");
+      expect(result.current.formData.unitPrice).toBe("55");
     });
 
     // TRX-063 — a correction with a problem is not sent; the problem becomes the error

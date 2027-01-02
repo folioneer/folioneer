@@ -1,11 +1,14 @@
 import type { JournalOperation, Transaction, WriteOffReason } from "@/bindings";
 import { isCashAsset } from "@/lib/cashAsset";
+import { decimalToMicro } from "@/lib/microUnits";
 import {
-  decimalToMicro,
+  exactWhenCut,
+  formatAmount,
+  formatFactor,
+  formatPrice,
   formatQuantity,
-  microToFormatted,
-  microToFormattedFactor,
-} from "@/lib/microUnits";
+  formatRate,
+} from "@/lib/shownFigures";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { type DeletedFigures, deletedFigures } from "./deletedFigures";
 
@@ -50,18 +53,20 @@ export interface TransactionRowViewModel {
    */
   operation?: RowOperation | null;
   date: string;
-  /** Formatted quantity string (3 decimal places). */
+  /** As the journal shows it. */
   quantity: string;
-  /** Formatted unit price string (3 decimal places). */
+  /** NUM-014 — the whole quantity when `quantity` is cut. */
+  exactQuantity: string | null;
+  /** The unit price, as the journal shows it. */
   unitPrice: string;
-  /** Formatted exchange rate string (3 decimal places). */
+  /** The exchange rate, as the journal shows it. */
   exchangeRate: string;
-  /** Formatted fees string (3 decimal places). */
+  /** The fees, as the journal shows it. */
   fees: string;
-  /** Formatted total amount string (3 decimal places). */
+  /** The total amount, as the journal shows it. */
   totalAmount: string;
   note: string | null;
-  /** Formatted realized P&L string (3 decimal places), null for Purchase rows (SEL-041). */
+  /** The realized P&L, as the journal shows it; null for Purchase rows (SEL-041). */
   realizedPnl: string | null;
   /** Raw realized P&L in micro-units — used for sign-based color styling (SEL-043). */
   realizedPnlRaw: number | null;
@@ -90,22 +95,27 @@ export interface TransactionRowViewModel {
  * (20_000_000 → "×20", 1_500_000 → "×1.5", 100_000 → "×0.1").
  */
 function formatSplitFactorLabel(factorMicros: number): string {
-  return `×${microToFormattedFactor(factorMicros)}`;
+  return `×${formatFactor(factorMicros)}`;
 }
 
 /**
- * TRX-024I — a journal row's quantity: three decimals for money, a dividend's amount, a
- * return of capital's and a Cash Asset's, at least three and up to eight for a quantity of
- * an asset.
+ * NUM-014 — a journal row's quantity: an amount for money — a dividend, a return of capital,
+ * a Cash Asset —, a quantity for the rest, its exact value apart when it is cut.
  */
-function journalQuantity(tx: Transaction): string {
+function journalQuantity(
+  tx: Transaction,
+): Pick<TransactionRowViewModel, "quantity" | "exactQuantity"> {
+  const shown = (quantity: string) => ({ quantity, exactQuantity: null });
+  if (tx.transaction_type === "Split") {
+    return shown(formatSplitFactorLabel(tx.split_factor ?? decimalToMicro(tx.quantity)));
+  }
   if (tx.transaction_type === "ReturnOfCapital") {
-    return microToFormatted(tx.received_amount ?? decimalToMicro(tx.quantity));
+    return shown(formatAmount(tx.received_amount ?? decimalToMicro(tx.quantity)));
   }
   if (tx.transaction_type === "Dividend" || isCashAsset(tx.asset_id)) {
-    return microToFormatted(tx.dividend_amount ?? decimalToMicro(tx.quantity));
+    return shown(formatAmount(tx.dividend_amount ?? decimalToMicro(tx.quantity)));
   }
-  return formatQuantity(tx.quantity, 3);
+  return { quantity: formatQuantity(tx.quantity), exactQuantity: exactWhenCut(tx.quantity) };
 }
 
 /**
@@ -127,16 +137,13 @@ export function toTransactionRow(
     writeOffReason: tx.write_off_reason ?? null,
     transferAccount: tx.transfer_id ? transferAccount : null,
     date: tx.date,
-    quantity:
-      tx.transaction_type === "Split"
-        ? formatSplitFactorLabel(tx.split_factor ?? decimalToMicro(tx.quantity))
-        : journalQuantity(tx),
-    unitPrice: microToFormatted(tx.unit_price),
-    exchangeRate: microToFormatted(tx.exchange_rate),
-    fees: microToFormatted(tx.fees),
-    totalAmount: microToFormatted(tx.total_amount),
+    ...journalQuantity(tx),
+    unitPrice: formatPrice(tx.unit_price),
+    exchangeRate: formatRate(tx.exchange_rate),
+    fees: formatAmount(tx.fees),
+    totalAmount: formatAmount(tx.total_amount),
     note: tx.note ?? null,
-    realizedPnl: tx.realized_pnl != null ? microToFormatted(tx.realized_pnl) : null,
+    realizedPnl: tx.realized_pnl != null ? formatAmount(tx.realized_pnl) : null,
     realizedPnlRaw: tx.realized_pnl ?? null,
     deletedFigures: deletedFigures(tx),
   };
@@ -154,9 +161,9 @@ export function toCashStatementCells(input: {
   balanceMicros: number;
 }): { cashOut: string; cashIn: string; balance: string } {
   return {
-    cashOut: input.debitMicros != null ? microToFormatted(input.debitMicros) : "",
-    cashIn: input.creditMicros != null ? microToFormatted(input.creditMicros) : "",
-    balance: microToFormatted(input.balanceMicros),
+    cashOut: input.debitMicros != null ? formatAmount(input.debitMicros) : "",
+    cashIn: input.creditMicros != null ? formatAmount(input.creditMicros) : "",
+    balance: formatAmount(input.balanceMicros),
   };
 }
 

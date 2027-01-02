@@ -1,5 +1,5 @@
 import type { AccountError, AssetLookupResult, AssetRead, PreviewRow, RowReason } from "@/bindings";
-import { formatQuantity } from "@/lib/microUnits";
+import { formatExactQuantity } from "@/lib/shownFigures";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { OPERATION_TYPE_LABELS } from "./presenter";
 
@@ -30,15 +30,21 @@ export interface PreviewRowView {
   opensAsset: boolean;
 }
 
-/** An amount in a currency, plain when it is empty; a file's free text that is no currency
+const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
+/** NUM-014 — an amount in a currency, plain when it is empty; a file's free text that is no currency
  * code is written as given. */
 export function moneyOf(micros: number, currency: string, locale: string): string {
   const amount = micros / 1_000_000;
   // Mixed case is no code: `GBp` is pence, which would read as pounds.
   if (/^([A-Z]{3}|[a-z]{3})$/.test(currency)) {
-    return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      ...TWO_DECIMALS,
+    }).format(amount);
   }
-  const plain = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(amount);
+  const plain = new Intl.NumberFormat(locale, TWO_DECIMALS).format(amount);
   return currency ? `${plain} ${currency}` : plain;
 }
 
@@ -49,7 +55,7 @@ function refusalToI18n(refusal: AccountError): I18nMessage {
     case "Oversell":
       return {
         key: "account_import.reason_over_held",
-        vars: { held: formatQuantity(refusal.available) },
+        vars: { held: formatExactQuantity(refusal.available) },
       };
     case "ClosedPosition":
       return { key: "account_import.reason_none_held" };

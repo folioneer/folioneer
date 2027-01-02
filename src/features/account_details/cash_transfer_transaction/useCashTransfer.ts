@@ -8,7 +8,7 @@ import type {
 } from "@/bindings";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
-import { decimalToMicro, microToFieldDecimal } from "@/lib/microUnits";
+import { decimalToMicro, microToExactDecimal } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
@@ -104,7 +104,7 @@ export function useCashTransfer({
     setStoredRate("loading");
     const show = (rate: number | null) => {
       setStoredRate(rate === null ? "none" : "stored");
-      setFormData((prev) => ({ ...prev, rate: rate === null ? "" : microToFieldDecimal(rate) }));
+      setFormData((prev) => ({ ...prev, rate: rate === null ? "" : microToExactDecimal(rate) }));
     };
     accountDetailsGateway
       .getTransferRate(accountId, formData.toAccountId, formData.date)

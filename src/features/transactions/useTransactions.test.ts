@@ -205,7 +205,7 @@ describe("useTransactions", () => {
     });
     expect(ret.error).toEqual({
       key: "error.Oversell",
-      vars: { available: "0,500000", requested: "999,000000" },
+      vars: { available: "0,5", requested: "999" },
     });
   });
 

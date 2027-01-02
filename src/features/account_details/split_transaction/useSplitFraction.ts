@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { FractionView, RecordSplitDTO, SplitError } from "@/bindings";
 import { logger } from "@/lib/logger";
+import { quoting, type ShownText } from "@/lib/shownFigures";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
 import { useFractionPart } from "../shared/fraction/useFractionPart";
@@ -60,12 +61,16 @@ export function useSplitFraction({
 
   /** FRA-025 — the Fraction's summary lines, for the asset named `asset`. */
   const fractionSummary = useCallback(
-    (asset: string, currency: string, locale: string): string[] => {
+    (asset: string, currency: string, locale: string): ShownText[] => {
       const view = fractionCheck.data;
       if (!withFraction || !view) return [];
-      const sold = fractionSoldMessage(view, asset, currency, locale);
-      const held = fractionHeldMessage(view, asset);
-      return [`${t(sold.key, sold.vars)} ${t(held.key, held.vars)}`];
+      return [
+        quoting((quantity) => {
+          const sold = fractionSoldMessage(view, asset, currency, locale, quantity);
+          const held = fractionHeldMessage(view, asset);
+          return `${t(sold.key, sold.vars)} ${t(held.key, held.vars)}`;
+        }),
+      ];
     },
     [fractionCheck.data, withFraction, t],
   );

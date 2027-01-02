@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReturnOfCapitalError, Transaction } from "@/bindings";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { returnOfCapitalErrorToI18n, toEditedReturnOfCapital } from "./presenter";
 
 const recorded = (fields: Partial<Transaction>): Transaction =>
@@ -47,7 +47,7 @@ describe("returnOfCapitalErrorToI18n (#554's mock)", () => {
     } as ReturnOfCapitalError;
     expect(returnOfCapitalErrorToI18n(short)).toEqual({
       key: "cash.insufficient_cash_inline",
-      vars: { balance: microToFormatted(12_500_000, 2), currency: "EUR" },
+      vars: { balance: formatAmount(12_500_000), currency: "EUR" },
     });
   });
 
@@ -95,12 +95,12 @@ describe("toEditedReturnOfCapital (ROC-030)", () => {
     });
   });
 
-  // TRX-024 — a round figure is filled with three decimals, as in every form.
-  it("opens with at least three decimals on the total and the rate (TRX-024)", () => {
+  // TRX-024 — a figure fills the form with no useless zero.
+  it("opens with no useless zero on the total and the rate (TRX-024)", () => {
     const stored = recorded({ received_amount: 45_000_000, exchange_rate: 920_000 });
     expect(toEditedReturnOfCapital(stored, "USD", "EUR")).toMatchObject({
-      amount: "45.000",
-      exchangeRate: "0.920",
+      amount: "45",
+      exchangeRate: "0.92",
     });
   });
 

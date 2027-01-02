@@ -1,18 +1,21 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
+import { decimalToQuantity, isPositiveQuantity } from "@/lib/microUnits";
 import {
-  formatQuantity,
-  isPositiveQuantity,
-  microToFormatted,
-  microToFormattedPrice,
-} from "@/lib/microUnits";
+  formatAmount,
+  formatExactQuantity,
+  formatPrice,
+  formatRate,
+  quoting,
+} from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import { sortedByName } from "@/ui/format/choiceOptions";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { TransferDestination, TransferTarget } from "../shared/types";
@@ -75,7 +78,7 @@ export function TransferModal({
     [destinations, formData.toAccountId, t, i18n.language],
   );
 
-  const held = formatQuantity(heldQuantity);
+  const held = formatExactQuantity(heldQuantity);
   // TRF-054 — over the quantity held, refused under the field; TRF-055 — a refusal for lack
   // of units shows there too.
   const sentError = overHolding
@@ -91,14 +94,14 @@ export function TransferModal({
       ? ""
       : summary.convertedMicro !== null && summary.rateMicro !== null
         ? t("transfer.summary_cost_converted", {
-            cost: microToFormatted(summary.costMicro, 2),
+            cost: formatAmount(summary.costMicro),
             from: target.accountCurrency,
-            converted: microToFormatted(summary.convertedMicro, 2),
+            converted: formatAmount(summary.convertedMicro),
             to: destination.currency,
-            rate: microToFormattedPrice(summary.rateMicro),
+            rate: formatRate(summary.rateMicro),
           })
         : t("transfer.summary_cost", {
-            cost: microToFormatted(summary.costMicro, 2),
+            cost: formatAmount(summary.costMicro),
             currency: target.accountCurrency,
           });
 
@@ -137,7 +140,7 @@ export function TransferModal({
           {t("transfer.holding_line", {
             quantity: held,
             reference: target.assetReference,
-            price: microToFormattedPrice(target.averagePriceMicro),
+            price: formatPrice(target.averagePriceMicro),
             account: target.accountName,
           })}
         </p>
@@ -209,21 +212,29 @@ export function TransferModal({
             className="flex flex-col gap-1 rounded-xl bg-m3-surface-container-high px-4 py-3 text-sm"
           >
             <p className="text-m3-on-surface">
-              {t("transfer.summary", {
-                received: formData.received,
-                reference: target.assetReference,
-                cost,
-                account: destination.name,
-              })}
+              <Quantity
+                {...quoting((quantity) =>
+                  t("transfer.summary", {
+                    received: quantity(decimalToQuantity(formData.received)),
+                    reference: target.assetReference,
+                    cost,
+                    account: destination.name,
+                  }),
+                )}
+              />
             </p>
             {isPositiveQuantity(summary.fee) && (
               <p id="transfer-summary-fee" className="text-m3-on-surface-variant">
-                {t("transfer.summary_fee", {
-                  fee: formatQuantity(summary.fee),
-                  reference: target.assetReference,
-                  cost: microToFormatted(summary.feeCostMicro, 2),
-                  currency: target.accountCurrency,
-                })}
+                <Quantity
+                  {...quoting((quantity) =>
+                    t("transfer.summary_fee", {
+                      fee: quantity(summary.fee),
+                      reference: target.assetReference,
+                      cost: formatAmount(summary.feeCostMicro),
+                      currency: target.accountCurrency,
+                    }),
+                  )}
+                />
               </p>
             )}
           </div>

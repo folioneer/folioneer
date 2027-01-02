@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { microToFormattedQuantity } from "@/lib/microUnits";
+import { formatExactQuantity } from "@/lib/shownFigures";
 import { formatIsoDateNumeric, todayIso } from "@/ui/format/date";
 import type { WriteOffTarget } from "../shared/types";
 import { useWriteOff } from "./useWriteOff";
@@ -102,6 +102,20 @@ describe("useWriteOff (WOF-051 to WOF-058)", () => {
   });
 
   // TRX-024B — a satoshi is a quantity, and what it is compared against is exact.
+  it("num_s4 writes off what a sale left", async () => {
+    mockRecordWriteOff.mockResolvedValue({ status: "ok", data: transaction });
+    const left = { ...target, heldQuantity: "0.00001234" };
+    const { result } = renderHook(() =>
+      useWriteOff({ accountId: "account-1", target: left, onSubmitSuccess }),
+    );
+    act(() => result.current.handleChange("quantity", "0.00001234"));
+    expect(result.current.overHolding).toBe(false);
+    await act(async () => result.current.handleSubmit(fakeSubmit));
+    expect(mockRecordWriteOff).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: "0.00001234" }),
+    );
+  });
+
   it("takes a satoshi as a quantity", () => {
     const { result } = setup();
     act(() => result.current.handleChange("quantity", "0.00000001"));
@@ -146,7 +160,7 @@ describe("useWriteOff (WOF-051 to WOF-058)", () => {
       message: {
         key: "transaction.error_over_held_on",
         vars: {
-          held: microToFormattedQuantity(200_000),
+          held: formatExactQuantity("0.2"),
           reference: "BTC",
           date: formatIsoDateNumeric("2024-06-15", "en"),
         },

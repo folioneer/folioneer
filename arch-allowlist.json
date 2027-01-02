@@ -1,6 +1,5 @@
 {
   "math_usage": {
-    "src/features/currency/shared/presenter.ts": 1,
     "src/features/shell/PriceFetchProgressBar.tsx": 1
   },
   "decision_sites": {

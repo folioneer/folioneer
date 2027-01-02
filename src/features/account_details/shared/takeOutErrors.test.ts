@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { shareExchangeErrorToI18n } from "./takeOutErrors";
 
 // #521 (window.md § share-exchange-form) — the exchange form's refusals.
@@ -51,7 +51,7 @@ describe("shareExchangeErrorToI18n", () => {
       ).message,
     ).toEqual({
       key: "cash.insufficient_cash_inline",
-      vars: { balance: microToFormatted(10_000_000, 2), currency: "EUR" },
+      vars: { balance: formatAmount(10_000_000), currency: "EUR" },
     });
   });
 

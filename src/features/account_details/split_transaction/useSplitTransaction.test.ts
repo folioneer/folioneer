@@ -172,10 +172,10 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
     const { result, rerender } = renderHook(() => useSplitTransaction(BASE_PROPS));
     act(() => result.current.handleChange("ratioNew", "3"));
     act(() => result.current.handleChange("ratioOld", "2"));
-    await waitFor(() => expect(result.current.preview?.newQuantity).toBe("10.5"));
+    await waitFor(() => expect(result.current.preview?.newAveragePrice).toBe("22.00"));
     act(() => setDisplayLocale("fr"));
     rerender();
-    expect(result.current.preview?.newQuantity).toBe("10,5");
+    expect(result.current.preview?.newAveragePrice).toBe("22,00");
   });
 
   // SPL-061 — a ratio part that is not a whole number is sent as not typed yet.
@@ -287,7 +287,7 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
     mockRecordSplit.mockResolvedValue({ status: "ok", data: {} });
     mockRecordAssetPrice.mockResolvedValue({ status: "ok", data: null });
     const { result } = renderHook(() => useSplitTransaction(BASE_PROPS));
-    await waitFor(() => expect(result.current.priceInput).toBe("75.000"));
+    await waitFor(() => expect(result.current.priceInput).toBe("75"));
     expect(result.current.recordPrice).toBe(true);
 
     await act(async () => result.current.handleSubmit(fakeSubmit));
@@ -302,7 +302,7 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
     mockRecordSplit.mockResolvedValue({ status: "ok", data: {} });
     mockRecordAssetPrice.mockResolvedValue({ status: "error", error: refusal });
     const { result } = renderHook(() => useSplitTransaction(BASE_PROPS));
-    await waitFor(() => expect(result.current.priceInput).toBe("75.000"));
+    await waitFor(() => expect(result.current.priceInput).toBe("75"));
     expect(result.current.recordPrice).toBe(true);
 
     await act(async () => result.current.handleSubmit(fakeSubmit));
@@ -347,7 +347,7 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
     mockValidateStockSplitDraft.mockReturnValue(new Promise(() => {}));
     act(() => result.current.handleChange("date", "2024-01-15"));
     expect(result.current.recordPrice).toBe(true);
-    expect(result.current.priceInput).toBe("75.000");
+    expect(result.current.priceInput).toBe("75");
   });
 
   it("keeps the box unticked by hand after the next check answers", async () => {
@@ -411,7 +411,7 @@ describe("useSplitTransaction — edit mode (SPL-030)", () => {
     lockedAssetId: "asset-equity-1",
     lockedAssetName: "Alphabet Inc",
     initialDate: "2024-06-15",
-    initialFactor: "2.000",
+    initialFactor: "2",
     initialNote: "2-for-1",
   };
   const EDIT_PROPS = { ...BASE_PROPS, editMode };
@@ -425,7 +425,7 @@ describe("useSplitTransaction — edit mode (SPL-030)", () => {
     const { result } = renderHook(() => useSplitTransaction(EDIT_PROPS));
     expect(result.current.isEditMode).toBe(true);
     expect(result.current.formData.date).toBe("2024-06-15");
-    expect(result.current.formData.factor).toBe("2.000");
+    expect(result.current.formData.factor).toBe("2");
     expect(result.current.formData.note).toBe("2-for-1");
     expect(result.current.recordPrice).toBe(false);
   });
@@ -526,7 +526,10 @@ describe("useSplitTransaction — with a fraction sold for cash (FRA-024)", () =
       }),
     );
     expect(result.current.fractionSummary("GAM", "EUR", "en-US")).toEqual([
-      "fraction.summary_sold fraction.summary_held",
+      {
+        shown: "fraction.summary_sold fraction.summary_held",
+        exact: "fraction.summary_sold fraction.summary_held",
+      },
     ]);
 
     await act(async () => {

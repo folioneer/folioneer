@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "@/bindings";
-import { formatQuantity, microToFormattedFactor } from "@/lib/microUnits";
+import { formatExactQuantity, formatFactor } from "@/lib/shownFigures";
 import { fractionOperationLabel } from "./fractionMessages";
 
 // FRA-013A — an operation a Fraction may name reads as what it is, its figure and its date.
@@ -22,7 +22,7 @@ describe("fractionOperationLabel", () => {
       ),
     ).toEqual({
       key: "fraction.operation_split",
-      vars: { factor: microToFormattedFactor(1_500_000), date: "6/12/2026" },
+      vars: { factor: formatFactor(1_500_000), date: "6/12/2026" },
     });
   });
 
@@ -33,7 +33,7 @@ describe("fractionOperationLabel", () => {
       fractionOperationLabel(operation({ transaction_type: "Split", quantity: "2" }), "en"),
     ).toEqual({
       key: "fraction.operation_split",
-      vars: { factor: microToFormattedFactor(2_000_000), date: "6/12/2026" },
+      vars: { factor: formatFactor(2_000_000), date: "6/12/2026" },
     });
   });
 
@@ -42,7 +42,7 @@ describe("fractionOperationLabel", () => {
       fractionOperationLabel(operation({ transaction_type: "FreeShares", quantity: "3" }), "en"),
     ).toEqual({
       key: "fraction.operation_free_shares",
-      vars: { quantity: formatQuantity("3"), date: "6/12/2026" },
+      vars: { quantity: formatExactQuantity("3"), date: "6/12/2026" },
     });
     expect(
       fractionOperationLabel(
@@ -51,7 +51,7 @@ describe("fractionOperationLabel", () => {
       ),
     ).toEqual({
       key: "fraction.operation_share_exchange",
-      vars: { quantity: formatQuantity("4.5"), date: "6/12/2026" },
+      vars: { quantity: formatExactQuantity("4.5"), date: "6/12/2026" },
     });
   });
 });

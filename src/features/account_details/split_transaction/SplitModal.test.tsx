@@ -15,7 +15,8 @@ vi.mock("./useSplitTransaction", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, vars?: { oldQty?: string; newQty?: string }) =>
+      key === "split.preview" ? `split.preview ${vars?.oldQty} ${vars?.newQty}` : key,
     i18n: { language: "en" },
   }),
 }));
@@ -130,6 +131,16 @@ describe("SplitModal (SPL-061/040)", () => {
   it("renders the preview line when the hook computes one", () => {
     const { container } = render(<SplitModal {...BASE_PROPS} />);
     expect(container.querySelector("#split-trx-preview")).toHaveTextContent("split.preview");
+  });
+
+  // NUM-015 — what is held is whole; what it becomes is only shown (NUM-014).
+  it("writes the quantity held whole in the preview", () => {
+    const hook = makeHookReturn();
+    const preview = { ...hook.preview, oldQuantity: "1.00001234", newQuantity: "2.00002468" };
+    mockUseSplitTransaction.mockReturnValue({ ...hook, preview });
+    const { container } = render(<SplitModal {...BASE_PROPS} />);
+    const shown = container.querySelector("#split-trx-preview [aria-hidden]")?.textContent;
+    expect(shown).toMatch(/^split\.preview 1[.,]00001234 2…$/);
   });
 
   it("omits the preview line when the hook returns none", () => {

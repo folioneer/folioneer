@@ -429,6 +429,21 @@ describe("AgentConnectionMount", () => {
     expect(answerChange).toHaveBeenLastCalledWith(11, true);
   });
 
+  it("num_s6 shows both quantities whole when an agent changes one satoshi", () => {
+    const asItIs = { ...removal().transaction, quantity: "0.01234567" };
+    const becomes = { ...asItIs, quantity: "0.01234568" };
+    hook.mockReturnValue(
+      state({
+        change: { ...removal({ transaction: asItIs }), id: 11, becomes, moved: ["quantity"] },
+      }),
+    );
+    render(<AgentConnectionMount />);
+    const was = document.getElementById("agent-change-was-quantity");
+    expect(was).toHaveTextContent(/^0[.,]01234567$/);
+    const becoming = document.getElementById("agent-change-becomes-quantity");
+    expect(becoming).toHaveTextContent(/^0[.,]01234568$/);
+  });
+
   // AGT-089 — a change the removal rows would not show, a note, has a row of its own; the
   // unit price, fees and rate that do not move show none.
   it("shows a row for a note the change moves, and none for what stays", () => {

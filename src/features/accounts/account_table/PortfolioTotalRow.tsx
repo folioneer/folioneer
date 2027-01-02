@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { PortfolioTotal } from "@/bindings";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { WarningChipButton } from "@/ui/components/chip/WarningChipButton";
 import { formatAccountRowTotalUnrealizedPnl } from "../shared/presenter";
 import { ACCOUNT_CELL } from "./rowStyles";
@@ -49,7 +49,7 @@ export function PortfolioTotalRow({ total, readOnly, onOpenOutdated }: Portfolio
           className={`${ACCOUNT_CELL} text-right tabular-nums`}
         >
           <span className="font-semibold text-m3-on-surface">
-            {microToFormatted(total.total_global_value, 2)}
+            {formatAmount(total.total_global_value)}
           </span>
           <span className="ml-1 text-xs text-m3-on-surface-variant">{total.currency}</span>
         </td>

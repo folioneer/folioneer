@@ -14,6 +14,7 @@ const target = {
   assetId: "asset-1",
   assetName: "Acme",
   quantity: "4",
+  exactQuantity: null,
   costBasis: "400.00",
   currency: "EUR",
 };
@@ -36,13 +37,28 @@ describe("HoldingLotsModal (#515, the validated mock)", () => {
       data: {
         method: "Fifo",
         lots: [
-          { acquired_on: "2024-02-01", quantity: "10", cost: 0, remaining: "0", free: false },
-          { acquired_on: "2024-03-15", quantity: "2", cost: 0, remaining: "2", free: true },
+          {
+            acquired_on: "2024-02-01",
+            quantity: "10",
+            cost: 0,
+            remaining: "0",
+            free: false,
+          },
+          {
+            acquired_on: "2024-03-15",
+            quantity: "2.00001234",
+            cost: 0,
+            remaining: "2.00001234",
+            free: true,
+          },
         ],
       },
     });
     render(<HoldingLotsModal isOpen onClose={vi.fn()} accountId="account-1" target={target} />);
     await waitFor(() => expect(screen.getByText("lots.free_shares")).toBeInTheDocument());
     expect(document.querySelectorAll("[id^=holding-lots-row-]")).toHaveLength(2);
+    // NUM-014 — a quantity cut is read whole on hover, in both columns.
+    const cut = screen.getAllByTitle(/^2[.,]00001234$/);
+    expect(cut.map((shown) => shown.textContent?.slice(0, 2))).toEqual(["2…", "2…"]);
   });
 });

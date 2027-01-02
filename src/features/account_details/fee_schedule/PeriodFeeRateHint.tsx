@@ -1,6 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { decimalToDisplayed, microToExactDecimal, microToFormattedRate } from "@/lib/microUnits";
+import { decimalToDisplayed, microToExactDecimal } from "@/lib/microUnits";
+import { formatFeeRate } from "@/lib/shownFigures";
 import type { PeriodFeeRateReading } from "./usePeriodFeeRate";
 
 interface PeriodFeeRateHintProps {
@@ -30,7 +31,7 @@ export function PeriodFeeRateHint({ reading }: PeriodFeeRateHintProps) {
           className="text-xs text-m3-on-surface-variant mt-1 ml-1"
         >
           {t(`fee_schedule.rate_per_period_${period}`, {
-            rate: microToFormattedRate(reading.rate.rate_percent_micros),
+            rate: formatFeeRate(reading.rate.rate_percent_micros),
           })}
         </p>
       )}

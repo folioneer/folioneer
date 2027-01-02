@@ -5,7 +5,7 @@ import type {
   ClosedHoldingDetail,
   HoldingDetail,
 } from "@/bindings";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import type { HoldingRowViewModel } from "./holdingRowTypes";
 import {
   formatSource,
@@ -86,7 +86,7 @@ describe("toHoldingRow", () => {
   it("gives the lost amount only when it is not zero", () => {
     expect(toHoldingRow(makeHolding({ realized_lost: 0 })).realizedLost).toBeNull();
     expect(toHoldingRow(makeHolding({ realized_lost: -1_072_500_000 })).realizedLost).toBe(
-      microToFormatted(-1_072_500_000, 2),
+      formatAmount(-1_072_500_000),
     );
   });
 
@@ -124,7 +124,7 @@ describe("toHoldingRow", () => {
     expect(row.averagePrice).toBe("150,00");
   });
 
-  it("formats averagePrice with 3 decimals when value is below 10", () => {
+  it("keeps the decimals averagePrice has when value is below 10", () => {
     const row = toHoldingRow(makeHolding({ average_price: 7_125_000 }));
     expect(row.averagePrice).toBe("7,125");
   });
@@ -278,9 +278,9 @@ describe("toHoldingRow — market price fields (MKT)", () => {
     expect(row.currentPrice).toEqual({ kind: "present", formatted: "150,50" });
   });
 
-  it("MKT-030 — currentPrice uses 3 decimals when value is below 10", () => {
-    const row = toHoldingRow(makeHolding({ current_price: 4_500_000 }));
-    expect(row.currentPrice).toEqual({ kind: "present", formatted: "4,500" });
+  it("MKT-030 — currentPrice keeps up to four decimals when value is below 10", () => {
+    const row = toHoldingRow(makeHolding({ current_price: 4_512_300 }));
+    expect(row.currentPrice).toEqual({ kind: "present", formatted: "4,5123" });
   });
 
   // MKT-032 — diagnostic 'missing_ticker' when asset_reference is empty

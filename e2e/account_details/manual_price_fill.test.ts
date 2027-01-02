@@ -202,7 +202,7 @@ describe("manual_price_fill", () => {
 
     // The view re-fetches on AssetPriceUpdated (MKT-036/179). Wait until asset-1's
     // current-price cell shows the newly entered price ("42.50" from 42.50 × 1e6
-    // micros via microToFormattedPrice).
+    // micros via formatPrice).
     await browser.waitUntil(
       async () => {
         const cell = await $(`#holding-current-price-${astId1}`);

@@ -85,6 +85,8 @@ export interface HoldingLotsTarget {
   assetName: string;
   /** Units held, formatted. */
   quantity: string;
+  /** NUM-014 — the whole quantity when `quantity` is cut. */
+  exactQuantity: string | null;
   /** What they cost, formatted, in `currency`. */
   costBasis: string;
   currency: string;

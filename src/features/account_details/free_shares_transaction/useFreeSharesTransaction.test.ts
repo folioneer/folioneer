@@ -362,8 +362,8 @@ describe("useFreeSharesTransaction (FSD-020/021/025)", () => {
         }),
       );
       const [recorded, sold] = result.current.fractionSummary("Delta", "EUR", "en-US");
-      expect(recorded).toMatch(/"total":"4[.,]4"/);
-      expect(sold).toMatch(/"cost":"18[.,]18"/);
+      expect(recorded?.shown).toMatch(/"total":"4[.,]4"/);
+      expect(sold?.shown).toMatch(/"cost":"18[.,]18"/);
 
       await act(async () => {
         await result.current.handleSubmit(fakeSubmit);

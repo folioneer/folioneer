@@ -8,15 +8,11 @@ import {
   decimalToMicro,
   decimalToNumber,
   decimalToQuantity,
-  formatQuantity,
   isPositiveQuantity,
   MONEY_DECIMALS,
   microPerUnit,
   microToExactDecimal,
-  microToFieldDecimal,
-  microToFormattedRate,
   quantityCost,
-  quantityToFieldDecimal,
   subtractQuantities,
   typedToDecimal,
 } from "./microUnits";
@@ -68,24 +64,6 @@ describe("microToExactDecimal", () => {
 
 // TRX-024 / DEBT-073 — a field filled from a figure reads back to that figure: every decimal
 // the figure carries, and at least three.
-describe("microToFieldDecimal", () => {
-  it("keeps every decimal and shows at least three", () => {
-    expect(microToFieldDecimal(100_000_000)).toBe("100.000");
-    expect(microToFieldDecimal(18_600_000)).toBe("18.600");
-    expect(microToFieldDecimal(921_400)).toBe("0.9214");
-    expect(microToFieldDecimal(12_345_678)).toBe("12.345678");
-    expect(microToFieldDecimal(0)).toBe("0.000");
-  });
-
-  it("reads back to the same micro-units", () => {
-    for (const micros of [
-      0, 1, -1, 123_456, 921_400, 12_345_678, -12_345_678, 500_123_456, 999_999_999_999,
-    ]) {
-      expect(decimalToMicro(microToFieldDecimal(micros))).toBe(micros);
-    }
-  });
-});
-
 // NUM-010/011 — one conversion reads what is typed, one writes what is shown, each in the
 // two display languages.
 describe("typedToDecimal and decimalToDisplayed", () => {
@@ -136,38 +114,6 @@ describe("typedToDecimal and decimalToDisplayed", () => {
 });
 
 // A text that only starts like a number is not one.
-describe("microToFormattedRate", () => {
-  afterEach(() => {
-    setDisplayLocale("en");
-  });
-
-  it("cuts a rate at four decimals, never rounding it up", () => {
-    setDisplayLocale("en");
-    expect(microToFormattedRate(66_666)).toBe("0.0666");
-    expect(microToFormattedRate(83_333)).toBe("0.0833");
-    expect(microToFormattedRate(999_999)).toBe("0.9999");
-  });
-
-  it("writes a rate with four decimals at most, trimmed", () => {
-    setDisplayLocale("en");
-    expect(microToFormattedRate(62_500)).toBe("0.0625");
-    expect(microToFormattedRate(5_208)).toBe("0.0052");
-    expect(microToFormattedRate(200_000)).toBe("0.2");
-    expect(microToFormattedRate(1_000_000)).toBe("1");
-  });
-
-  it("keeps every decimal of a rate that would read as zero", () => {
-    setDisplayLocale("en");
-    expect(microToFormattedRate(83)).toBe("0.000083");
-    expect(microToFormattedRate(1)).toBe("0.000001");
-  });
-
-  it("follows the display language", () => {
-    setDisplayLocale("fr");
-    expect(microToFormattedRate(62_500)).toBe("0,0625");
-  });
-});
-
 describe("decimalToNumber", () => {
   it("reads a decimal written with a dot, and nothing else", () => {
     expect(decimalToNumber("1.5")).toBe(1.5);
@@ -178,7 +124,7 @@ describe("decimalToNumber", () => {
   });
 });
 
-describe("a quantity as decimal text (TRX-024B, TRX-024H, TRX-024I)", () => {
+describe("a quantity as decimal text (TRX-024B, TRX-024H)", () => {
   afterEach(() => setDisplayLocale("en"));
 
   it("TRX-024H: keeps eight decimals, drops a ninth and trailing zeros", () => {
@@ -222,22 +168,5 @@ describe("a quantity as decimal text (TRX-024B, TRX-024H, TRX-024I)", () => {
     expect(quantityCost("0.00000001", 50_000_000_000)).toBe(500);
     expect(microPerUnit(500, "0.00000001")).toBe(50_000_000_000);
     expect(microPerUnit(1_000_000, "0")).toBe(0);
-  });
-
-  it("writes a form field with every decimal and at least three", () => {
-    expect(quantityToFieldDecimal("100")).toBe("100.000");
-    expect(quantityToFieldDecimal("1.5")).toBe("1.500");
-    expect(quantityToFieldDecimal("0.00000001")).toBe("0.00000001");
-  });
-
-  it("TRX-024I: shows every decimal in the display language, past what a number holds", () => {
-    setDisplayLocale("en");
-    expect(formatQuantity("2")).toBe("2");
-    expect(formatQuantity("0.00000001")).toBe("0.00000001");
-    expect(formatQuantity("0.00000001", 3)).toBe("0.00000001");
-    expect(formatQuantity("1.5", 3)).toBe("1.500");
-    expect(formatQuantity("90000000.00000001")).toBe("90,000,000.00000001");
-    setDisplayLocale("fr");
-    expect(formatQuantity("0.00000001")).toBe("0,00000001");
   });
 });

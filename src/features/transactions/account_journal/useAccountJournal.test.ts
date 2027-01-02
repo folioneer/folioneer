@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, AccountJournal, Asset, Transaction } from "@/bindings";
 import { setDisplayLocale } from "@/lib/displayLocale";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { useAppStore } from "@/lib/store";
 import { useAccountJournal } from "./useAccountJournal";
 
@@ -31,7 +31,7 @@ const tx = (over: Partial<Transaction>): Transaction =>
     asset_id: "asset-1",
     transaction_type: "Purchase",
     date: "2024-01-01",
-    quantity: MICRO,
+    quantity: "1",
     unit_price: MICRO,
     exchange_rate: MICRO,
     fees: 0,
@@ -128,13 +128,13 @@ describe("useAccountJournal", () => {
     const [sale, purchase] = result.current.filteredSortedRows;
     expect(sale).toEqual(
       expect.objectContaining({
-        cashIn: microToFormatted(500 * MICRO),
+        cashIn: formatAmount(500 * MICRO),
         cashOut: "",
-        balance: microToFormatted(900 * MICRO),
+        balance: formatAmount(900 * MICRO),
       }),
     );
     expect(purchase).toEqual(
-      expect.objectContaining({ cashOut: microToFormatted(100 * MICRO), cashIn: "" }),
+      expect.objectContaining({ cashOut: formatAmount(100 * MICRO), cashIn: "" }),
     );
   });
 
@@ -435,10 +435,10 @@ describe("useAccountJournal", () => {
     const { result, rerender } = renderHook(() => useAccountJournal());
     await act(async () => {});
     const shown = () => result.current.filteredSortedRows[0]?.balance;
-    expect(shown()).toEqual("1\u202f500,000");
+    expect(shown()).toEqual("1\u202f500,00");
     act(() => setDisplayLocale("de"));
     rerender();
-    expect(shown()).toEqual("1.500,000");
+    expect(shown()).toEqual("1.500,00");
     act(() => setDisplayLocale("fr"));
   });
 });

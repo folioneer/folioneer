@@ -1,4 +1,4 @@
-import { microToFieldDecimal, quantityToFieldDecimal } from "@/lib/microUnits";
+import { microToExactDecimal } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
 import { shareExchangeAveragePriceMicro } from "./averagePrice";
 import { ShareExchangeModal } from "./ShareExchangeModal";
@@ -31,7 +31,7 @@ export function ShareExchangeEditModal({
   const given = assets.find((a) => a.id === exchange.asset_given_id);
   const received = assets.find((a) => a.id === exchange.asset_received_id);
   const account = accounts.find((a) => a.id === exchange.account_id);
-  const field = (micros: number | null) => (micros === null ? "" : microToFieldDecimal(micros));
+  const field = (micros: number | null) => (micros === null ? "" : microToExactDecimal(micros));
 
   return (
     <ShareExchangeModal
@@ -65,8 +65,8 @@ export function ShareExchangeEditModal({
         shareExchangeId: exchange.share_exchange_id,
         assetReceivedId: exchange.asset_received_id,
         initialDate: exchange.date,
-        initialGiven: quantityToFieldDecimal(exchange.quantity_given),
-        initialReceived: quantityToFieldDecimal(exchange.quantity_received),
+        initialGiven: exchange.quantity_given,
+        initialReceived: exchange.quantity_received,
         initialValue: field(exchange.value_received),
         initialValueRate: exchange.value_received === null ? "" : field(exchange.value_rate),
         initialCash: field(exchange.cash_paid),

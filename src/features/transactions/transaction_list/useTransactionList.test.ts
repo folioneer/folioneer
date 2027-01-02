@@ -68,7 +68,7 @@ const makeTx = (id: string, date: string) => ({
   asset_id: "asset-1",
   transaction_type: "Purchase",
   date,
-  quantity: MICRO,
+  quantity: "1",
   unit_price: MICRO,
   exchange_rate: MICRO,
   fees: 0,
@@ -431,10 +431,10 @@ describe("useTransactionList", () => {
     const { result, rerender } = renderHook(() => useTransactionList());
     await act(async () => {});
     const shown = () => result.current.sortedTransactions[0]?.totalAmount;
-    expect(shown()).toEqual("1\u202f500,000");
+    expect(shown()).toEqual("1\u202f500,00");
     act(() => setDisplayLocale("de"));
     rerender();
-    expect(shown()).toEqual("1.500,000");
+    expect(shown()).toEqual("1.500,00");
     act(() => setDisplayLocale("fr"));
   });
 });

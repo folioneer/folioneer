@@ -9,12 +9,8 @@ import { getAutoRecordPrice } from "@/lib/autoRecordPriceStorage";
 import { useMissingDeposit } from "@/lib/depositRequest";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
-import {
-  isPositiveQuantity,
-  microToExactDecimal,
-  microToFieldDecimal,
-  microToFormatted,
-} from "@/lib/microUnits";
+import { isPositiveQuantity, microToExactDecimal } from "@/lib/microUnits";
+import { formatAmount, formatPrice } from "@/lib/shownFigures";
 import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
@@ -78,9 +74,7 @@ export function useBuyTransaction({
   // nothing is held as of that date (TDI-021).
   const { snapshot } = useHoldingSnapshotAsOf(accountId, assetId, formData.date);
   const averageCostAsOfDate =
-    snapshot && isPositiveQuantity(snapshot.quantity)
-      ? microToFormatted(snapshot.average_price)
-      : null;
+    snapshot && isPositiveQuantity(snapshot.quantity) ? formatPrice(snapshot.average_price) : null;
 
   const handleChange = useCallback(
     (field: keyof TransactionFormData, value: string) => {
@@ -115,10 +109,10 @@ export function useBuyTransaction({
       if (mode === entryMode) return;
       if (mode === "total") {
         if (preview && preview.unit_price > 0) {
-          setTotalAmountInput(microToFieldDecimal(preview.total_amount));
+          setTotalAmountInput(microToExactDecimal(preview.total_amount));
         }
       } else if (preview && preview.unit_price > 0) {
-        setFormData((prev) => ({ ...prev, unitPrice: microToFieldDecimal(preview.unit_price) }));
+        setFormData((prev) => ({ ...prev, unitPrice: microToExactDecimal(preview.unit_price) }));
       }
       setEntryMode(mode);
     },
@@ -193,7 +187,7 @@ export function useBuyTransaction({
 
   return {
     formData,
-    totalAmountDisplay: microToFormatted(preview?.total_amount ?? 0),
+    totalAmountDisplay: formatAmount(preview?.total_amount ?? 0),
     /** TRX-060 — how the money side is entered; resets with the modal (not persisted). */
     entryMode,
     setEntryMode: handleEntryModeChange,
@@ -205,7 +199,7 @@ export function useBuyTransaction({
     /** TRX-067 — the first problem as a plain hint, for a field not typed in yet. */
     problemHint: problemDisplay.hint,
     /** TRX-060 — formatted derived unit price shown in total mode; "—" until the draft checks clean. */
-    unitPriceDisplay: preview ? microToFormatted(preview.unit_price) : "—",
+    unitPriceDisplay: preview ? formatPrice(preview.unit_price) : "—",
     /** TDI-020 — formatted account-currency average cost as of the date, or null when not held. */
     averageCostAsOfDate,
     error: error ?? problemDisplay.alert,

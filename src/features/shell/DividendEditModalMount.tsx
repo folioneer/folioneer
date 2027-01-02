@@ -6,7 +6,7 @@ import { EditDividendModal } from "@/features/account_details/dividend_transacti
 import { transactionGateway } from "@/features/transactions/gateway";
 import { transactionLoadErrorToI18n } from "@/features/transactions/shared/transactionErrors";
 import { logger } from "@/lib/logger";
-import { microToFieldDecimal } from "@/lib/microUnits";
+import { microToExactDecimal } from "@/lib/microUnits";
 import { patchModalSearch } from "@/lib/modalSearch";
 import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
@@ -114,12 +114,12 @@ export function DividendEditModalMount() {
         amount:
           transaction.dividend_amount === null
             ? transaction.quantity
-            : microToFieldDecimal(transaction.dividend_amount),
+            : microToExactDecimal(transaction.dividend_amount),
         // DIV-029 — an amount in the account's currency has no rate to show; DIV-040 — the
         // recorded one is not that of a currency the asset took since.
         exchangeRate:
           !inAccountCurrency && transaction.dividend_currency === asset.currency
-            ? microToFieldDecimal(transaction.exchange_rate)
+            ? microToExactDecimal(transaction.exchange_rate)
             : "",
         amountInAccountCurrency: inAccountCurrency,
         note: transaction.note ?? "",

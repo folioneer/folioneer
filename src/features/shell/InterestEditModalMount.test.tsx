@@ -80,8 +80,8 @@ describe("InterestEditModalMount (INT-040)", () => {
 
     expect(mockGetTransactions).toHaveBeenCalledWith("acc-1", "asset-fund-1");
     const modal = await screen.findByTestId("interest-modal");
-    // 5_000_000 micros prefills as "5.000".
-    expect(modal).toHaveTextContent("tx-int-1:5.000");
+    // 5_000_000 micros prefills as "5".
+    expect(modal).toHaveTextContent("tx-int-1:5");
   });
 
   // DEBT-073 — a figure recorded with more than three decimals fills the form as it is.

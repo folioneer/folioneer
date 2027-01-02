@@ -1,6 +1,7 @@
 import { Layers } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "@/ui/components/modal/Dialog";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import type { HoldingLotsTarget } from "../shared/types";
 import { useHoldingLots } from "./useHoldingLots";
 
@@ -18,6 +19,8 @@ interface HoldingLotsModalProps {
 export function HoldingLotsModal({ isOpen, onClose, accountId, target }: HoldingLotsModalProps) {
   const { t } = useTranslation();
   const { rows, error } = useHoldingLots(accountId, target.assetId);
+  const summary = (held: string) =>
+    t("lots.summary", { held, cost: target.costBasis, currency: target.currency });
 
   return (
     <Dialog
@@ -33,11 +36,10 @@ export function HoldingLotsModal({ isOpen, onClose, accountId, target }: Holding
       }
     >
       <p id="holding-lots-summary" className="text-sm text-m3-on-surface-variant mb-3">
-        {t("lots.summary", {
-          held: target.quantity,
-          cost: target.costBasis,
-          currency: target.currency,
-        })}
+        <Quantity
+          shown={summary(target.quantity)}
+          exact={target.exactQuantity && summary(target.exactQuantity)}
+        />
       </p>
       {error && (
         <p role="alert" className="text-sm text-m3-error">
@@ -81,9 +83,13 @@ export function HoldingLotsModal({ isOpen, onClose, accountId, target }: Holding
                     </span>
                   )}
                 </td>
-                <td className="m3-td text-right tabular-nums">{row.quantity}</td>
+                <td className="m3-td text-right tabular-nums">
+                  <Quantity shown={row.quantity} exact={row.exactQuantity} />
+                </td>
                 <td className="m3-td text-right tabular-nums">{row.cost}</td>
-                <td className="m3-td text-right tabular-nums">{row.remaining}</td>
+                <td className="m3-td text-right tabular-nums">
+                  <Quantity shown={row.remaining} exact={row.exactRemaining} />
+                </td>
               </tr>
             ))}
           </tbody>

@@ -89,7 +89,7 @@ describe("useAddTransaction", () => {
         correcting: null,
       }),
     );
-    expect(result.current.totalAmountDisplay).toBe("200,000");
+    expect(result.current.totalAmountDisplay).toBe("200,00");
     expect(result.current.isFormValid).toBe(true);
   });
 

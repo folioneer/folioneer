@@ -10,7 +10,7 @@ import type {
   Wrapper,
   WrapperLists,
 } from "@/bindings";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount, formatPercent } from "@/lib/shownFigures";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import { countriesInFormOrder } from "@/ui/format/choiceOptions";
 import { formatIsoDateNumeric } from "@/ui/format/date";
@@ -21,7 +21,7 @@ import type { I18nMessage, SnackbarMessage } from "@/ui/format/i18n";
  * micros) to 2 decimals; "—" when the account has no computable holding (`null`).
  */
 export function formatAccountRowTotalUnrealizedPnl(pnl: number | null): string {
-  return pnl === null ? "—" : microToFormatted(pnl, 2);
+  return pnl === null ? "—" : formatAmount(pnl);
 }
 
 /**
@@ -32,7 +32,7 @@ export function formatAccountRowTotalUnrealizedPnl(pnl: number | null): string {
 export function formatAccountRowYtdPerformancePct(pct: number | null): string {
   if (pct === null) return "—";
   const sign = pct >= 0 ? "+" : "";
-  return `${sign}${microToFormatted(pct, 2)}%`;
+  return `${sign}${formatPercent(pct)}%`;
 }
 
 /**
@@ -112,7 +112,7 @@ export function accountMutationErrorToI18n(err: AccountError | ProfileMoveError)
  * report's reference currency (PMV-040).
  */
 export function formatPriceMovementValue(micros: number): string {
-  return microToFormatted(micros, 2);
+  return formatAmount(micros);
 }
 
 /**
@@ -124,7 +124,7 @@ export function formatPriceMovementValue(micros: number): string {
 export function formatPriceMovementPct(microPercent: number | null): string {
   if (microPercent === null) return "—";
   const sign = microPercent >= 0 ? "+" : "";
-  return `${sign}${microToFormatted(microPercent, 2)}%`;
+  return `${sign}${formatPercent(microPercent)}%`;
 }
 
 /**
@@ -135,7 +135,7 @@ export function formatPriceMovementPct(microPercent: number | null): string {
 export function formatPriceMovementAmount(micros: number | null, currency: string): string {
   if (micros === null) return "—";
   const sign = micros >= 0 ? "+" : "";
-  return `${sign}${microToFormatted(micros, 2)} ${currency}`;
+  return `${sign}${formatAmount(micros)} ${currency}`;
 }
 
 /**
