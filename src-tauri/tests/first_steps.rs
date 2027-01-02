@@ -45,6 +45,22 @@ async fn steps(p: &Portfolio, chosen: bool, saved: Option<bool>) -> FirstSteps {
     .await
 }
 
+/// 500 paid into the account.
+async fn deposited(p: &Portfolio, account: &str) {
+    CashUseCase::new(
+        Arc::clone(&p.services.account_service),
+        Arc::clone(&p.services.asset_service) as _,
+    )
+    .record_deposit(
+        account,
+        folioneer_lib::context::account::EntryDate::on_the_day("2026-12-01".parse().expect("date")),
+        micro(500),
+        None,
+    )
+    .await
+    .expect("deposit");
+}
+
 // FST-014, FST-022 — done once the portfolio says a backup was saved; not done when that
 // cannot be read.
 #[tokio::test]
@@ -71,18 +87,7 @@ async fn fst_012_e2_cash_alone_does_not_bring_the_holdings_in() {
     assert_eq!((empty.account, empty.holdings), (true, false));
 
     let funded = p.account("CTO", "EUR").await;
-    CashUseCase::new(
-        Arc::clone(&p.services.account_service),
-        Arc::clone(&p.services.asset_service) as _,
-    )
-    .record_deposit(
-        &funded,
-        folioneer_lib::context::account::EntryDate::on_the_day("2026-12-01".parse().expect("date")),
-        micro(500),
-        None,
-    )
-    .await
-    .expect("deposit");
+    deposited(&p, &funded).await;
     let with_cash = steps(&p, false, Some(false)).await;
     assert_eq!((with_cash.account, with_cash.holdings), (true, false));
 
@@ -101,6 +106,20 @@ async fn fst_013_a_source_or_a_recorded_price_gets_prices() {
     assert!(steps(&p, true, Some(false)).await.prices);
     assert!(!steps(&p, false, Some(false)).await.prices);
     p.priced(&bond, "2026-12-01", 42.0).await;
+    assert!(steps(&p, false, Some(false)).await.prices);
+}
+
+// FST-013-E4 — the source off, a purchase whose price is not recorded: not done. FST-013-E3 —
+// its price recorded: done.
+#[tokio::test]
+async fn fst_013_e3_e4_a_purchase_gets_prices_only_when_its_price_is_recorded() {
+    let p = Portfolio::new().await;
+    let account = p.account("PEA", "EUR").await;
+    let stock = p.stock("ACM", "EUR").await;
+    deposited(&p, &account).await;
+    p.bought(&account, &stock, "2026-12-01", 10, 42).await;
+    assert!(!steps(&p, false, Some(false)).await.prices);
+    p.priced(&stock, "2026-12-01", 42.0).await;
     assert!(steps(&p, false, Some(false)).await.prices);
 }
 

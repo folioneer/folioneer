@@ -320,7 +320,8 @@ No E2E screenshot yet: an AI agent's connection, its session and its request dia
 ## first-steps
 
 - Mocks: #508 `508/` (the backup step), #1030 `1030/` (the drawer's entry and its count, the page, a step done),
-  #1556 `1556/` (an AI agent on its own line of the holdings step), #1671 `1671/` (the available cash).
+  #1556 `1556/` (an AI agent on its own line of the holdings step), #1680 `1680/` (that line in the account step
+  while there is no account), #1671 `1671/` (the available cash).
 - Rules: FST-010 to FST-014, FST-020 to FST-022; the entry hidden or finished is the
   window's own, on this computer.
 - Variant: `first-steps-progress` (#1030 `1030/`, two steps done).
