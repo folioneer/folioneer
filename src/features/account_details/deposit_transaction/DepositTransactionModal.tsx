@@ -18,6 +18,8 @@ interface DepositTransactionModalProps {
   accountCurrency: string;
   /** When present, the modal edits this existing Deposit (CSH-111) instead of recording a new one. */
   editTransaction?: Transaction | null;
+  /** The date a new deposit starts from; the account's last operation date without it. */
+  startDate?: string;
   onSubmitSuccess: () => void;
 }
 
@@ -28,6 +30,7 @@ export function DepositTransactionModal({
   accountName,
   accountCurrency,
   editTransaction,
+  startDate,
   onSubmitSuccess,
 }: DepositTransactionModalProps) {
   const { t } = useTranslation();
@@ -38,15 +41,21 @@ export function DepositTransactionModal({
   }, []);
 
   const { formData, error, isSubmitting, isFormValid, handleChange, handleSubmit } =
-    useDepositTransaction({ accountId, editTransaction, onSubmitSuccess });
+    useDepositTransaction({ accountId, editTransaction, startDate, onSubmitSuccess });
 
   const footer = useMemo(
     () => (
       <div className="flex items-center justify-end gap-2">
-        <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+        <Button
+          id="deposit-trx-cancel"
+          variant="secondary"
+          onClick={onClose}
+          disabled={isSubmitting}
+        >
           {t("action.cancel")}
         </Button>
         <Button
+          id="deposit-trx-save"
           type="submit"
           form="deposit-transaction-form"
           variant="primary"

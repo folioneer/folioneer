@@ -625,6 +625,7 @@
   },
   "transaction": {
     "purchase_insufficient_cash": "Liquidités insuffisantes : {{balance}} {{currency}} à la date de l'achat ou après. Enregistrez d'abord un dépôt, daté au plus tard du jour de l'achat.",
+    "purchase_record_deposit": "Enregistrer un dépôt",
     "error_over_held_on": "Plus que les {{held}} {{reference}} détenus le {{date}}.",
     "error_none_held_on": "Aucun {{reference}} détenu le {{date}}.",
     "error_later_left_short": "Retirer ces unités à cette date laisserait une transaction ultérieure sans unités suffisantes.",

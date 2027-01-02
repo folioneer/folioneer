@@ -139,6 +139,14 @@ No E2E screenshot yet: the performance of the whole portfolio, or of a chosen ac
   FRA-024A, FRA-024B, FRA-025, FRA-031 (the shares delivered and the fraction sold with
   them, previewed; a correction carries no fraction).
 
+## purchase-form
+
+No E2E screenshot yet: a purchase, from a holding row or as a new transaction; the same
+refusal and its deposit in `transaction-edit-form`.
+
+- Mocks: #1679 `1679/` (refused for lack of cash, the deposit it leads to, the purchase found again).
+- Rules: CSH-081, CSH-081A.
+
 ## transaction-edit-form
 
 No E2E screenshot yet: a purchase, a sale, a fraction or an opening balance corrected from a

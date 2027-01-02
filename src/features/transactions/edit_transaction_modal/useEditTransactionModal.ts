@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
+import { useMissingDeposit } from "@/lib/depositRequest";
 import { logger } from "@/lib/logger";
 import {
   decimalToMicro,
@@ -71,6 +72,8 @@ export function useEditTransactionModal({
   // SEL-046 — a sale's correction refused for lack of units, under the quantity until the
   // date or the quantity changes.
   const [quantityRefusal, setQuantityRefusal] = useState<I18nMessage | null>(null);
+  const clearError = useCallback(() => setError(null), []);
+  const askDeposit = useMissingDeposit(error, clearError, formData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // MKT-052 — edit mode always starts OFF, regardless of the global toggle.
   // The user can manually opt in per-edit; the prior price record is independent (MKT-059).
@@ -265,6 +268,8 @@ export function useEditTransactionModal({
     /** Total amount formatted for display. For OpeningBalance, equals total cost (TRX-051). */
     totalAmountDisplay: microToFormatted(totalMicro),
     error: error ?? problemDisplay.alert,
+    /** CSH-081A — opens the deposit a purchase lacks; null without such a refusal. */
+    askDeposit,
     isSubmitting,
     isFormValid,
     recordPrice,

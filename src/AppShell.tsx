@@ -6,6 +6,7 @@ import { AssetEditModalMount } from "@/features/shell/AssetEditModalMount";
 import { AgentConnectionMount } from "@/features/shell/agent_connection/AgentConnectionMount";
 import { CashTransactionEditMount } from "@/features/shell/CashTransactionEditMount";
 import { CurrencyRateEditMount } from "@/features/shell/CurrencyRateEditMount";
+import { DepositMount } from "@/features/shell/DepositMount";
 import { DividendEditModalMount } from "@/features/shell/DividendEditModalMount";
 import { FreeSharesEditModalMount } from "@/features/shell/FreeSharesEditModalMount";
 import { InterestEditModalMount } from "@/features/shell/InterestEditModalMount";
@@ -47,6 +48,8 @@ export function AppShell() {
       <ShareExchangeEditModalMount />
       <UnpricedPricesModalMount />
       <AddTransactionModalMount />
+      {/* Over the purchase that asks for it, which the line above may be showing (CSH-081A). */}
+      <DepositMount />
       <WhatsNewDialogMount />
       <ProblemReportDialogMount />
       <WelcomeMount />

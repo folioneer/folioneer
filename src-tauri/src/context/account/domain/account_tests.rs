@@ -4569,3 +4569,65 @@ fn csh_s3_a_deposit_already_spent_is_not_removed() {
     assert_eq!(named, 0);
     assert_eq!(acc.cash_holding_quantity(), micro(5_100));
 }
+
+// CSH-S4 — the purchase refused is recorded once the missing deposit is, on the same date.
+#[test]
+fn csh_s4_a_purchase_refused_is_recorded_after_the_deposit_it_lacked() {
+    let mut acc = base_account();
+    acc.record_deposit(entered("2024-12-01"), 1_340_500_000, None)
+        .unwrap();
+    let buy = |acc: &mut Account| {
+        acc.buy_holding(TradeOp {
+            asset_id: "asset-1".to_string(),
+            date: entered("2024-12-14"),
+            quantity: from_surface(micro(1)),
+            unit_price: micro(2_253),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        })
+        .map(|_| ())
+    };
+    assert!(buy(&mut acc.clone()).is_err());
+    acc.record_deposit(entered("2024-12-14"), micro(1_000), None)
+        .unwrap();
+    buy(&mut acc).unwrap();
+    assert_eq!(acc.cash_holding_quantity(), 87_500_000);
+}
+
+// CSH-S6 — a correction refused is recorded once the missing deposit is, on the same date.
+#[test]
+fn csh_s6_a_correction_refused_is_recorded_after_the_deposit_it_lacked() {
+    let mut acc = base_account();
+    acc.record_deposit(entered("2024-03-03"), micro(1_000), None)
+        .unwrap();
+    buy_one(&mut acc, "asset-1", "2024-03-04", micro(900));
+    let purchase = acc
+        .transactions
+        .iter()
+        .find(|transaction| transaction.transaction_type == TransactionType::Purchase)
+        .expect("the purchase")
+        .id
+        .clone();
+    let correct = |acc: &mut Account| {
+        acc.correct_transaction(
+            &purchase,
+            CorrectionTerms {
+                date: entered("2024-03-04"),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(1_200),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
+        )
+        .map(|_| ())
+    };
+    assert!(correct(&mut acc.clone()).is_err());
+    acc.record_deposit(entered("2024-03-04"), micro(200), None)
+        .unwrap();
+    correct(&mut acc).unwrap();
+    assert_eq!(acc.cash_holding_quantity(), 0);
+}

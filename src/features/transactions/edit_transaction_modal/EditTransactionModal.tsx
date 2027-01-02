@@ -47,6 +47,7 @@ export function EditTransactionModal({
     formData,
     totalAmountDisplay,
     error,
+    askDeposit,
     isSubmitting,
     isFormValid,
     recordPrice,
@@ -83,6 +84,13 @@ export function EditTransactionModal({
       <FormProblem
         idPrefix="edit-trx"
         error={messageText(t, error)}
+        remedy={
+          askDeposit && {
+            id: "edit-trx-deposit",
+            label: t("transaction.purchase_record_deposit"),
+            onClick: askDeposit,
+          }
+        }
         hint={messageText(t, problemHint)}
       />
       <Button id="edit-trx-cancel" variant="secondary" onClick={onClose} disabled={isSubmitting}>

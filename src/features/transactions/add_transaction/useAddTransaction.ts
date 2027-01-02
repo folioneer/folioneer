@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getAutoRecordPrice } from "@/lib/autoRecordPriceStorage";
+import { useMissingDeposit } from "@/lib/depositRequest";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
 import { microToExactDecimal, microToFormatted } from "@/lib/microUnits";
@@ -47,6 +48,8 @@ export function useAddTransaction({
     assetId: prefillAssetId ?? "",
   }));
   const [error, setError] = useState<I18nMessage | null>(null);
+  const clearError = useCallback(() => setError(null), []);
+  const askDeposit = useMissingDeposit(error, clearError, formData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // MKT-052/053 — snapshot of the global auto-record toggle at hook mount
   const [recordPrice, setRecordPrice] = useState<boolean>(() => getAutoRecordPrice());
@@ -181,6 +184,8 @@ export function useAddTransaction({
     /** Total amount in micro-units formatted for display (read-only, derived). */
     totalAmountDisplay: microToFormatted(check.preview?.total_amount ?? 0),
     error: error ?? problemDisplay.alert,
+    /** CSH-081A — opens the deposit a purchase lacks; null without such a refusal. */
+    askDeposit,
     /** TRX-067 — the first problem as an error on the field it concerns, once typed in. */
     fieldErrors: problemDisplay.fieldErrors,
     /** TRX-067 — what to enter, for a field not typed in yet. */
