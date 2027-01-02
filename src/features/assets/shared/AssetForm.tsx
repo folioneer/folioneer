@@ -133,8 +133,15 @@ export function AssetForm({
               value={formData.isin}
               error={errorOf("isin")}
               onChange={handleChange}
+              aria-describedby={`${idPrefix}-isin-hint`}
             />
             {currencyField}
+            <p
+              id={`${idPrefix}-isin-hint`}
+              className="col-span-2 -mt-3 ml-1 text-xs text-m3-on-surface-variant"
+            >
+              {t("asset.form_isin_hint")}
+            </p>
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="col-span-2">
