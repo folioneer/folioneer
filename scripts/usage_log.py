@@ -4,6 +4,7 @@
 `logs/usage.log`, local and never committed: time, tool, duration, result, separated
 by tabs. The flow audit reads it after a batch ends, then empties it. Nothing is written
 in CI, nor when `USAGE_LOG=off` (the script tests); `USAGE_LOG=<path>` moves the file.
+A run in a worktree is written in the main checkout's file.
 
 A tool reaches the log in one of three ways:
   - a Python script calls `usage_log.start()` first thing in its `__main__` block;
@@ -32,12 +33,23 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_LINES = 5000
 
 
+def main_checkout(root: Path) -> Path:
+    """The main checkout of a worktree, whose own folder goes with its files; else the root itself."""
+    try:
+        gitdir = (root / ".git").read_text(encoding="utf-8").removeprefix("gitdir:").strip()
+    except (OSError, ValueError):  # a folder in the main checkout, or no checkout at all
+        return root
+    # <main>/.git/worktrees/<name>, relative to the worktree when git is set so.
+    entry = (root / gitdir).resolve()
+    return entry.parents[2] if entry.parent.name == "worktrees" and entry.parents[1].name == ".git" else root
+
+
 def log_path() -> Path | None:
     """Where the log lives, or None when this run is not logged."""
     chosen = os.environ.get("USAGE_LOG", "")
     if os.environ.get("CI") or chosen == "off":
         return None
-    return Path(chosen) if chosen else ROOT / "logs" / "usage.log"
+    return Path(chosen) if chosen else main_checkout(ROOT) / "logs" / "usage.log"
 
 
 def result(code: object) -> str:

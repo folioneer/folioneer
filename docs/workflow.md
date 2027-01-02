@@ -141,8 +141,8 @@ are in the batch's audit. A new Python or shell script logs itself
 its `set` line); a recipe that runs no script depends on `(_used "<recipe>")`. Nothing
 is logged in CI, nor by the script tests (`USAGE_LOG=off`). A script that only CI
 runs does not log. A script that runs another logs both (`harness.sh` and each check it
-calls), and a worktree keeps its own file: the audit reads the main checkout's. Skills and agents are
-counted from the session's transcript.
+calls). A run in a worktree is written in the main checkout's file, the one the audit
+reads. Skills and agents are counted from the session's transcript.
 
 **Heavy runs.** A mutation sweep runs in CI only (`mutants.yml`): the local machine cannot carry it beside the hooks and other builds, and an in-place run that dies leaves a mutated source file behind (`git status` first, `git checkout -- <tree>` restores it). A background job is stopped by its task or process id, never by name. A workflow's trial in CI starts from the pushed branch with no pull request open; the next task goes on and lands meanwhile, and the pull request opens once the branch records the trial's figures.
 
