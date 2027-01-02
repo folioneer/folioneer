@@ -365,7 +365,7 @@ async fn bak_031_the_portfolio_just_put_aside_is_never_the_one_deleted() {
 
     let kept = names_in(&put_aside);
     assert_eq!(kept.len(), 3);
-    assert_eq!(kept.iter().filter(|name| name.contains("2999")).count(), 2);
+    assert_eq!(kept.iter().filter(|name| name.contains("-2999")).count(), 2);
 }
 
 // BAK-S4, BAK-032 — updates after a wrong file never delete the portfolio put aside, and
