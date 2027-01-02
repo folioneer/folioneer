@@ -42,6 +42,9 @@ export function SearchPanel({
   const showIsinError = isError && lastMode === "Isin";
   const showKeywordError = isError && lastMode === "Keyword";
 
+  const searchedByName =
+    lastMode === "Keyword" && (state.status === "results" || state.status === "empty");
+
   return (
     <div className="flex flex-col gap-4">
       <form
@@ -157,6 +160,12 @@ export function SearchPanel({
             {t("asset.web_lookup.action_retry")}
           </Button>
         </div>
+      )}
+
+      {searchedByName && (
+        <p id="web-lookup-isin-finds-it" className="text-sm text-m3-on-surface-variant">
+          {t("asset.web_lookup.isin_finds_it")}
+        </p>
       )}
 
       <div className="min-h-[80px] max-h-[60vh] overflow-y-auto">

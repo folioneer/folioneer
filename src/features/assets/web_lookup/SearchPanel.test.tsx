@@ -380,3 +380,37 @@ describe("SearchPanel — fill manually bypass (WEB-013)", () => {
     ).toBeInTheDocument();
   });
 });
+
+// ---------------------------------------------------------------------------
+// #1670 (the validated mock) — what a search by name does not find
+// ---------------------------------------------------------------------------
+
+describe("SearchPanel — a search by name that misses the asset (#1670)", () => {
+  const hint = () => screen.queryByText("asset.web_lookup.isin_finds_it");
+
+  it.each<WebLookupSearchState>([
+    {
+      status: "results",
+      results: [
+        {
+          name: "Lac Fund",
+          reference: "LAC",
+          asset_class: null,
+          exchange: null,
+        } as AssetLookupResult,
+      ],
+    },
+    { status: "empty" },
+  ])("says that the ISIN finds it, after a search by name: $status", (state) => {
+    renderPanel({ state, lastMode: "Keyword" });
+    expect(hint()).toBeInTheDocument();
+  });
+
+  it("does not say it after a search by ISIN, nor before a search", () => {
+    const { unmount } = renderPanel({ state: { status: "empty" }, lastMode: "Isin" });
+    expect(hint()).toBeNull();
+    unmount();
+    renderPanel();
+    expect(hint()).toBeNull();
+  });
+});
