@@ -1227,10 +1227,7 @@ async getGlobalPerformance(accountId: string | null, assetId: string | null) : P
 }
 },
 /**
- * Returns the number of active holdings and transactions for an account (ACC-020).
- * 
- * Used by the frontend to decide whether to show the standard or reinforced
- * delete confirmation dialog (ACC-018 vs ACC-019).
+ * What deleting the account would take, and the transfers to delete first (ACC-020).
  */
 async getAccountDeletionSummary(accountId: string) : Promise<Result<AccountDeletionSummary, AccountError>> {
     try {
@@ -1242,7 +1239,7 @@ async getAccountDeletionSummary(accountId: string) : Promise<Result<AccountDelet
 },
 /**
  * Permanently deletes an account and everything it holds, all of it or none (ACC-006A,
- * ACC-006).
+ * ACC-006); refused while it has a transfer with another account (ACC-019B).
  */
 async deleteAccount(id: string) : Promise<Result<null, AccountError>> {
     try {
@@ -1880,7 +1877,7 @@ holder?: string | null;
  */
 archived?: boolean }
 /**
- * Pre-deletion counts for an account (ACC-020).
+ * What an account's deletion would take, and what keeps it from being done (ACC-020).
  */
 export type AccountDeletionSummary = { 
 /**
@@ -1890,7 +1887,15 @@ holding_count: number;
 /**
  * Total number of transactions associated with the account.
  */
-transaction_count: number }
+transaction_count: number; 
+/**
+ * Number of fee schedules, those not active included.
+ */
+fee_schedule_count: number; 
+/**
+ * The transfers to delete first, the oldest first (ACC-019B).
+ */
+transfers: TransferToDelete[] }
 /**
  * Top-level response for the get_account_details command (ACD spec).
  */
@@ -2327,6 +2332,10 @@ export type AccountError =
  * it through a transfer.
  */
 { code: "ArchivedAccount"; account_id: string; account_name: string; transfer_end: TransferEnd | null } | 
+/**
+ * ACC-019B — an account that has a transfer with another one is not deleted.
+ */
+{ code: "AccountHasTransfers"; transfers: TransferToDelete[] } | 
 /**
  * ACC-060 — an account that still holds an asset or cash is not archived.
  */
@@ -8074,6 +8083,42 @@ export type TransferTask =
  * (TRF-010, TRF-070).
  */
 { code: "TransferOfCash" }
+/**
+ * ACC-019B — a transfer with another account, to delete before the account is.
+ */
+export type TransferToDelete = { 
+/**
+ * Identifies the operation.
+ */
+transfer_id: string; 
+/**
+ * The day of the transfer.
+ */
+date: string; 
+/**
+ * The asset moved: the Cash Asset for cash.
+ */
+asset_id: string; 
+/**
+ * The end the account to delete is at.
+ */
+end: TransferEnd; 
+/**
+ * The account to delete is archived: the transfer waits for it to be unarchived (ACC-061A).
+ */
+account_archived: boolean; 
+/**
+ * The other account.
+ */
+other_account_id: string; 
+/**
+ * Its name.
+ */
+other_account_name: string; 
+/**
+ * The other account is archived, which the transfer waits for too.
+ */
+other_account_archived: boolean }
 /**
  * A transfer read as one from its parts (TRF-060): it is not stored on its own. A cash
  * transfer is read the same way (TRF-077): its asset is the sending account's Cash Asset,

@@ -3,7 +3,7 @@ use serde::Serialize;
 use specta::Type;
 
 use super::transaction::{Transaction, TransactionType};
-use super::EntryDate;
+use super::{EntryDate, TransferEnd};
 use crate::shared::domain::quantity::quantity_text;
 
 /// What a transfer is placed from (TRF-020 to TRF-022), its rate resolved: what recording,
@@ -74,6 +74,28 @@ impl Serialize for TransferView {
         view.serialize_field("note", &self.note)?;
         view.end()
     }
+}
+
+/// ACC-019B — a transfer with another account, to delete before the account is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct TransferToDelete {
+    /// Identifies the operation.
+    pub transfer_id: String,
+    /// The day of the transfer.
+    #[specta(type = String)]
+    pub date: Date,
+    /// The asset moved: the Cash Asset for cash.
+    pub asset_id: String,
+    /// The end the account to delete is at.
+    pub end: TransferEnd,
+    /// The account to delete is archived: the transfer waits for it to be unarchived (ACC-061A).
+    pub account_archived: bool,
+    /// The other account.
+    pub other_account_id: String,
+    /// Its name.
+    pub other_account_name: String,
+    /// The other account is archived, which the transfer waits for too.
+    pub other_account_archived: bool,
 }
 
 impl TransferView {

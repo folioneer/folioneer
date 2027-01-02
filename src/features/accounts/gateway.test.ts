@@ -208,6 +208,8 @@ describe("accountGateway", () => {
     const summary: AccountDeletionSummary = {
       holding_count: 2,
       transaction_count: 5,
+      fee_schedule_count: 0,
+      transfers: [],
     };
     mockInvoke.mockResolvedValue(summary);
     const result = await accountGateway.getAccountDeletionSummary("acc-1");

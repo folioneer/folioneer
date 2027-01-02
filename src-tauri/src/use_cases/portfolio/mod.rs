@@ -3,7 +3,7 @@
 
 /// Account Creation: seeds the per-currency Cash Asset + the account's 0-balance Cash Holding at creation (ACC-025, CSH-010/012).
 pub mod account_creation;
-/// Account Deletion: pre-deletion summary of holdings and transactions (ACC-020).
+/// Account Deletion: what it takes, what keeps it from being done (ACC-020), and the deletion itself.
 pub mod account_deletion;
 /// Account Details: cross-context read of holdings + asset metadata (ACD feature),
 /// live or reconstructed as of a past date.

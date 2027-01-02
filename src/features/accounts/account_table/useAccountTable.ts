@@ -7,6 +7,11 @@ import type { I18nMessage } from "@/ui/format/i18n";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 
+const dialogFor = (summary: AccountDeletionSummary): "blocked" | "reinforced" | "standard" => {
+  if (summary.transfers.length > 0) return "blocked";
+  return summary.transaction_count > 0 ? "reinforced" : "standard";
+};
+
 export function useAccountTable(
   summaries: AccountSummary[],
   deleteAccount: (id: string) => Promise<{ error: I18nMessage | null }>,
@@ -130,14 +135,10 @@ export function useAccountTable(
     [accounts, bankNameByAccountId],
   );
 
-  // ACC-018 / ACC-019 — an account with a transaction, every position closed included,
-  // gets the reinforced dialog; one never used, the standard one.
-  const deleteDialog: "standard" | "reinforced" | null =
-    deleteData && deleteSummary
-      ? deleteSummary.transaction_count > 0
-        ? "reinforced"
-        : "standard"
-      : null;
+  // ACC-018 / ACC-019 / ACC-019B — an account with a transfer is told what to delete first; one
+  // with a transaction, every position closed included, gets the reinforced dialog; one never
+  // used, the standard one.
+  const deleteDialog = deleteData && deleteSummary ? dialogFor(deleteSummary) : null;
 
   // ACC-012 — no accounts exist
   const isEmpty = summaries.length === 0;

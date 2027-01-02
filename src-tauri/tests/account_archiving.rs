@@ -6,6 +6,8 @@
 
 #[path = "common/day.rs"]
 mod day;
+#[path = "account_deletion/scenarios.rs"]
+mod deletion;
 
 use day::day;
 use folioneer_lib::context::account::AccountEntry;
@@ -659,11 +661,6 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
     )
     .with_split_marks(Arc::clone(&ctx.services.split_marks));
     let moving = ProfileMoveUseCase::new(Arc::clone(&ctx.profiles), Arc::clone(&ctx.accounts));
-    let deletion = AccountDeletionUseCase::new(
-        Arc::clone(&ctx.accounts),
-        Arc::clone(&ctx.services.transactions),
-        Arc::clone(&ctx.services.fee_schedules),
-    );
     let schedules = ctx.schedules();
     let split_day = jiff::civil::date(2019, 1, 10);
     // What each write answers, as text: the errors are of several types.
@@ -916,7 +913,6 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             "same profile",
             said!(moving.move_account(&old, DEFAULT_PROFILE_ID)),
         ),
-        ("deletion", said!(deletion.delete_account(&old))),
     ];
     for (write, answer) in &writes {
         assert!(answer.contains("ArchivedAccount"), "{write}: {answer}");
@@ -954,24 +950,6 @@ async fn acc_061a_a_new_transfer_names_the_archived_end() {
             assert_eq!(refused(&account_error(error)), (name, Some(end)));
         }
     }
-}
-
-// ACC-061A — an account that is not archived is deleted, whatever transfer links it to one
-// that is.
-#[tokio::test]
-async fn acc_061a_an_account_linked_to_an_archived_one_is_deleted() {
-    let ctx = ctx().await;
-    let (bank, old, ..) = ctx.shares_gone_to_an_archived_account().await;
-    let before = ctx.written(&[&old]).await;
-    AccountDeletionUseCase::new(
-        Arc::clone(&ctx.accounts),
-        Arc::clone(&ctx.services.transactions),
-        Arc::clone(&ctx.services.fee_schedules),
-    )
-    .delete_account(&bank)
-    .await
-    .expect("deleted");
-    assert_eq!(ctx.written(&[&old]).await, before);
 }
 
 // ACC-061 / SHX-010 — a share exchange too, before its assets are read.

@@ -282,6 +282,16 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
     assert!(assets.is_empty());
     let counts = accounts.get_deletion_summary(&broker).await.expect("read");
     assert_eq!(counts, (0, 0));
+    let deletion = AccountDeletionUseCase::new(
+        Arc::clone(&accounts),
+        Arc::clone(&ctx.services.transactions),
+        Arc::clone(&ctx.services.fee_schedules),
+    );
+    let summary = deletion.get_summary(&broker).await.expect("read");
+    assert_eq!(
+        (summary.fee_schedule_count, summary.transfers.len()),
+        (0, 0)
+    );
     let held = accounts
         .held_on_or_before(&broker, fund, day("2024-06-01"))
         .await

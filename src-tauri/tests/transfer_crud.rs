@@ -23,9 +23,8 @@ use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
-use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
+use folioneer_lib::shared::infrastructure::uow::{SqliteTransactionManager, TransactionManager};
 use folioneer_lib::use_cases::performance::global_performance::GlobalPerformanceUseCase;
-use folioneer_lib::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
 use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
@@ -56,7 +55,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     transfer: TransferUseCase,
-    deletion: AccountDeletionUseCase,
+    transactions: Arc<dyn TransactionManager>,
     recording: CorrectionUseCase,
     trade: TradeUseCase,
     income: IncomeUseCase,
@@ -65,6 +64,19 @@ struct Ctx {
     asset_service: Arc<AssetService>,
     currency_service: Arc<CurrencyService>,
     bus: Arc<SideEffectEventBus>,
+}
+
+impl Ctx {
+    /// The account deleted as a version before ACC-019B did, its transfers' other parts left
+    /// alone (TRF-041, TRF-075A).
+    async fn removed_by_an_earlier_version(&self, account_id: &str) {
+        let mut unit = self.transactions.begin().await.unwrap();
+        self.account_service
+            .delete_in(&mut unit, account_id)
+            .await
+            .unwrap();
+        unit.commit().await.unwrap();
+    }
 }
 
 async fn build_ctx() -> Ctx {
@@ -89,12 +101,6 @@ async fn build_ctx() -> Ctx {
         Box::new(SqliteCurrencyPairRepository::new(pool.clone())),
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
-    let services = folioneer_lib::shared::infrastructure::container::AppContainer::build(
-        pool.clone(),
-        None,
-        None,
-        None,
-    );
     Ctx {
         transfer: TransferUseCase::new(
             account_service.clone(),
@@ -105,11 +111,7 @@ async fn build_ctx() -> Ctx {
         recording: CorrectionUseCase::new(account_service.clone(), asset_service.clone()),
         income: IncomeUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
-        deletion: AccountDeletionUseCase::new(
-            account_service.clone(),
-            Arc::new(SqliteTransactionManager::new(pool.clone())),
-            services.fee_schedules,
-        ),
+        transactions: Arc::new(SqliteTransactionManager::new(pool.clone())),
         account_service,
         asset_service,
         currency_service,
@@ -1024,7 +1026,7 @@ async fn trf_030_a_correction_without_a_rate_reads_the_rate_of_its_date() {
     assert_eq!(inn.total_amount, micro(240));
 }
 
-// TRF-041, ACC-006 — deleting the sending account leaves the transfer in at its cost; it is
+// TRF-041 — the sending account gone, the transfer in stays at its cost; it is
 // no longer corrected, and removing it removes what is left of the transfer.
 #[tokio::test]
 async fn trf_041_a_removed_account_leaves_the_other_side() {
@@ -1036,7 +1038,7 @@ async fn trf_041_a_removed_account_leaves_the_other_side() {
         .await
         .unwrap();
     let transfer_id = parts[0].transfer_id.clone().unwrap();
-    ctx.deletion.delete_account(&from).await.unwrap();
+    ctx.removed_by_an_earlier_version(&from).await;
 
     let receiving = holding(&ctx, &to, &asset).await.unwrap();
     assert_eq!(
@@ -1201,7 +1203,7 @@ async fn trf_060_a_transfer_is_read_as_one() {
         ctx.transfer.get_transfer("nope").await.unwrap_err(),
         TransferError::Account(AccountError::TransferNotFound)
     ));
-    ctx.deletion.delete_account(&to).await.unwrap();
+    ctx.removed_by_an_earlier_version(&to).await;
     assert!(matches!(
         ctx.transfer.get_transfer(&transfer_id).await.unwrap_err(),
         TransferError::Account(AccountError::TransferNotFound)
@@ -1282,7 +1284,7 @@ async fn trf_062_the_journal_names_the_other_account() {
         .await
         .contains(&(TransactionType::TransferIn, Some(from.clone()))));
 
-    ctx.deletion.delete_account(&from).await.unwrap();
+    ctx.removed_by_an_earlier_version(&from).await;
     assert!(others(to)
         .await
         .contains(&(TransactionType::TransferIn, None)));
@@ -2070,7 +2072,7 @@ async fn trf_075_a_cash_transfer_is_removed_as_one() {
     ));
 }
 
-// TRF-075A — deleting an account removes its side; the side left stays with its figures
+// TRF-075A — an account gone with its side, the side left stays with its figures
 // and its type, is no longer corrected nor read as a transfer, carries no other account,
 // is no flow of the portfolio (TRF-076B), and its removal removes it alone.
 #[tokio::test]
@@ -2085,7 +2087,7 @@ async fn trf_075a_an_account_removed_leaves_the_other_side() {
         .await
         .unwrap();
     let transfer_id = sides[0].transfer_id.clone().unwrap();
-    ctx.deletion.delete_account(&from).await.unwrap();
+    ctx.removed_by_an_earlier_version(&from).await;
 
     let left = journal_of(&ctx, &to).await;
     let inn = part(&left, TransactionType::TransferIn);

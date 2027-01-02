@@ -364,6 +364,12 @@ pub enum AccountError {
         /// The end of the transfer it is at; none when the write is in the account alone.
         transfer_end: Option<super::domain::TransferEnd>,
     },
+    /// ACC-019B — an account that has a transfer with another one is not deleted.
+    #[error("The account has transfers with other accounts, to delete first")]
+    AccountHasTransfers {
+        /// The transfers to delete first, the oldest first.
+        transfers: Vec<super::domain::TransferToDelete>,
+    },
     /// ACC-060 — an account that still holds an asset or cash is not archived.
     #[error("The account still holds an asset or cash")]
     AccountNotEmpty,

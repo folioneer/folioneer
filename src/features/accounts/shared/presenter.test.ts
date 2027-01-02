@@ -19,6 +19,13 @@ import {
 // account-BC mutation surface (add / update / delete / deletion-summary), all
 // consumed by useAccounts.
 describe("accountMutationErrorToI18n", () => {
+  // ACC-019B — a transfer recorded since the deletion was asked.
+  it("says that an account has transfers to delete first", () => {
+    expect(accountMutationErrorToI18n({ code: "AccountHasTransfers", transfers: [] })).toEqual({
+      key: "error.AccountHasTransfers",
+    });
+  });
+
   it("names the country or the wrapper an account cannot take (ACC-041)", () => {
     expect(accountMutationErrorToI18n({ code: "InvalidCountry", country: "fra" })).toEqual({
       key: "error.InvalidCountry",

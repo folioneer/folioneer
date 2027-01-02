@@ -3639,6 +3639,34 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
     assert_eq!(marks, 0, "the mark goes with its account");
 }
 
+// AGT-S49 / AGT-046 — no tool deletes an account, and none asks the owner to.
+#[tokio::test]
+async fn agt_s49_an_agent_asked_to_delete_an_account() {
+    let named: Vec<&str> = super::definitions::definitions()
+        .iter()
+        .map(|tool| tool.name)
+        .filter(|name| name.contains("account"))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            "list_accounts",
+            "record_account_fee",
+            "add_account",
+            "request_archive_account",
+            "request_unarchive_account"
+        ]
+    );
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let account = json!({ "account": "PEA" });
+    for asked in ["delete_account", "remove_account"] {
+        let refused = bench.tools.call(&granted, asked, &account).await;
+        assert_eq!(refused.expect_err("no such tool").code, "UnknownTool");
+    }
+}
+
 // AGT-069 — the account and its mark are written together: a mark that cannot be written
 // creates nothing, and the creation is refused and takes no place of the limit.
 #[tokio::test]
