@@ -7,6 +7,7 @@
  */
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { closeSettings, navigateToAccounts, navigateToGeneral } from "../helpers/navigation";
 import { waitForSelectValue } from "../helpers/react";
@@ -50,7 +51,7 @@ describe("the welcome", () => {
     await openWelcome.click();
     const welcome = await $("#welcome");
     await welcome.waitForExist({ timeout: 10000 });
-    await (await $("#settings-close")).waitForExist({ timeout: 10000, reverse: true });
+    await waitForGone("#settings-close", 10000);
     await captureScreen("welcome");
 
     // ACC-041A-E2 — starting, Germany chosen as the portfolio's country.
@@ -61,7 +62,7 @@ describe("the welcome", () => {
     await welcomeCountry.selectByAttribute("value", "DE");
     await captureScreen("welcome-essentials");
     await (await $("#welcome-continue")).click();
-    await welcome.waitForExist({ timeout: 10000, reverse: true });
+    await waitForGone("#welcome", 10000);
     await (await $("#nav-accounts")).waitForExist({ timeout: 10000 });
 
     // ACC-041A-E2 — Settings › General shows Germany.

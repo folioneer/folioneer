@@ -37,6 +37,7 @@
 
 import assert from "node:assert";
 import { $, $$, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
@@ -141,12 +142,7 @@ describe("account_performance", () => {
     await yearToggle.click();
 
     // PRF-037: in year view the YTD column must be gone.
-    await ytdCol.waitForExist({ timeout: 5000, reverse: true });
-    assert.strictEqual(
-      await ytdCol.isExisting(),
-      false,
-      "YTD column must be absent in year view (PRF-037)",
-    );
+    await waitForGone("#account-performance-col-ytd", 5000);
 
     // The table itself must still be present after the mode switch.
     assert.ok(

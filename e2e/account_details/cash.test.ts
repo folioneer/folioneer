@@ -20,6 +20,7 @@
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
@@ -95,8 +96,8 @@ describe("cash", () => {
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
 
-    await form.waitForExist({ timeout: 8000, reverse: true });
-    await enterCash.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#deposit-transaction-form", 8000);
+    await waitForGone("#action-enter-available-cash", 8000);
 
     // The Global Value tile reflects the 500 EUR cash balance after the post-commit
     // re-fetch (CSH-094). Poll until the header shows the value (avoids a stale read).
@@ -137,7 +138,7 @@ describe("cash", () => {
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
 
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#withdrawal-transaction-form", 8000);
 
     // Cash row stays visible (1000 - 200 = 800 EUR), and persists regardless (CSH-013).
     const stillVisible = await $(CASH_WITHDRAW_ACTION);

@@ -8,6 +8,7 @@
  */
 import assert from "node:assert";
 import { $, $$, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { closeSettings, navigateToFirstSteps } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
@@ -89,7 +90,7 @@ describe("the first steps", () => {
   it("hides the entry from the menu, and Settings brings it back", async () => {
     await navigateToFirstSteps();
     await (await $("#first-steps-hide")).click();
-    await (await $("#nav-first-steps")).waitForExist({ timeout: 10000, reverse: true });
+    await waitForGone("#nav-first-steps", 10000);
 
     await navigateToFirstSteps();
     await (await $("#nav-first-steps")).waitForExist({ timeout: 10000 });

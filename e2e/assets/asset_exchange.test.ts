@@ -23,6 +23,7 @@
 
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAssets } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
@@ -75,7 +76,7 @@ describe("asset_exchange", () => {
     await submitBtn.click();
 
     // Form closes on success.
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#add-asset-form", 8000);
 
     // Navigate away and back to defeat any stale loading state from the
     // AssetUpdated event re-fetch (same pattern as assets.test.ts).
@@ -167,7 +168,7 @@ describe("asset_exchange", () => {
     await submitBtn.click();
 
     // Form closes on success.
-    await editForm.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#edit-asset-form", 8000);
 
     // Reopen Edit and verify the new exchange is persisted.
     const editBtnAfter = await $(`#action-edit-asset-${assetId}`);
@@ -246,7 +247,7 @@ describe("asset_exchange", () => {
     await submitBtn.click();
 
     // Form closes on success.
-    await editForm.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#edit-asset-form", 8000);
 
     // Reopen Edit and verify exchange is cleared (picker value = "").
     const editBtnAfter = await $(`#action-edit-asset-${assetId}`);

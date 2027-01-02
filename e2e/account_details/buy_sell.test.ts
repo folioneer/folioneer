@@ -17,6 +17,7 @@
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal, waitForSnackbarGone } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
@@ -81,7 +82,7 @@ describe("buy_sell", () => {
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
 
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#buy-transaction-form", 8000);
 
     // Holding row (Buy button) must still be present after buying more.
     const buyBtnAfter = await $(`#action-buy-${astId}`);
@@ -118,7 +119,7 @@ describe("buy_sell", () => {
     const submitBtn = await $('button[type="submit"][form="buy-transaction-form"]');
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#buy-transaction-form", 8000);
 
     const holdingQty = await $(`#holding-quantity-${astId}`);
     await holdingQty.waitForExist({ timeout: 8000 });
@@ -157,7 +158,7 @@ describe("buy_sell", () => {
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
 
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#sell-transaction-form", 8000);
 
     // Remaining holding (6 units) must still be displayed.
     const holdingRow = await $(`#action-sell-${astId}`);

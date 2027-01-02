@@ -1,4 +1,5 @@
 import { $ } from "@wdio/globals";
+import { waitForGone } from "./gone";
 
 /** Navigates to the Assets page and waits for the Add Asset FAB to confirm the route is active. */
 export async function navigateToAssets(): Promise<void> {
@@ -97,7 +98,7 @@ export async function closeSettings(): Promise<void> {
   const close = await $("#settings-close");
   await close.waitForExist({ timeout: 10000 });
   await close.click();
-  await close.waitForExist({ timeout: 10000, reverse: true });
+  await waitForGone("#settings-close", 10000);
 }
 
 /**

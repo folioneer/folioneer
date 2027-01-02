@@ -18,6 +18,7 @@
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
@@ -59,7 +60,7 @@ describe("problem_report", () => {
     await $('button[type="submit"][form="withdrawal-transaction-form"]').click();
     await $("#withdrawal-transaction-modal [role='alert']").waitForExist({ timeout: 15000 });
     await $("#withdrawal-transaction-modal-close").click();
-    await $("#withdrawal-transaction-modal").waitForExist({ timeout: 15000, reverse: true });
+    await waitForGone("#withdrawal-transaction-modal", 15000);
 
     const masked = await openReport();
     assert.match(masked, /creating account .*name=Zx{9}/);
@@ -80,7 +81,7 @@ describe("problem_report", () => {
     assert.ok((await $("#problem-report-log").getText()).includes(`amount=${DEPOSIT}`));
 
     await $("#problem-report-dialog-close").click();
-    await $("#problem-report-dialog").waitForExist({ timeout: 15000, reverse: true });
+    await waitForGone("#problem-report-dialog", 15000);
     const next = await openReport();
     assert.match(next, /name=Zx{9}/);
     assert.doesNotMatch(next, /Zephyr/);

@@ -42,6 +42,7 @@
 
 import { $, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import {
   clickHeaderAction,
@@ -138,7 +139,7 @@ describe("management_fee", () => {
     // -------------------------------------------------------------------
 
     // FEE-025 — form must close on success.
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#management-fee-form", 8000);
 
     // FEE-022/026 — the holding quantity <td> must reflect 10 - 1 = 9 units
     // after the re-fetch triggered by TransactionUpdated (FEE-026).
@@ -191,7 +192,7 @@ describe("management_fee", () => {
     const submitBtn = await $('button[type="submit"][form="management-fee-form"]');
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#management-fee-form", 8000);
 
     const holdingQty = await $(`#holding-quantity-${astId}`);
     await holdingQty.waitForExist({ timeout: 8000 });
@@ -253,7 +254,7 @@ describe("management_fee", () => {
     // -------------------------------------------------------------------
 
     // FEE-030 — form must close on successful schedule creation.
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#fee-schedule-form", 8000);
 
     // FEE-064/074 — the row, read again, shows the rate of the schedule recorded.
     // Re-query to avoid a stale element reference after the table re-renders;

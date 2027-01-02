@@ -59,6 +59,7 @@
 
 import assert from "node:assert";
 import { $ } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccounts, navigateToAssets } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
@@ -145,7 +146,7 @@ describe("price_movement", () => {
     const skipBtn = await $(`#unpriced-skip-${assetId}`);
     await skipBtn.waitForExist({ timeout: 5_000 });
     await skipBtn.click();
-    await unpricedRow.waitForExist({ timeout: 8_000, reverse: true });
+    await waitForGone(`#unpriced-row-${assetId}`, 8_000);
 
     // -----------------------------------------------------------------------
     // Step 3 — PMV-013/018: with the modal gone the report opens on its own.
@@ -185,7 +186,7 @@ describe("price_movement", () => {
     const dismissBtn = await $("#price-movement-dismiss");
     await dismissBtn.waitForExist({ timeout: 5_000 });
     await dismissBtn.click();
-    await dialog.waitForExist({ timeout: 5_000, reverse: true });
+    await waitForGone("#price-movement-dialog", 5_000);
 
     // Navigating away and back must not resurrect it — the report is held in
     // mount-scoped state with no persistence and no restore path (PMV-061).

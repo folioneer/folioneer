@@ -63,6 +63,7 @@
 
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { closeSettings, navigateToSettings } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
@@ -201,13 +202,7 @@ describe("scheduled_fetch", () => {
       false,
       "Toggle must read as unchecked after disabling",
     );
-    const timeFieldAfterDisable = await $("#scheduled-fetch-time");
-    await timeFieldAfterDisable.waitForExist({ timeout: 8000, reverse: true });
-    assert.strictEqual(
-      await timeFieldAfterDisable.isExisting(),
-      false,
-      "SPF-010 — the time field must disappear again once the toggle is turned off",
-    );
+    await waitForGone("#scheduled-fetch-time", 8000);
     await closeSettings();
   });
 });

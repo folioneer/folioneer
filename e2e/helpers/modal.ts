@@ -1,4 +1,5 @@
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "./gone";
 
 /** The close button of any dialog, the Settings dialog's included. */
 const CLOSE_BUTTONS = '[role="dialog"] [id$="-close"]';
@@ -17,10 +18,7 @@ async function closeButtonExists(): Promise<boolean | null> {
  * live region stays in the page; what it shows goes after four seconds.
  */
 export async function waitForSnackbarGone(): Promise<void> {
-  await browser.waitUntil(async () => !(await $('[role="status"] > div').isExisting()), {
-    timeout: 8000,
-    timeoutMsg: "The previous scenario's snackbar must have gone",
-  });
+  await waitForGone('[role="status"] > div', 8000);
 }
 
 /**

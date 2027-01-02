@@ -28,6 +28,7 @@
 import assert from "node:assert";
 import { $, $$, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import {
   clickRowListAction,
@@ -111,7 +112,7 @@ describe("split", () => {
     await submitBtn.click();
 
     // The form must close on success.
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#split-trx-form", 8000);
 
     // -------------------------------------------------------------------
     // Step 5 — Holding rescaled (SPL-020): quantity 10 → 20, average 100 → 50.

@@ -22,6 +22,7 @@
 
 import { $, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import {
   clickRowListAction,
@@ -88,7 +89,7 @@ describe("fraction", () => {
     const submitBtn = await $('button[type="submit"][form="fraction-trx-form"]');
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#fraction-trx-form", 8000);
 
     // Step 6 — the holding holds 20 − 0.5 (FRA-020); the decimal mark is the locale's.
     const holdingQty = await $(`#holding-quantity-${astId}`);

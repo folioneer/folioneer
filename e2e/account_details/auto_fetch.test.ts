@@ -50,6 +50,7 @@
 
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import {
   clickRowListAction,
@@ -220,6 +221,6 @@ describe("MKT auto-fetch", () => {
     // ListModal's close button has no stable test id; use Escape (handled by
     // ModalContainer.useEffect) so the modal closes cleanly before the next test.
     await browser.keys("Escape");
-    await dialog.waitForExist({ timeout: 5000, reverse: true });
+    await waitForGone('[role="dialog"]', 5000);
   });
 });

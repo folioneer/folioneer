@@ -9,6 +9,7 @@
 
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAssets } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
@@ -59,7 +60,7 @@ describe("assets", () => {
     // navigate({to: "/assets"}). Force AssetManager to remount cleanly by
     // navigating away and back — same pattern as buy_sell to defeat any
     // stale loading state caused by the concurrent AssetUpdated event fetch.
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#add-asset-form", 8000);
 
     const accountsNav = await $("#nav-accounts");
     await accountsNav.waitForExist({ timeout: 10000 });
@@ -97,12 +98,7 @@ describe("assets", () => {
     await confirmBtn.click();
 
     // Asset disappears from the active (default) list.
-    const assetRow = await $(`#asset-row-${assetId}`);
-    await assetRow.waitForExist({ timeout: 8000, reverse: true });
-    assert.ok(
-      !(await assetRow.isExisting()),
-      `Asset "${ASSET_NAME}" must be hidden from active list after archiving`,
-    );
+    await waitForGone(`#asset-row-${assetId}`, 8000);
   });
 
   // -------------------------------------------------------------------------
@@ -144,8 +140,7 @@ describe("assets", () => {
 
     // Wait for the dialog to close (handleUnarchiveConfirm is async — the backdrop
     // would intercept the next click if we toggle showArchived while it's still open).
-    const dialog = await $('[role="dialog"]');
-    await dialog.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone('[role="dialog"]', 8000);
 
     // Re-query the checkbox after re-render to avoid stale element reference.
     const showArchivedCheckboxAfter = await $(
