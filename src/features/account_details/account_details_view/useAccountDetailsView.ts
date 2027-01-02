@@ -1,35 +1,25 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import type { HoldingDetail } from "@/bindings";
-import { isArchivedAccount, otherAccounts } from "@/lib/accountChoices";
+import { isArchivedAccount } from "@/lib/accountChoices";
 import { isCashAsset } from "@/lib/cashAsset";
 import { isPositiveQuantity } from "@/lib/microUnits";
-import { patchModalSearch, useOpenOnModalParam } from "@/lib/modalSearch";
+import { patchModalSearch } from "@/lib/modalSearch";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { useCachedAssets } from "../gateway";
-import { toLotsTarget } from "../holding_lots/presenter";
-import type { ShareExchangeTarget } from "../share_exchange_transaction/useShareExchange";
 import { toPriceableAssets } from "../shared/presenter";
-import type {
-  CashTransferTarget,
-  FractionTarget,
-  HoldingLotsTarget,
-  ModalTarget,
-  SellTarget,
-  TransferTarget,
-  WriteOffTarget,
-} from "../shared/types";
+import type { ModalTarget, SellTarget } from "../shared/types";
 import { useAccountDetails } from "./useAccountDetails";
 import { useCashActions } from "./useCashActions";
+import { useHeaderForms } from "./useHeaderForms";
+import { useHoldingForms } from "./useHoldingForms";
 import { useHoldingPayments } from "./useHoldingPayments";
 import { usePriceActions } from "./usePriceActions";
-import { useSplitActions } from "./useSplitActions";
 
 /**
  * Orchestration hook for AccountDetailsView. Bundles the data hook
- * (`useAccountDetails`) with the modal-state machine (Buy / Sell / Price /
- * Price-history / Open-balance / Deposit / Withdrawal) so the view component
- * stays a thin renderer.
+ * (`useAccountDetails`) with the forms the header, a holding and the cash row
+ * open, so the view component stays a thin renderer.
  *
  * Splitting state out of the .tsx avoids the temptation to test the view's
  * orchestration via DOM-level RTL setups; this hook can be unit-tested in
@@ -56,21 +46,6 @@ export function useAccountDetailsView(accountId: string) {
   const [buyTarget, setBuyTarget] = useState<ModalTarget | null>(null);
   const [sellTarget, setSellTarget] = useState<SellTarget | null>(null);
   const [historyTarget, setHistoryTarget] = useState<HoldingDetail | null>(null);
-  const [openBalanceOpen, setOpenBalanceOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const [freeSharesOpen, setFreeSharesOpen] = useState(false);
-  const [managementFeeOpen, setManagementFeeOpen] = useState(false);
-  const [interestOpen, setInterestOpen] = useState(false);
-  const [feeScheduleTarget, setFeeScheduleTarget] = useState<{
-    assetId: string;
-    assetName: string;
-  } | null>(null);
-  const [fractionTarget, setFractionTarget] = useState<FractionTarget | null>(null);
-  const [writeOffTarget, setWriteOffTarget] = useState<WriteOffTarget | null>(null);
-  const [transferTarget, setTransferTarget] = useState<TransferTarget | null>(null);
-  const [cashTransferTarget, setCashTransferTarget] = useState<CashTransferTarget | null>(null);
-  const [shareExchangeTarget, setShareExchangeTarget] = useState<ShareExchangeTarget | null>(null);
-  const [lotsTarget, setLotsTarget] = useState<HoldingLotsTarget | null>(null);
 
   // ---------------------------------------------------------------------------
   // Handlers
@@ -119,175 +94,20 @@ export function useAccountDetailsView(accountId: string) {
   );
   const handleHistoryClose = useCallback(() => setHistoryTarget(null), []);
 
-  const handleOpenBalanceOpen = useCallback(() => {
-    if (archived) return;
-    setOpenBalanceOpen(true);
-  }, [archived]);
-  const handleOpenBalanceClose = useCallback(() => setOpenBalanceOpen(false), []);
-  const handleOpenBalanceSuccess = useCallback(() => {
-    setOpenBalanceOpen(false);
-    data.retry();
-  }, [data]);
-
-  const handleImportOpen = useCallback(() => {
-    if (archived) return;
-    setImportOpen(true);
-  }, [archived]);
-  const handleImportClose = useCallback(() => setImportOpen(false), []);
-  // #1030 — the first steps' "Enter today's positions" and "Import a file".
-  useOpenOnModalParam("opening-balance", handleOpenBalanceOpen);
-  useOpenOnModalParam("account-import", handleImportOpen);
-
+  const headerForms = useHeaderForms({
+    isClosedToRecording: archived,
+    retry: data.retry,
+    holdingDetails: data.holdingDetails,
+    cachedAssets,
+  });
   const cashActions = useCashActions({ isClosedToRecording: archived, retry: data.retry });
 
-  // #864's mock — free-shares modal state (entered from the header).
-  const handleFreeSharesOpen = useCallback(() => {
-    if (archived) return;
-    setFreeSharesOpen(true);
-  }, [archived]);
-  const handleFreeSharesClose = useCallback(() => setFreeSharesOpen(false), []);
-  const handleFreeSharesSuccess = useCallback(() => {
-    setFreeSharesOpen(false);
-    data.retry();
-  }, [data]);
-
-  // #864's mock — one-off management-fee modal state (entered from the header).
-  const handleManagementFeeOpen = useCallback(() => {
-    if (archived) return;
-    setManagementFeeOpen(true);
-  }, [archived]);
-  const handleManagementFeeClose = useCallback(() => setManagementFeeOpen(false), []);
-  const handleManagementFeeSuccess = useCallback(() => {
-    setManagementFeeOpen(false);
-    data.retry();
-  }, [data]);
-
-  // #864's mock — interest modal state (entered from the header).
-  const handleInterestOpen = useCallback(() => {
-    if (archived) return;
-    setInterestOpen(true);
-  }, [archived]);
-  const handleInterestClose = useCallback(() => setInterestOpen(false), []);
-  const handleInterestSuccess = useCallback(() => {
-    setInterestOpen(false);
-    data.retry();
-  }, [data]);
-
-  // FEE-011 — recurring fee-schedule modal, opened per holding from its row action.
-  const handleFeeScheduleOpen = useCallback(
-    (assetId: string, assetName: string) => {
-      if (archived) return;
-      setFeeScheduleTarget({ assetId, assetName });
-    },
-    [archived],
-  );
-  const handleFeeScheduleClose = useCallback(() => setFeeScheduleTarget(null), []);
-  const handleFeeScheduleSuccess = useCallback(() => {
-    setFeeScheduleTarget(null);
-    data.retry();
-  }, [data]);
-
-  const split = useSplitActions({
+  const holdingForms = useHoldingForms({
     accountId,
     isClosedToRecording: archived,
-    holdingDetails: data.holdingDetails,
     retry: data.retry,
+    holdingDetails: data.holdingDetails,
   });
-
-  // FRA-010 — the form of a fraction sold for cash, opened per holding from its row action.
-  const handleFractionOpen = useCallback(
-    (assetId: string) => {
-      if (archived) return;
-      const holding = data.holdingDetails.find((h) => h.asset_id === assetId);
-      if (!holding) return;
-      setFractionTarget({ assetId: holding.asset_id, assetName: holding.asset_name });
-    },
-    [archived, data.holdingDetails],
-  );
-  const handleFractionClose = useCallback(() => setFractionTarget(null), []);
-  const handleFractionSuccess = useCallback(() => {
-    setFractionTarget(null);
-    data.retry();
-  }, [data]);
-
-  // WOF-050 — write-off form, opened per holding from its row action.
-  const handleWriteOffOpen = useCallback(
-    (target: WriteOffTarget) => {
-      if (archived) return;
-      setWriteOffTarget(target);
-    },
-    [archived],
-  );
-  const handleWriteOffClose = useCallback(() => setWriteOffTarget(null), []);
-  const handleWriteOffSuccess = useCallback(() => {
-    setWriteOffTarget(null);
-    data.retry();
-  }, [data]);
-
-  // TRF-050 — transfer form, opened per holding from its row action, to the portfolio's
-  // other accounts (TRF-051).
-  const transferDestinations = useMemo(
-    () => otherAccounts(accounts, accountId),
-    [accounts, accountId],
-  );
-  const handleTransferOpen = useCallback(
-    (target: TransferTarget) => {
-      if (archived) return;
-      setTransferTarget(target);
-    },
-    [archived],
-  );
-  const handleTransferClose = useCallback(() => setTransferTarget(null), []);
-  const handleTransferSuccess = useCallback(() => {
-    setTransferTarget(null);
-    data.retry();
-  }, [data]);
-
-  // #619 (window.md § cash-transfer-form) — the cash transfer form, opened from the Cash row.
-  const handleCashTransferOpen = useCallback(
-    (target: CashTransferTarget) => {
-      if (archived) return;
-      setCashTransferTarget(target);
-    },
-    [archived],
-  );
-  const handleCashTransferClose = useCallback(() => setCashTransferTarget(null), []);
-  const handleCashTransferSuccess = useCallback(() => {
-    setCashTransferTarget(null);
-    data.retry();
-  }, [data]);
-
-  // #521 (window.md § share-exchange-form) — the share exchange form, opened per holding from
-  // its row action.
-  const handleShareExchangeOpen = useCallback(
-    (target: TransferTarget) => {
-      if (archived) return;
-      const asset = cachedAssets.find((a) => a.id === target.assetId);
-      setShareExchangeTarget({
-        ...target,
-        assetCurrency: asset?.currency ?? target.accountCurrency,
-      });
-    },
-    [archived, cachedAssets],
-  );
-  const handleShareExchangeClose = useCallback(() => setShareExchangeTarget(null), []);
-  const handleShareExchangeSuccess = useCallback(() => {
-    setShareExchangeTarget(null);
-    data.retry();
-  }, [data]);
-
-  // #515 (the validated mock), CBM-034 — the lots of a holding, on an account under FIFO
-  // (under the weighted average there are none).
-  const showsLots = accounts.find((a) => a.id === accountId)?.cost_basis_method === "Fifo";
-  const handleLotsOpen = useCallback(
-    (assetId: string) => {
-      const holding = data.holdingDetails.find((h) => h.asset_id === assetId);
-      if (!holding) return;
-      setLotsTarget(toLotsTarget(holding, accountCurrency));
-    },
-    [data.holdingDetails, accountCurrency],
-  );
-  const handleLotsClose = useCallback(() => setLotsTarget(null), []);
   const priceActions = usePriceActions({ accountId, isClosedToRecording: archived });
 
   // ---------------------------------------------------------------------------
@@ -318,28 +138,6 @@ export function useAccountDetailsView(accountId: string) {
     closedHoldings: data.closedHoldings,
     cachedAssets,
   });
-  // INT-020/023 — candidate assets for the interest modal: the account's cash
-  // line (always a valid interest target, even at a zero balance) plus the
-  // active non-cash holdings whose asset carries the `interest_bearing` flag
-  // (AST-024). The holding detail does not carry the flag, so it is resolved
-  // from the cached asset catalog. Memoized for the same stable-reference
-  // reason as above.
-  const interestEligibleHoldings = useMemo(() => {
-    const interestBearingByAssetId = new Map(
-      cachedAssets.map((asset) => [asset.id, asset.interest_bearing]),
-    );
-    return data.holdingDetails
-      .filter(
-        (h) =>
-          isCashAsset(h.asset_id) ||
-          (isPositiveQuantity(h.quantity) && interestBearingByAssetId.get(h.asset_id) === true),
-      )
-      .map((h) => ({
-        assetId: h.asset_id,
-        assetName: h.asset_name,
-        assetCurrency: h.asset_currency,
-      }));
-  }, [data.holdingDetails, cachedAssets]);
   // MKT-011 — priceable holdings for the price modal's asset combobox. Memoized
   // so the stable reference does not thrash the combobox on every parent render
   // (e.g. an AssetPriceUpdated event while the modal is open).
@@ -361,26 +159,13 @@ export function useAccountDetailsView(accountId: string) {
     hasNonCashActiveHoldings,
     hasClosedHoldings,
     activeNonCashHoldings,
-    interestEligibleHoldings,
     priceableAssets,
     // Modal targets / flags
     buyTarget,
     sellTarget,
     historyTarget,
-    openBalanceOpen,
-    importOpen,
-    freeSharesOpen,
-    managementFeeOpen,
-    interestOpen,
-    feeScheduleTarget,
-    fractionTarget,
-    writeOffTarget,
-    transferTarget,
-    transferDestinations,
-    cashTransferTarget,
-    shareExchangeTarget,
-    lotsTarget,
-    showsLots,
+    headerForms,
+    holdingForms,
     // Deposit, withdrawal and account fee forms
     ...cashActions,
     // What a holding pays: the dividend's and the return of capital's forms, their candidates
@@ -395,41 +180,6 @@ export function useAccountDetailsView(accountId: string) {
     handleSellSuccess,
     handlePriceHistory,
     handleHistoryClose,
-    handleOpenBalanceOpen,
-    handleImportOpen,
-    handleImportClose,
-    handleOpenBalanceClose,
-    handleOpenBalanceSuccess,
-    handleFreeSharesOpen,
-    handleFreeSharesClose,
-    handleFreeSharesSuccess,
-    handleManagementFeeOpen,
-    handleManagementFeeClose,
-    handleManagementFeeSuccess,
-    handleInterestOpen,
-    handleInterestClose,
-    handleInterestSuccess,
-    handleFeeScheduleOpen,
-    handleFeeScheduleClose,
-    handleFeeScheduleSuccess,
-    ...split,
-    handleFractionOpen,
-    handleFractionClose,
-    handleFractionSuccess,
-    handleWriteOffOpen,
-    handleWriteOffClose,
-    handleWriteOffSuccess,
-    handleTransferOpen,
-    handleTransferClose,
-    handleTransferSuccess,
-    handleCashTransferOpen,
-    handleCashTransferClose,
-    handleCashTransferSuccess,
-    handleShareExchangeOpen,
-    handleShareExchangeClose,
-    handleShareExchangeSuccess,
-    handleLotsOpen,
-    handleLotsClose,
     ...priceActions,
   };
 }

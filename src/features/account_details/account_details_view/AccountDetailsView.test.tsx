@@ -93,15 +93,19 @@ vi.mock("./ClosedHoldingRow", () => ({
   },
 }));
 
-const handlers = {
-  handleDepositOpen: vi.fn(),
-  handleWithdrawalOpen: vi.fn(),
+/** What the header's buttons open. */
+const headerHandlers = {
   handleOpenBalanceOpen: vi.fn(),
-  handleDividendOpen: vi.fn(),
-  handleReturnOfCapitalOpen: vi.fn(),
   handleFreeSharesOpen: vi.fn(),
   handleManagementFeeOpen: vi.fn(),
   handleInterestOpen: vi.fn(),
+};
+
+const handlers = {
+  handleDepositOpen: vi.fn(),
+  handleWithdrawalOpen: vi.fn(),
+  handleDividendOpen: vi.fn(),
+  handleReturnOfCapitalOpen: vi.fn(),
   handleAddTransaction: vi.fn(),
 };
 
@@ -125,7 +129,11 @@ beforeEach(() => {
   mockUsePinnedScrollbar.mockReturnValue(pinnedScrollbar());
 });
 
-const makeView = (overrides: Record<string, unknown> = {}) => ({
+const makeView = ({
+  headerForms = {},
+  holdingForms = {},
+  ...overrides
+}: Record<string, unknown> & { headerForms?: object; holdingForms?: object } = {}) => ({
   isLoading: false,
   error: null,
   retry: vi.fn(),
@@ -145,18 +153,15 @@ const makeView = (overrides: Record<string, unknown> = {}) => ({
   hasClosedHoldings: false,
   activeNonCashHoldings: [],
   payingAssets: [],
-  interestEligibleHoldings: [],
   buyTarget: null,
   sellTarget: null,
   historyTarget: null,
-  openBalanceOpen: false,
   depositOpen: false,
   withdrawalOpen: false,
   dividendOpen: false,
   returnOfCapitalOpen: false,
-  managementFeeOpen: false,
-  interestOpen: false,
-  feeScheduleTarget: null,
+  headerForms: { ...headerHandlers, interestEligibleHoldings: [], ...headerForms },
+  holdingForms: { handleFeeScheduleOpen: vi.fn(), ...holdingForms },
   ...handlers,
   handleBuyOpen: vi.fn(),
   handleBuyClose: vi.fn(),
@@ -166,21 +171,12 @@ const makeView = (overrides: Record<string, unknown> = {}) => ({
   handleSellSuccess: vi.fn(),
   handlePriceHistory: vi.fn(),
   handleHistoryClose: vi.fn(),
-  handleOpenBalanceClose: vi.fn(),
-  handleOpenBalanceSuccess: vi.fn(),
   handleDepositClose: vi.fn(),
   handleDepositSuccess: vi.fn(),
   handleWithdrawalClose: vi.fn(),
   handleWithdrawalSuccess: vi.fn(),
   handleDividendClose: vi.fn(),
   handleDividendSuccess: vi.fn(),
-  handleManagementFeeClose: vi.fn(),
-  handleManagementFeeSuccess: vi.fn(),
-  handleInterestClose: vi.fn(),
-  handleInterestSuccess: vi.fn(),
-  handleFeeScheduleOpen: vi.fn(),
-  handleFeeScheduleClose: vi.fn(),
-  handleFeeScheduleSuccess: vi.fn(),
   handleTogglePriceRefreshBlocked: vi.fn(),
   handleBackfillPriceHistory: vi.fn(),
   backfillingAssetIds: [],
@@ -242,13 +238,13 @@ describe("AccountDetailsView — header actions (#864's mock)", () => {
   it("routes the Open balance button to its handler", () => {
     render(<AccountDetailsView />);
     fireEvent.click(document.querySelector("#add-menu-open-balance")!);
-    expect(handlers.handleOpenBalanceOpen).toHaveBeenCalledTimes(1);
+    expect(headerHandlers.handleOpenBalanceOpen).toHaveBeenCalledTimes(1);
   });
 
   it("routes the Free shares button to its handler (#864's mock)", () => {
     render(<AccountDetailsView />);
     fireEvent.click(document.querySelector("#add-menu-free-shares")!);
-    expect(handlers.handleFreeSharesOpen).toHaveBeenCalledTimes(1);
+    expect(headerHandlers.handleFreeSharesOpen).toHaveBeenCalledTimes(1);
   });
 
   it("mounts the dividend modal only when dividendOpen is true (#864's mock, #734's mock)", () => {
@@ -575,7 +571,7 @@ describe("AccountDetailsView — management fees (#864's mock, FEE-011)", () => 
   it("routes the Management fee button to its handler (#864's mock)", () => {
     render(<AccountDetailsView />);
     fireEvent.click(document.querySelector("#add-menu-management-fee")!);
-    expect(handlers.handleManagementFeeOpen).toHaveBeenCalledTimes(1);
+    expect(headerHandlers.handleManagementFeeOpen).toHaveBeenCalledTimes(1);
   });
 
   // FEE-076 — a disabled account hides every % fee surface
@@ -609,14 +605,16 @@ describe("AccountDetailsView — management fees (#864's mock, FEE-011)", () => 
   });
 
   it("mounts the management-fee modal when managementFeeOpen is true (#864's mock)", () => {
-    mockUseAccountDetailsView.mockReturnValue(makeView({ managementFeeOpen: true }));
+    mockUseAccountDetailsView.mockReturnValue(
+      makeView({ headerForms: { managementFeeOpen: true } }),
+    );
     render(<AccountDetailsView />);
     expect(screen.getByTestId("management-fee-modal-mounted")).toBeInTheDocument();
   });
 
   it("mounts the fee-schedule modal when a target is set (FEE-011)", () => {
     mockUseAccountDetailsView.mockReturnValue(
-      makeView({ feeScheduleTarget: { assetId: "a1", assetName: "ETF" } }),
+      makeView({ holdingForms: { feeScheduleTarget: { assetId: "a1", assetName: "ETF" } } }),
     );
     render(<AccountDetailsView />);
     expect(screen.getByTestId("fee-schedule-modal-mounted")).toBeInTheDocument();
@@ -639,7 +637,7 @@ describe("AccountDetailsView — interest (#864's mock, INT-050)", () => {
   it("routes the Interest button to its handler (#864's mock)", () => {
     render(<AccountDetailsView />);
     fireEvent.click(document.querySelector("#add-menu-interest")!);
-    expect(handlers.handleInterestOpen).toHaveBeenCalledTimes(1);
+    expect(headerHandlers.handleInterestOpen).toHaveBeenCalledTimes(1);
   });
 
   // INT-050 — the interest surfaces are NOT gated by the fee parameter
@@ -650,7 +648,7 @@ describe("AccountDetailsView — interest (#864's mock, INT-050)", () => {
   });
 
   it("mounts the interest modal when interestOpen is true (#864's mock)", () => {
-    mockUseAccountDetailsView.mockReturnValue(makeView({ interestOpen: true }));
+    mockUseAccountDetailsView.mockReturnValue(makeView({ headerForms: { interestOpen: true } }));
     render(<AccountDetailsView />);
     expect(screen.getByTestId("interest-modal-mounted")).toBeInTheDocument();
   });

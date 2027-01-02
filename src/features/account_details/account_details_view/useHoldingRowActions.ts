@@ -12,6 +12,7 @@ import type {
   TransferTarget,
   WriteOffTarget,
 } from "../shared/types";
+import { useAssetFlags } from "./useAssetFlags";
 
 /** What the actions of a holding's row open, as the view gives them. */
 export type HoldingRowActionHandlers = {
@@ -200,8 +201,7 @@ export function useHoldingRowActions(
     onLots?.(row.assetId);
   }, [onLots, row.assetId]);
 
-  const asset = assets.find((a) => a.id === row.assetId);
-  const isArchived = asset?.is_archived ?? false;
+  const { isArchived } = useAssetFlags(row.assetId);
   return {
     isArchived,
     hasOtherAccount,

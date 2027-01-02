@@ -88,6 +88,7 @@ describe("AccountDetailsHeader — who created the account", () => {
             readOnly: false,
             archived: false,
             accountCurrency: "CHF",
+            headerForms: {},
             summary: { totalGlobalValue: "1,000.00", outdatedPriceCount: 0, createdBy },
           } as never
         }

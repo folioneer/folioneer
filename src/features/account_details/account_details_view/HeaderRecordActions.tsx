@@ -22,7 +22,7 @@ export function HeaderRecordActions({ view }: HeaderRecordActionsProps) {
         size="lg"
         variant="tonal"
         icon={<PlusCircle size={20} />}
-        onClick={view.handleOpenBalanceOpen}
+        onClick={view.headerForms.handleOpenBalanceOpen}
         aria-label={t("account_details.action_open_balance")}
         title={t("account_details.action_open_balance")}
       />
@@ -33,7 +33,7 @@ export function HeaderRecordActions({ view }: HeaderRecordActionsProps) {
         size="lg"
         variant="tonal"
         icon={<FileUp size={20} />}
-        onClick={view.handleImportOpen}
+        onClick={view.headerForms.handleImportOpen}
         aria-label={t("account_details.action_import")}
         title={t("account_details.action_import")}
       />
@@ -66,7 +66,7 @@ export function HeaderRecordActions({ view }: HeaderRecordActionsProps) {
         size="lg"
         variant="tonal"
         icon={<Gift size={20} />}
-        onClick={view.handleFreeSharesOpen}
+        onClick={view.headerForms.handleFreeSharesOpen}
         aria-label={t("account_details.action_record_free_shares")}
         title={t("account_details.action_record_free_shares")}
       />
@@ -79,7 +79,7 @@ export function HeaderRecordActions({ view }: HeaderRecordActionsProps) {
           size="lg"
           variant="tonal"
           icon={<Percent size={20} />}
-          onClick={view.handleManagementFeeOpen}
+          onClick={view.headerForms.handleManagementFeeOpen}
           aria-label={t("account_details.action_record_management_fee")}
           title={t("account_details.action_record_management_fee")}
         />
@@ -92,7 +92,7 @@ export function HeaderRecordActions({ view }: HeaderRecordActionsProps) {
         size="lg"
         variant="tonal"
         icon={<Sprout size={20} />}
-        onClick={view.handleInterestOpen}
+        onClick={view.headerForms.handleInterestOpen}
         aria-label={t("account_details.action_record_interest")}
         title={t("account_details.action_record_interest")}
       />
