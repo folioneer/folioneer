@@ -2,6 +2,7 @@
 
 import importlib.util
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -56,6 +57,28 @@ class Record(unittest.TestCase):
         with mock.patch.dict(os.environ, {"USAGE_LOG": "off"}):
             usage.record("check.py", 1.0, "ok")
         self.assertFalse(self.log.exists())
+
+    # #1661 — a worktree's own log went with it when it was removed.
+    def test_1661_a_run_in_a_worktree_is_logged_in_the_main_checkout(self):
+        main, worktree = Path(self.dir.name) / "main", Path(self.dir.name) / "worktree"
+        (main / "scripts").mkdir(parents=True)
+        shutil.copy(SCRIPTS / "usage_log.py", main / "scripts")
+        # A hook's git names its own repository in the environment: these must not reach it.
+        env = {k: v for k, v in os.environ.items() if k not in ("CI", "USAGE_LOG") and not k.startswith("GIT_")}
+        identity = ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null"]
+        for command in (
+            ["init", "-q"],
+            ["add", "scripts"],
+            ["commit", "-q", "-m", "x"],
+            ["worktree", "add", "-q", str(worktree)],
+        ):
+            subprocess.run(["git", "-C", str(main), *identity, *command], env=env, check=True, capture_output=True)
+        for checkout, tool in ((worktree, "there"), (main, "here")):
+            script = checkout / "scripts" / "usage_log.py"
+            subprocess.run([sys.executable, str(script), "used", tool], env=env, check=True)
+        logged = (main / "logs" / "usage.log").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([line.split("\t")[1] for line in logged], ["there", "here"])
+        self.assertFalse((worktree / "logs").exists())
 
     def test_a_log_that_cannot_be_written_never_breaks_the_tool(self):
         blocker = Path(self.dir.name) / "file"
