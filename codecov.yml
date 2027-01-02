@@ -1,3 +1,6 @@
+# The result is read in the two checks: a comment would be a notification on every pull request.
+comment: false
+
 coverage:
   range: "25..65"    # <25% = red, >65% = green, gradient in between
   precision: 0
