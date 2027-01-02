@@ -1,5 +1,5 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { FormProblem } from "./FormProblem";
 
 describe("FormProblem", () => {
@@ -10,6 +10,16 @@ describe("FormProblem", () => {
     expect(error?.textContent).toBe("Not enough cash.");
     expect(error?.getAttribute("role")).toBe("alert");
     expect(document.getElementById("form-hint")).toBeNull();
+  });
+
+  // What to do about the error is a link under it.
+  it("offers the remedy under the error", () => {
+    const onClick = vi.fn();
+    const remedy = { id: "form-remedy", label: "Record a deposit", onClick };
+    render(<FormProblem idPrefix="form" error="Not enough cash." remedy={remedy} />);
+    expect(document.getElementById("form-error")?.textContent).toBe("Not enough cash.");
+    fireEvent.click(document.getElementById("form-remedy") as HTMLElement);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   // A hint alone is plain text, announced as a status, not as an alert.

@@ -56,6 +56,7 @@ export function BuyTransactionModal({
     unitPriceDisplay,
     averageCostAsOfDate,
     error,
+    askDeposit,
     isSubmitting,
     isFormValid,
     recordPrice,
@@ -71,6 +72,13 @@ export function BuyTransactionModal({
         <FormProblem
           idPrefix="buy-trx"
           error={messageText(t, error)}
+          remedy={
+            askDeposit && {
+              id: "buy-trx-deposit",
+              label: t("transaction.purchase_record_deposit"),
+              onClick: askDeposit,
+            }
+          }
           hint={messageText(t, problemHint)}
         />
         <Button id="buy-trx-cancel" variant="secondary" onClick={onClose} disabled={isSubmitting}>
@@ -88,7 +96,7 @@ export function BuyTransactionModal({
         </Button>
       </div>
     ),
-    [isSubmitting, isFormValid, error, problemHint, t, onClose],
+    [isSubmitting, isFormValid, error, askDeposit, problemHint, t, onClose],
   );
 
   return (

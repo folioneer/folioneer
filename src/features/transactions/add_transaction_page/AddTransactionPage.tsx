@@ -49,6 +49,7 @@ export function AddTransactionPage() {
     showExchangeRate,
     totalAmountDisplay,
     error,
+    askDeposit,
     fieldErrors,
     problemHint,
     isSubmitting,
@@ -234,6 +235,13 @@ export function AddTransactionPage() {
           <FormProblem
             idPrefix="trx"
             error={messageText(t, error)}
+            remedy={
+              askDeposit && {
+                id: "trx-deposit",
+                label: t("transaction.purchase_record_deposit"),
+                onClick: askDeposit,
+              }
+            }
             hint={messageText(t, problemHint)}
           />
           <Button

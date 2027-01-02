@@ -16,6 +16,8 @@ interface UseDepositTransactionProps {
   accountId: string;
   /** When present, the modal edits this existing Deposit via correct_transaction (CSH-111). */
   editTransaction?: Transaction | null;
+  /** The date a new deposit starts from; the account's last operation date without it. */
+  startDate?: string;
   onSubmitSuccess?: () => void;
 }
 
@@ -28,6 +30,7 @@ interface DepositFormData {
 export function useDepositTransaction({
   accountId,
   editTransaction,
+  startDate,
   onSubmitSuccess,
 }: UseDepositTransactionProps) {
   const { t } = useTranslation();
@@ -41,7 +44,7 @@ export function useDepositTransaction({
           amount: microToFieldDecimal(editTransaction.total_amount),
           note: editTransaction.note ?? "",
         }
-      : { date: getLastOperationDate(accountId), amount: "", note: "" },
+      : { date: startDate ?? getLastOperationDate(accountId), amount: "", note: "" },
   );
   const [error, setError] = useState<I18nMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);

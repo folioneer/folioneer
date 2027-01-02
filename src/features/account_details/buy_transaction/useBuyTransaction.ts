@@ -6,6 +6,7 @@ import type {
 } from "@/features/transactions/shared/types";
 import { useTransactions } from "@/features/transactions/useTransactions";
 import { getAutoRecordPrice } from "@/lib/autoRecordPriceStorage";
+import { useMissingDeposit } from "@/lib/depositRequest";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
 import {
@@ -51,6 +52,8 @@ export function useBuyTransaction({
     note: "",
   }));
   const [error, setError] = useState<I18nMessage | null>(null);
+  const clearError = useCallback(() => setError(null), []);
+  const askDeposit = useMissingDeposit(error, clearError, formData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // MKT-052/053 — snapshot of the global auto-record toggle at hook mount
   const [recordPrice, setRecordPrice] = useState<boolean>(() => getAutoRecordPrice());
@@ -206,6 +209,8 @@ export function useBuyTransaction({
     /** TDI-020 — formatted account-currency average cost as of the date, or null when not held. */
     averageCostAsOfDate,
     error: error ?? problemDisplay.alert,
+    /** CSH-081A — opens the deposit a purchase lacks; null without such a refusal. */
+    askDeposit,
     isSubmitting,
     isFormValid: check.isClean,
     recordPrice,
