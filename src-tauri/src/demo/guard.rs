@@ -19,6 +19,7 @@ const READS_OF_THE_DEMO: &[&str] = &[
     "get_assets_with_archived",
     "get_assets_to_settle",
     "get_other_listings",
+    "get_asset_list",
     "get_asset_prices",
     "get_currency_pairs",
     "get_currency_rates",

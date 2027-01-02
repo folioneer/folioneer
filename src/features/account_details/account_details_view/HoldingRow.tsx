@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { LinkButton } from "@/ui/components/button/LinkButton";
+import { HoverDetail } from "@/ui/components/hover/HoverDetail";
+import { FigureCurrency } from "@/ui/components/quantity/FigureCurrency";
 import { Quantity } from "@/ui/components/quantity/Quantity";
 import { useCachedAccounts } from "../gateway";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
@@ -14,10 +16,8 @@ import { DASH } from "../shared/presenter";
 import type { CashTransferTarget } from "../shared/types";
 import { AssetLabel } from "./AssetLabel";
 import { CashHoldingRow } from "./CashHoldingRow";
-import { FigureCurrency } from "./FigureCurrency";
 import { HoldingPriceCell } from "./HoldingPriceCell";
 import { HoldingRowActions } from "./HoldingRowActions";
-import { HoverDetail } from "./HoverDetail";
 import { UnrecordedSplitChip } from "./UnrecordedSplitChip";
 import { useAssetFlags } from "./useAssetFlags";
 import {

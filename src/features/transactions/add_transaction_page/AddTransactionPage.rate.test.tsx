@@ -1,4 +1,5 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, Asset, TransactionDraft } from "@/bindings";
 import { setDisplayLocale } from "@/lib/displayLocale";
@@ -18,7 +19,9 @@ vi.mock("../gateway", () => ({
 vi.mock("../useTransactions", () => ({
   useTransactions: () => ({ buyHolding: mockBuyHolding }),
 }));
-vi.mock("../shared/useNonCashAssets", () => ({ useNonCashAssets: () => [] }));
+vi.mock("../shared/useNonCashAssets", () => ({
+  useNonCashAssets: () => useAppStore.getState().assets,
+}));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useSearch: () => search(),
@@ -31,6 +34,13 @@ const rateField = () => document.getElementById("trx-exchange-rate") as HTMLInpu
 const save = () => document.querySelector<HTMLButtonElement>("button[type=submit]");
 const type = (id: string, value: string) =>
   fireEvent.change(document.getElementById(id) as HTMLInputElement, { target: { value } });
+
+/** Picks the asset in its field. */
+const pickAsset = async (name: string) => {
+  const user = userEvent.setup();
+  await user.type(document.getElementById("trx-asset") as HTMLInputElement, name);
+  await user.click(await screen.findByRole("option", { name: new RegExp(name) }));
+};
 
 describe("AddTransactionPage — the exchange rate (TRX-023A)", () => {
   beforeEach(() => {
@@ -58,8 +68,9 @@ describe("AddTransactionPage — the exchange rate (TRX-023A)", () => {
 
   // TRX-S2 — an asset in euros bought from an account in dollars.
   it("asks for the rate of a EUR asset in a USD account, and saves only once it is typed", async () => {
-    search.mockReturnValue({ prefillAssetId: "asset-eur", prefillAccountId: "account-usd" });
+    search.mockReturnValue({ prefillAccountId: "account-usd" });
     render(<AddTransactionPage />);
+    await pickAsset("Invented SA");
     expect(rateField()).toHaveValue("");
     type("trx-quantity", "10");
     type("trx-unit-price", "50");
@@ -78,8 +89,9 @@ describe("AddTransactionPage — the exchange rate (TRX-023A)", () => {
 
   // TRX-S3 — an asset in the account's currency.
   it("asks for no rate in the account's currency, even after one was typed for another account", async () => {
-    search.mockReturnValue({ prefillAssetId: "asset-usd" });
+    search.mockReturnValue({});
     render(<AddTransactionPage />);
+    await pickAsset("Invented Inc");
     expect(rateField()).toBeNull();
 
     type("trx-account", "account-eur");
@@ -97,13 +109,6 @@ describe("AddTransactionPage — the exchange rate (TRX-023A)", () => {
 
     // Back between two currencies, the earlier rate is not proposed.
     type("trx-account", "account-eur");
-    expect(rateField()).toHaveValue("");
-  });
-
-  it("asks for the rate while a currency is not known yet", () => {
-    useAppStore.setState({ assets: [] });
-    search.mockReturnValue({ prefillAssetId: "asset-usd", prefillAccountId: "account-usd" });
-    render(<AddTransactionPage />);
     expect(rateField()).toHaveValue("");
   });
 });

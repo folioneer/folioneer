@@ -1,29 +1,36 @@
-import { useNavigate } from "@tanstack/react-router";
-import { Archive, ArchiveRestore, Edit2, ShoppingCart } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
-import { IconButton } from "@/ui/components/button/IconButton";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
 import { SortIcon } from "@/ui/components/SortIcon";
 import type { I18nMessage } from "@/ui/format/i18n";
-import { formatAssetClass, getRiskBadgeClasses, presentOtherListings } from "../shared/presenter";
 import { useAssets } from "../useAssets";
-import { useAssetTable } from "./useAssetTable";
+import { AssetRow } from "./AssetRow";
+import { type SortConfig, useAssetTable } from "./useAssetTable";
+
+/** AST-007 — every column but the actions gives an order. */
+const COLUMNS: { key: SortConfig["key"]; label: string; isFigure: boolean }[] = [
+  { key: "name", label: "asset.column_name", isFigure: false },
+  { key: "reference", label: "asset.column_reference", isFigure: false },
+  { key: "class", label: "asset.column_class", isFigure: false },
+  { key: "last_price", label: "asset.column_last_price", isFigure: true },
+  { key: "quantity", label: "asset.column_quantity", isFigure: true },
+];
 
 interface AssetTableProps {
   searchTerm: string;
   showArchived: boolean;
+  /** AST-046 — only the assets an account of the profile in use holds. */
+  heldOnly: boolean;
 }
 
-export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
+export function AssetTable({ searchTerm, showArchived, heldOnly }: AssetTableProps) {
   const { t } = useTranslation();
-  // DEM-020 — in the demo, no row offers a purchase, an edit or an archiving.
+  // DEM-020 — in the demo, no row offers an edit or an archiving.
   const readOnly = useAppStore(selectDemoOpen);
   const columns = readOnly ? 5 : 6;
-  const navigate = useNavigate();
   const { archiveAsset, unarchiveAsset, assets, loading, fetchError, fetchAssets } = useAssets();
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
 
@@ -31,8 +38,15 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
     logger.info("[AssetTable] mounted");
   }, []);
 
-  const { sortedAndFilteredAssets, otherListings, sortConfig, handleSort, openEditAsset } =
-    useAssetTable(assets, searchTerm, showArchived);
+  const {
+    sortedAndFilteredAssets,
+    otherListings,
+    listings,
+    listingsFailed,
+    sortConfig,
+    handleSort,
+    openEditAsset,
+  } = useAssetTable(assets, searchTerm, showArchived, heldOnly);
 
   // Archive state
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
@@ -81,57 +95,31 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
 
   const dialogErrorText = dialogError && t(dialogError.key, dialogError.vars);
 
-  const isSearching = searchTerm.trim().length > 0;
+  const emptyKey =
+    searchTerm.trim().length > 0
+      ? "asset.no_search_results"
+      : heldOnly
+        ? "asset.none_held"
+        : "asset.empty";
 
   return (
     <div className="m3-table-container flex-1">
       <table className="w-full border-collapse">
         <thead className="sticky top-0 bg-m3-surface-container z-10">
           <tr>
-            <th className="m3-th cursor-pointer" onClick={() => handleSort("name")}>
-              <div className="flex items-center">
-                {t("asset.column_name")}
-                <SortIcon active={sortConfig.key === "name"} direction={sortConfig.direction} />
-              </div>
-            </th>
-            <th className="m3-th cursor-pointer" onClick={() => handleSort("reference")}>
-              <div className="flex items-center">
-                {t("asset.column_reference")}
-                <SortIcon
-                  active={sortConfig.key === "reference"}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
-            <th className="m3-th cursor-pointer" onClick={() => handleSort("class")}>
-              <div className="flex items-center">
-                {t("asset.column_class")}
-                <SortIcon active={sortConfig.key === "class"} direction={sortConfig.direction} />
-              </div>
-            </th>
-            <th className="m3-th text-center cursor-pointer" onClick={() => handleSort("currency")}>
-              <div className="flex items-center justify-center">
-                {t("asset.column_currency")}
-                <SortIcon active={sortConfig.key === "currency"} direction={sortConfig.direction} />
-              </div>
-            </th>
-            <th
-              className="m3-th text-center cursor-pointer"
-              onClick={() => handleSort("risk_level")}
-            >
-              <div className="flex items-center justify-center">
-                {t("asset.column_risk")}
-                <SortIcon
-                  active={sortConfig.key === "risk_level"}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
-            {!readOnly && <th className="m3-th text-right">{t("asset.column_actions")}</th>}
+            {!readOnly && <th className="m3-th !px-3 w-px">{t("asset.column_actions")}</th>}
+            {COLUMNS.map(({ key, label, isFigure }) => (
+              <th key={key} className="m3-th !px-3" onClick={() => handleSort(key)}>
+                <div className={`flex items-center ${isFigure ? "justify-end" : ""}`}>
+                  {t(label)}
+                  <SortIcon active={sortConfig.key === key} direction={sortConfig.direction} />
+                </div>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {loading ? (
+          {loading || (heldOnly && listings === null && !listingsFailed) ? (
             <tr>
               <td colSpan={columns} className="m3-td text-center py-12">
                 <span className="text-m3-on-surface-variant animate-pulse">
@@ -139,7 +127,7 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
                 </span>
               </td>
             </tr>
-          ) : fetchError ? (
+          ) : fetchError || listingsFailed ? (
             // AST-015 — a failed read, the first one included, shows the error and its Retry
             <tr id="asset-table-error">
               <td colSpan={columns} className="m3-td text-center py-12">
@@ -166,148 +154,30 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
                 colSpan={columns}
                 className="m3-td text-center py-12 text-m3-on-surface-variant italic"
               >
-                {isSearching ? t("asset.no_search_results") : t("asset.empty")}
+                {t(emptyKey)}
               </td>
             </tr>
           ) : (
-            sortedAndFilteredAssets.map((asset) => {
-              // CSH-015 — cash is the application's: its row shows it and offers no action.
-              const isCash = asset.kind === "Cash";
-              const canEdit = !asset.is_archived && !isCash && !readOnly;
-              const badge = asset.is_archived
-                ? "asset.badge_archived"
-                : isCash
-                  ? "asset.badge_managed"
-                  : null;
-              const others = presentOtherListings(otherListings[asset.id] ?? []);
-              return (
-                <tr
-                  key={asset.id}
-                  id={`asset-row-${asset.id}`}
-                  tabIndex={0}
-                  aria-label={canEdit ? t("asset.open_edit", { name: asset.name }) : undefined}
-                  onClick={() => setSelectedAssetId(asset.id)}
-                  onDoubleClick={() => {
-                    if (canEdit) openEditAsset(asset.id);
-                  }}
-                  onKeyDown={(e) => {
-                    // Enter/Space on an inner interactive element (action buttons)
-                    // bubbles up to the row — never treat it as a row action.
-                    if (e.defaultPrevented) return;
-                    if ((e.target as HTMLElement).closest("button, a, input, select, textarea")) {
-                      return;
-                    }
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      if (canEdit) openEditAsset(asset.id);
-                    } else if (e.key === " ") {
-                      e.preventDefault();
-                      setSelectedAssetId(asset.id);
-                    }
-                  }}
-                  className={`m3-tr ${selectedAssetId === asset.id ? "m3-tr-selected" : ""} ${
-                    asset.is_archived ? "opacity-50" : ""
-                  }`}
-                >
-                  <td className="m3-td font-medium text-m3-on-surface">
-                    <div className="flex items-center gap-2">
-                      {asset.name}
-                      {badge && (
-                        <span
-                          id={`asset-badge-${asset.id}`}
-                          className="m3-chip-outline text-xs text-m3-on-surface-variant whitespace-nowrap"
-                        >
-                          {t(badge)}
-                        </span>
-                      )}
-                    </div>
-                    {others && (
-                      <div
-                        id={`asset-also-held-${asset.id}`}
-                        title={others.hint}
-                        className="text-xs font-normal text-m3-on-surface-variant whitespace-nowrap"
-                      >
-                        {t("asset.also_held_as", { listings: others.shown })}
-                      </div>
-                    )}
-                  </td>
-                  <td className="m3-td font-mono text-m3-on-surface-variant">{asset.reference}</td>
-                  <td className="m3-td">
-                    <span className="m3-chip-outline">{formatAssetClass(asset.class, t)}</span>
-                  </td>
-                  <td className="m3-td text-center text-m3-on-surface font-bold text-xs">
-                    {asset.currency}
-                  </td>
-                  <td className="m3-td text-center">
-                    <span
-                      className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[11px] font-bold ${getRiskBadgeClasses(asset.risk_level)}`}
-                    >
-                      {asset.risk_level}
-                    </span>
-                  </td>
-                  {!readOnly && (
-                    <td className="m3-td text-right">
-                      {!isCash && (
-                        <div className="flex items-center justify-end gap-1">
-                          <IconButton
-                            icon={<ShoppingCart size={16} />}
-                            size="sm"
-                            id={`action-buy-asset-${asset.id}`}
-                            aria-label={t("transaction.action_buy")}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate({
-                                to: "/transactions/new",
-                                search: { prefillAssetId: asset.id, prefillAccountId: undefined },
-                              });
-                            }}
-                          />
-                          <IconButton
-                            icon={<Edit2 size={16} />}
-                            size="sm"
-                            id={`action-edit-asset-${asset.id}`}
-                            disabled={asset.is_archived}
-                            aria-label={t("asset.action_edit")}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditAsset(asset.id);
-                            }}
-                          />
-                          {asset.is_archived ? (
-                            <IconButton
-                              icon={<ArchiveRestore size={16} />}
-                              size="sm"
-                              id={`action-unarchive-asset-${asset.id}`}
-                              aria-label={t("asset.action_unarchive")}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setAssetToUnarchive({
-                                  id: asset.id,
-                                  name: asset.name,
-                                });
-                                setIsUnarchiveDialogOpen(true);
-                              }}
-                            />
-                          ) : (
-                            <IconButton
-                              icon={<Archive size={16} />}
-                              size="sm"
-                              id={`action-archive-asset-${asset.id}`}
-                              aria-label={t("asset.action_archive")}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setAssetToArchive({ id: asset.id, name: asset.name });
-                                setIsArchiveDialogOpen(true);
-                              }}
-                            />
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              );
-            })
+            sortedAndFilteredAssets.map((asset) => (
+              <AssetRow
+                key={asset.id}
+                asset={asset}
+                listing={listings?.[asset.id]}
+                otherListings={otherListings[asset.id] ?? []}
+                readOnly={readOnly}
+                isSelected={selectedAssetId === asset.id}
+                onSelect={setSelectedAssetId}
+                onEdit={openEditAsset}
+                onArchive={({ id, name }) => {
+                  setAssetToArchive({ id, name });
+                  setIsArchiveDialogOpen(true);
+                }}
+                onUnarchive={({ id, name }) => {
+                  setAssetToUnarchive({ id, name });
+                  setIsUnarchiveDialogOpen(true);
+                }}
+              />
+            ))
           )}
         </tbody>
       </table>

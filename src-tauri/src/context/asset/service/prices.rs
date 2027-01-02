@@ -121,6 +121,11 @@ impl AssetService {
         self.price_repo.get_latest(asset_id).await
     }
 
+    /// Returns the most recently dated market price of every asset that has one (AST-045).
+    pub async fn get_latest_prices(&self) -> Result<Vec<AssetPrice>> {
+        self.price_repo.get_latest_of_each().await
+    }
+
     /// Returns all recorded market prices for the given asset, sorted date descending (MKT-072).
     /// Rejects with `AssetError::AssetNotFound` if the asset does not exist.
     pub async fn get_asset_prices(&self, asset_id: &str) -> StdResult<Vec<AssetPrice>, AssetError> {

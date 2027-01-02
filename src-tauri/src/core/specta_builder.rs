@@ -13,7 +13,7 @@ use crate::{
         performance::{account_performance, global_performance},
         portfolio::{
             account_creation, account_deletion, account_details, account_summary, archive_asset,
-            first_steps, profile_in_use, update_asset,
+            asset_list, first_steps, profile_in_use, update_asset,
         },
         support::{problem_report, update_checker},
         transaction::{
@@ -314,6 +314,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             account_details::add_split_mark,
             account_details::remove_split_mark,
             account_summary::get_account_summaries,
+            asset_list::get_asset_list,
             account_performance::get_account_performance,
             global_performance::get_global_performance,
             account_deletion::get_account_deletion_summary,

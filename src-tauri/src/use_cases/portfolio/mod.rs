@@ -12,6 +12,8 @@ pub mod account_details;
 pub mod account_summary;
 /// Archive asset: guards archiving against active holdings across bounded contexts (OQ-6).
 pub mod archive_asset;
+/// Asset list: each asset's last price and the quantity the accounts hold (AST-045).
+pub mod asset_list;
 /// First steps: which of a new portfolio's steps are done, read as it stands (FST).
 pub mod first_steps;
 /// The profile in use chosen or removed, the AI agents then disconnected (PFL-032, AGT-100D).

@@ -215,6 +215,18 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
         row.map(AssetPrice::try_from).transpose()
     }
 
+    async fn get_latest_of_each(&self) -> Result<Vec<AssetPrice>> {
+        let rows = sqlx::query_as!(
+            AssetPriceRow,
+            "SELECT asset_id, date, price, source FROM asset_prices AS latest WHERE date = (SELECT MAX(date) FROM asset_prices WHERE asset_id = latest.asset_id)",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to fetch the latest price of each asset")?;
+
+        rows.into_iter().map(AssetPrice::try_from).collect()
+    }
+
     async fn get_all_for_asset(&self, asset_id: &str) -> Result<Vec<AssetPrice>> {
         let rows = sqlx::query_as!(
             AssetPriceRow,

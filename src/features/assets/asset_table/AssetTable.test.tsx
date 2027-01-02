@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Asset, AssetListings } from "@/bindings";
+import type { Asset, AssetListings, AssetListLine } from "@/bindings";
 import { AssetTable } from "./AssetTable";
 
 const navigateMock = vi.fn();
@@ -23,9 +23,13 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 let mockOtherListings: AssetListings[] = [];
+let mockListings: AssetListLine[] = [];
+const getAssetListMock = vi.fn();
 vi.mock("../gateway", () => ({
   assetGateway: {
     getOtherListings: async () => ({ status: "ok", data: mockOtherListings }),
+    getAssetList: () => getAssetListMock(),
+    subscribeToEvents: async () => () => {},
   },
 }));
 
@@ -44,6 +48,22 @@ vi.mock("../useAssets", () => ({
     fetchAssets: fetchAssetsMock,
   }),
 }));
+
+const makeListing = (overrides: Partial<AssetListLine> = {}): AssetListLine => ({
+  asset_id: "a1",
+  last_price: null,
+  last_price_date: null,
+  price_outdated: false,
+  quantity: null,
+  held_in: [],
+  ...overrides,
+});
+
+beforeEach(() => {
+  mockListings = [];
+  getAssetListMock.mockReset();
+  getAssetListMock.mockImplementation(async () => ({ status: "ok", data: mockListings }));
+});
 
 const makeAsset = (overrides: Partial<Asset> = {}): Asset => ({
   id: "a1",
@@ -67,19 +87,24 @@ const expectEditNavigation = (assetId: string) => {
   expect(arg.search({})).toEqual({ modal: "edit-asset", editAssetId: assetId });
 };
 
-describe("AssetTable — columns", () => {
-  // AST-007 — the columns, in the order the rule lists them.
-  it("lists its columns in order", () => {
-    mockAssets = [makeAsset()];
-    render(<AssetTable searchTerm="" showArchived={false} />);
-    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
-      "asset.column_name",
-      "asset.column_reference",
-      "asset.column_class",
-      "asset.column_currency",
-      "asset.column_risk",
-      "asset.column_actions",
-    ]);
+// AST-017 — a click on a column's name sorts by it.
+describe("AssetTable — sorting", () => {
+  it.each(["asset.column_last_price", "asset.column_quantity"])("sorts by %s", async (column) => {
+    mockAssets = [
+      makeAsset({ id: "dear", name: "Ardent" }),
+      makeAsset({ id: "cheap", name: "Zinc" }),
+    ];
+    mockListings = [
+      makeListing({ asset_id: "dear", last_price: 9_000_000, quantity: "9" }),
+      makeListing({ asset_id: "cheap", last_price: 1_000_000, quantity: "1" }),
+    ];
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
+    await waitFor(() =>
+      expect(document.getElementById("asset-quantity-dear")?.textContent).toBe("9"),
+    );
+    fireEvent.click(screen.getByText(column));
+    const names = screen.getAllByText(/^(Ardent|Zinc)$/).map((name) => name.textContent);
+    expect(names).toEqual(["Zinc", "Ardent"]);
   });
 });
 
@@ -91,8 +116,86 @@ describe("AssetTable — the label beside the name", () => {
     [makeAsset(), "Apple"],
   ])("tells it in the name's cell", (asset, cell) => {
     mockAssets = [asset];
-    render(<AssetTable searchTerm="" showArchived={true} />);
+    render(<AssetTable searchTerm="" showArchived={true} heldOnly={false} />);
     expect(screen.getByRole("cell", { name: new RegExp(`^${asset.name}`) }).textContent).toBe(cell);
+  });
+});
+
+// AST-045 — what the list tells of each asset beside its own fields.
+describe("AssetTable — the last price and the quantity held", () => {
+  beforeEach(() => {
+    mockAssets = [makeAsset()];
+    mockOtherListings = [];
+  });
+  const cell = (id: string) => document.getElementById(id);
+
+  it("shows the last price in the asset's currency, and when it is outdated", async () => {
+    mockListings = [
+      makeListing({
+        last_price: 181_200_000,
+        last_price_date: "2024-06-03",
+        price_outdated: true,
+      }),
+    ];
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
+    await waitFor(() => expect(cell("asset-last-price-a1")).toHaveTextContent(/181[.,]20\s?USD$/));
+    expect(cell("asset-price-outdated-a1")).toHaveTextContent("mkt.outdated.row_label");
+  });
+
+  it("shows a dash for an asset with no price that no account holds", async () => {
+    mockListings = [makeListing()];
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
+    await waitFor(() => expect(cell("asset-quantity-a1")?.textContent).toBe("—"));
+    expect(cell("asset-last-price-a1")?.textContent).toBe("— USD");
+    expect(cell("asset-price-outdated-a1")).toBeNull();
+    expect(cell("asset-held-in-a1")).toBeNull();
+  });
+
+  it("names the accounts that hold the asset on hover and to a screen reader", async () => {
+    mockListings = [
+      makeListing({
+        quantity: "26.5",
+        held_in: [
+          { account_name: "Bank", quantity: "6.5" },
+          { account_name: "PEA", quantity: "20" },
+        ],
+      }),
+    ];
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
+    await waitFor(() => expect(cell("asset-held-in-a1")).not.toBeNull());
+    const told = cell("asset-held-in-a1")?.textContent;
+    expect(told).toBe("asset.held_in\nasset.held_in");
+    expect(cell("asset-held-in-a1")?.parentElement).toHaveAttribute("title", told);
+  });
+
+  // AST-015 — a failed read of them is told like the list's own, with its Retry.
+  it("shows the error and Retry when they cannot be read", async () => {
+    getAssetListMock.mockResolvedValue({ status: "error", error: { code: "DatabaseError" } });
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
+    expect(await screen.findByText("asset.error_load")).toBeInTheDocument();
+    expect(document.getElementById("asset-retry")).not.toBeNull();
+  });
+});
+
+// AST-046 — only the assets held.
+describe("AssetTable — only the assets held", () => {
+  beforeEach(() => {
+    mockAssets = [makeAsset()];
+    mockOtherListings = [];
+  });
+
+  it("ast_s17 says that none is held, not that there is no asset", async () => {
+    mockListings = [makeListing()];
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly />);
+    expect(await screen.findByText("asset.none_held")).toBeInTheDocument();
+    expect(screen.queryByText("asset.empty")).not.toBeInTheDocument();
+  });
+
+  it("says nothing of it before the quantities are read", () => {
+    getAssetListMock.mockReturnValue(new Promise(() => {}));
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly />);
+    expect(screen.getByText("asset.loading")).toBeInTheDocument();
+    expect(screen.queryByText("asset.none_held")).not.toBeInTheDocument();
   });
 });
 
@@ -104,13 +207,13 @@ describe("AssetTable — router-driven edit", () => {
   });
 
   it("edit button opens the edit-asset modal via URL params", () => {
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
     fireEvent.click(screen.getByRole("button", { name: "asset.action_edit" }));
     expectEditNavigation("a1");
   });
 
   it("double-clicking a row opens the edit-asset modal via URL params", () => {
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
     const row = screen.getByText("Apple").closest("tr");
     if (!row) throw new Error("expected an asset row");
     fireEvent.doubleClick(row);
@@ -119,7 +222,7 @@ describe("AssetTable — router-driven edit", () => {
 
   it("does not open edit on double-click for an archived row", () => {
     mockAssets = [makeAsset({ is_archived: true })];
-    render(<AssetTable searchTerm="" showArchived={true} />);
+    render(<AssetTable searchTerm="" showArchived={true} heldOnly={false} />);
     const row = screen.getByText("Apple").closest("tr");
     if (!row) throw new Error("expected an asset row");
     fireEvent.doubleClick(row);
@@ -127,7 +230,7 @@ describe("AssetTable — router-driven edit", () => {
   });
 
   it("pressing Enter on a row opens the edit-asset modal via URL params", () => {
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
     const row = screen.getByText("Apple").closest("tr");
     if (!row) throw new Error("expected an asset row");
     fireEvent.keyDown(row, { key: "Enter" });
@@ -135,7 +238,7 @@ describe("AssetTable — router-driven edit", () => {
   });
 
   it("Enter bubbling from the row's edit button does not double-open the modal", () => {
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
     fireEvent.keyDown(screen.getByRole("button", { name: "asset.action_edit" }), { key: "Enter" });
     expect(navigateMock).not.toHaveBeenCalled();
   });
@@ -144,7 +247,7 @@ describe("AssetTable — router-driven edit", () => {
 describe("AssetTable — the class", () => {
   it("shows the class through the translations", () => {
     mockAssets = [makeAsset()];
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
     expect(screen.getByText("asset.class.Stocks")).toBeInTheDocument();
   });
 });
@@ -160,7 +263,7 @@ describe("AssetTable — kinds", () => {
     mockAssets = [
       makeAsset({ id: "system-cash-eur", name: "Cash EUR", kind: "Cash", class: "Cash" }),
     ];
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
 
     expect(document.getElementById("asset-badge-system-cash-eur")).not.toBeNull();
     expect(document.getElementById("action-edit-asset-system-cash-eur")).toBeNull();
@@ -172,9 +275,9 @@ describe("AssetTable — kinds", () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
-  // AST-039 — an asset whose instrument has other listings says so under its name; an asset
+  // window.md § assets-list — an asset whose instrument has other listings says so beside its name; an asset
   // alone says nothing.
-  it("says under the name what else an instrument is held as", async () => {
+  it("says beside the name what else an instrument is held as", async () => {
     mockAssets = [makeAsset({ id: "ams", kind: "Listed" }), makeAsset({ id: "alone" })];
     mockOtherListings = [
       {
@@ -190,7 +293,7 @@ describe("AssetTable — kinds", () => {
         ],
       },
     ];
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
 
     await waitFor(() => expect(document.getElementById("asset-also-held-ams")).not.toBeNull());
     const line = document.getElementById("asset-also-held-ams");
@@ -212,7 +315,7 @@ describe("AssetTable — a failed first read (AST-015)", () => {
 
   it("shows the error and Retry instead of the empty state", () => {
     mockFetchError = { key: "error.DatabaseError" };
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
     expect(screen.getByText("asset.error_load")).toBeInTheDocument();
     expect(screen.queryByText("asset.empty")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "action.retry" }));
@@ -233,7 +336,7 @@ describe("AssetTable — archive and unarchive refused (AST-014)", () => {
   it("archives once for a double click on its confirmation", () => {
     mockAssets = [makeAsset()];
     archiveAssetMock.mockReturnValue(new Promise(() => {}));
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
     fireEvent.click(document.querySelector("#action-archive-asset-a1") as Element);
     fireEvent.click(document.querySelector("#confirm-archive-asset") as Element);
     fireEvent.click(document.querySelector("#confirm-archive-asset") as Element);
@@ -243,7 +346,7 @@ describe("AssetTable — archive and unarchive refused (AST-014)", () => {
   it("keeps the archive dialog open with the refusal inside it", async () => {
     mockAssets = [makeAsset()];
     archiveAssetMock.mockResolvedValue({ error: { key: "error.DatabaseError" } });
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
     fireEvent.click(document.querySelector("#action-archive-asset-a1") as Element);
     fireEvent.click(document.querySelector("#confirm-archive-asset") as Element);
     await waitFor(() =>
@@ -257,7 +360,7 @@ describe("AssetTable — archive and unarchive refused (AST-014)", () => {
   it("keeps the unarchive dialog open with the refusal inside it", async () => {
     mockAssets = [makeAsset({ is_archived: true })];
     unarchiveAssetMock.mockResolvedValue({ error: { key: "error.DatabaseError" } });
-    render(<AssetTable searchTerm="" showArchived />);
+    render(<AssetTable searchTerm="" showArchived heldOnly={false} />);
     fireEvent.click(document.querySelector("#action-unarchive-asset-a1") as Element);
     fireEvent.click(document.querySelector("#confirm-unarchive-asset") as Element);
     await waitFor(() =>
@@ -271,7 +374,7 @@ describe("AssetTable — archive and unarchive refused (AST-014)", () => {
   it("closes the archive dialog once the archive succeeds", async () => {
     mockAssets = [makeAsset()];
     archiveAssetMock.mockResolvedValue({ error: null });
-    render(<AssetTable searchTerm="" showArchived={false} />);
+    render(<AssetTable searchTerm="" showArchived={false} heldOnly={false} />);
     fireEvent.click(document.querySelector("#action-archive-asset-a1") as Element);
     fireEvent.click(document.querySelector("#confirm-archive-asset") as Element);
     await waitFor(() => expect(document.querySelector("#confirm-archive-asset-dialog")).toBeNull());

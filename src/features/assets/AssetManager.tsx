@@ -7,27 +7,27 @@ import { ManagerLayout } from "@/ui/components/layout/ManagerLayout";
 import { AssetTable } from "./asset_table/AssetTable";
 import { WebLookupModal } from "./web_lookup";
 
-function ArchivedToggle({
+function ListToggle({
+  id,
+  label,
   checked,
   onChange,
 }: {
+  id: string;
+  label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
-  const { t } = useTranslation();
   return (
-    <label
-      data-testid="show-archived-toggle"
-      className="flex items-center gap-2 text-sm text-m3-on-surface-variant cursor-pointer select-none shrink-0"
-    >
+    <label className="flex items-center gap-2 text-sm text-m3-on-surface-variant cursor-pointer select-none shrink-0">
       <input
-        id="show-archived-assets"
+        id={id}
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         className="accent-m3-primary"
       />
-      {t("asset.toggle_show_archived")}
+      {label}
     </label>
   );
 }
@@ -36,6 +36,7 @@ export function AssetManager() {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [heldOnly, setHeldOnly] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   useEffect(() => {
@@ -54,8 +55,23 @@ export function AssetManager() {
           onChange: setQuery,
           placeholder: t("asset.search_placeholder"),
         }}
-        actions={<ArchivedToggle checked={showArchived} onChange={setShowArchived} />}
-        table={<AssetTable searchTerm={query} showArchived={showArchived} />}
+        actions={
+          <>
+            <ListToggle
+              id="only-held-assets"
+              label={t("asset.toggle_held_only")}
+              checked={heldOnly}
+              onChange={setHeldOnly}
+            />
+            <ListToggle
+              id="show-archived-assets"
+              label={t("asset.toggle_show_archived")}
+              checked={showArchived}
+              onChange={setShowArchived}
+            />
+          </>
+        }
+        table={<AssetTable searchTerm={query} showArchived={showArchived} heldOnly={heldOnly} />}
       />
       {/* DEM-020 — nothing to add in the demo */}
       {!demoOpen && (

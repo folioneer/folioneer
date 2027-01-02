@@ -12,36 +12,10 @@ import {
   currencyLabelKey,
   fieldErrorsToShow,
   formatAssetClass,
-  getRiskBadgeClasses,
+  presentHeld,
   presentOtherListings,
   referenceLabelKey,
 } from "./presenter";
-
-describe("getRiskBadgeClasses", () => {
-  // R11 — 5 distinct colours for risk levels 1–5
-  it("returns a distinct class for each risk level 1–5", () => {
-    const classes = [1, 2, 3, 4, 5].map(getRiskBadgeClasses);
-    const unique = new Set(classes);
-    expect(unique.size).toBe(5);
-  });
-
-  it("level 1 is green-toned", () => {
-    expect(getRiskBadgeClasses(1)).toContain("green");
-  });
-
-  it("level 3 is orange-toned", () => {
-    expect(getRiskBadgeClasses(3)).toContain("orange");
-  });
-
-  it("level 5 is red-toned", () => {
-    expect(getRiskBadgeClasses(5)).toContain("red");
-  });
-
-  it("returns fallback class for out-of-range level", () => {
-    expect(getRiskBadgeClasses(0)).toContain("gray");
-    expect(getRiskBadgeClasses(6)).toContain("gray");
-  });
-});
 
 describe("formatAssetClass", () => {
   // Identity t — lets us verify which i18n key is dispatched without a real i18n setup
@@ -164,7 +138,7 @@ describe("kinds and listings", () => {
     expect(currencyLabelKey("Listed")).toBe("asset.form_currency_label");
   });
 
-  // AST-039 — one other listing shows in full; several show the first and an ellipsis,
+  // window.md § assets-list — one other listing shows in full; several show the first and an ellipsis,
   // the whole list being the hint; none shows nothing.
   it("presents the other listings of an instrument", () => {
     const nasdaq = {
@@ -280,5 +254,34 @@ describe("fieldErrorsToShow", () => {
     expect(fieldErrorsToShow(errors, sent, { ...sent, reference: "ARD" })).toEqual({
       name: { key: "name" },
     });
+  });
+});
+
+describe("presentHeld", () => {
+  const t = (_key: string, vars: { account: string; quantity: string }) =>
+    `${vars.account}: ${vars.quantity}`;
+
+  // AST-045 — the accounts as the core orders them, one a line.
+  it("names each account with its quantity", () => {
+    const held_in = [
+      { account_name: "Bank", quantity: "6" },
+      { account_name: "PEA", quantity: "20" },
+    ];
+    expect(presentHeld({ quantity: "26", held_in }, t)).toEqual({
+      shown: "26",
+      hint: "Bank: 6\nPEA: 20",
+    });
+  });
+
+  // NUM-014 — a quantity cut gives its exact value first.
+  it("gives the exact quantity first where it is cut", () => {
+    const held_in = [{ account_name: "Wallet", quantity: "0.01234567" }];
+    const { shown, hint } = presentHeld({ quantity: "0.01234567", held_in }, t);
+    expect(shown).toMatch(/^0[.,]0123…$/);
+    expect(hint).toMatch(/^0[.,]01234567\nWallet: 0[.,]01234567$/);
+  });
+
+  it("shows a dash when no account holds it", () => {
+    expect(presentHeld({ quantity: null, held_in: [] }, t)).toEqual({ shown: "—", hint: null });
   });
 });

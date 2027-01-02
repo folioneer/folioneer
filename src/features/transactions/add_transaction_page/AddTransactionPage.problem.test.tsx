@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, Asset, TransactionDraft } from "@/bindings";
 import { useAppStore } from "@/lib/store";
@@ -11,10 +12,12 @@ vi.mock("../gateway", () => ({
   transactionGateway: { validateTransactionDraft: mockValidateDraft, recordAssetPrice: vi.fn() },
 }));
 vi.mock("../useTransactions", () => ({ useTransactions: () => ({ buyHolding: vi.fn() }) }));
-vi.mock("../shared/useNonCashAssets", () => ({ useNonCashAssets: () => [] }));
+vi.mock("../shared/useNonCashAssets", () => ({
+  useNonCashAssets: () => useAppStore.getState().assets,
+}));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
-  useSearch: () => ({ prefillAssetId: "asset-eur" }),
+  useSearch: () => ({}),
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
@@ -23,6 +26,13 @@ vi.mock("react-i18next", () => ({
 const type = (id: string, value: string) =>
   fireEvent.change(document.getElementById(id) as HTMLInputElement, { target: { value } });
 const save = () => document.getElementById("trx-page-save");
+
+/** Picks the asset in its field. */
+const pickAsset = async (name: string) => {
+  const user = userEvent.setup();
+  await user.type(document.getElementById("trx-asset") as HTMLInputElement, name);
+  await user.click(await screen.findByRole("option", { name: new RegExp(name) }));
+};
 
 describe("AddTransactionPage — why Save is disabled (TRX-067, #1210)", () => {
   beforeEach(() => {
@@ -52,6 +62,7 @@ describe("AddTransactionPage — why Save is disabled (TRX-067, #1210)", () => {
 
   it("says what is wrong on the field once it was typed in", async () => {
     render(<AddTransactionPage />);
+    await pickAsset("Invented SA");
     type("trx-account", "account-eur");
     type("trx-quantity", "0");
     await waitFor(() => expect(document.getElementById("trx-quantity")).toBeInvalid());

@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 import type { UnrecordedSplit } from "@/bindings";
 import { WarningChip } from "@/ui/components/chip/WarningChip";
+import { HoverDetail } from "@/ui/components/hover/HoverDetail";
 import { formatIsoDateMedium } from "@/ui/format/date";
-import { HoverDetail } from "./HoverDetail";
 
 interface UnrecordedSplitChipProps {
   assetId: string;

@@ -1201,6 +1201,17 @@ async getAccountSummaries(holder: string | null) : Promise<Result<AccountSummari
 }
 },
 /**
+ * The last price and the quantity held of every asset, archived or not (AST-045).
+ */
+async getAssetList() : Promise<Result<AssetListLine[], AssetError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_asset_list") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Returns per-period performance figures for a single account (PRF spec),
  * optionally scoped to one asset's position (PRF-080).
  */
@@ -3074,6 +3085,18 @@ export type AssetError =
  */
 { code: "DatabaseError" }
 /**
+ * AST-045 — what one account holds of an asset.
+ */
+export type AssetHeldIn = { 
+/**
+ * The account's name.
+ */
+account_name: string; 
+/**
+ * The quantity it holds.
+ */
+quantity: string }
+/**
  * Why one field of an asset is to correct (AST-043). Its text names the field, for an AI
  * agent; the value refused is never part of it.
  */
@@ -3146,6 +3169,34 @@ export type AssetKind =
  * The application's own, one per currency.
  */
 "Cash"
+/**
+ * AST-045 — what the list of assets tells of one, beside its own fields.
+ */
+export type AssetListLine = { 
+/**
+ * The asset.
+ */
+asset_id: string; 
+/**
+ * Its last price, in its own currency (micro-units); none for a Cash Asset.
+ */
+last_price: number | null; 
+/**
+ * The observation date of its last price (`YYYY-MM-DD`).
+ */
+last_price_date: string | null; 
+/**
+ * MKT-205 — whether that price is outdated; `false` for an asset no account holds.
+ */
+price_outdated: boolean; 
+/**
+ * What the accounts of the profile in use hold of it, in all; none when none holds it.
+ */
+quantity: string | null; 
+/**
+ * The accounts of the profile in use that hold it, by name.
+ */
+held_in: AssetHeldIn[] }
 /**
  * A listed asset and the other listings of its instrument (AST-039).
  */

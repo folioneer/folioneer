@@ -21,7 +21,7 @@ import { useNonCashAssets } from "../shared/useNonCashAssets";
 export function AddTransactionPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { prefillAssetId, prefillAccountId } = useSearch({
+  const { prefillAccountId } = useSearch({
     from: "/transactions/new",
   });
 
@@ -57,17 +57,11 @@ export function AddTransactionPage() {
     handleChange,
     handleSubmit,
   } = useAddTransaction({
-    prefillAssetId,
     prefillAccountId,
     onSubmitSuccess: handleBack,
   });
 
-  // The asset chosen is named from the store until the core's list arrives, so a purchase
-  // opened on a holding shows its asset at once.
-  const knownAssets = useAppStore((s) => s.assets);
-  const selectedAsset =
-    assets.find((a) => a.id === formData.assetId) ??
-    knownAssets.find((a) => a.id === formData.assetId);
+  const selectedAsset = assets.find((a) => a.id === formData.assetId);
   const selectedAccount = accounts.find((a) => a.id === formData.accountId);
 
   const accountOptions = sortedByName(openAccounts(accounts), (a) => a.name, i18n.language).map(
@@ -122,36 +116,26 @@ export function AddTransactionPage() {
               />
             )}
 
-            {/* Asset — locked if prefillAssetId provided */}
-            {prefillAssetId ? (
-              <TextField
-                id="trx-asset"
-                label={t("transaction.form_asset_label")}
-                value={selectedAsset?.name ?? prefillAssetId}
-                readOnly
-                aria-readonly="true"
-              />
-            ) : (
-              <ComboboxField
-                id="trx-asset"
-                label={`${t("transaction.form_asset_label")} *`}
-                items={sortedAssets}
-                displayKey="name"
-                idKey="id"
-                value={formData.assetId}
-                onChange={(id) => handleChange("assetId", id)}
-                error={messageText(t, fieldErrors.asset)}
-                searchKeys={["name", "reference"]}
-                placeholder={t("transaction.form_asset_placeholder")}
-                onCreateNew={createAsset}
-                createLabel={t("asset.create_new")}
-                emptyLabel={(typed) =>
-                  typed
-                    ? t("transaction.form_asset_no_match", { typed })
-                    : t("transaction.form_asset_none")
-                }
-              />
-            )}
+            {/* Asset */}
+            <ComboboxField
+              id="trx-asset"
+              label={`${t("transaction.form_asset_label")} *`}
+              items={sortedAssets}
+              displayKey="name"
+              idKey="id"
+              value={formData.assetId}
+              onChange={(id) => handleChange("assetId", id)}
+              error={messageText(t, fieldErrors.asset)}
+              searchKeys={["name", "reference"]}
+              placeholder={t("transaction.form_asset_placeholder")}
+              onCreateNew={createAsset}
+              createLabel={t("asset.create_new")}
+              emptyLabel={(typed) =>
+                typed
+                  ? t("transaction.form_asset_no_match", { typed })
+                  : t("transaction.form_asset_none")
+              }
+            />
 
             {/* Date */}
             <DateField

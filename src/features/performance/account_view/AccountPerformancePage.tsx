@@ -132,7 +132,7 @@ export function AccountPerformancePage() {
               {!isArchived && (
                 <Link
                   to="/transactions/new"
-                  search={{ prefillAccountId: accountId, prefillAssetId: undefined }}
+                  search={{ prefillAccountId: accountId }}
                   aria-label={t("account_performance.add_transaction")}
                 >
                   <Button

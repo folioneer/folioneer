@@ -22,7 +22,7 @@ const { buyHolding, correctTransaction, recordDeposit, validateTransactionDraft 
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
-  useSearch: () => ({ prefillAssetId: "asset-1", prefillAccountId: "account-1" }),
+  useSearch: () => ({ prefillAccountId: "account-1" }),
 }));
 vi.mock("@/features/transactions/gateway", () => ({
   transactionGateway: {

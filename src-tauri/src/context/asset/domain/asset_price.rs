@@ -197,6 +197,8 @@ pub trait AssetPriceRepository: Send + Sync {
     async fn upsert(&self, price: AssetPrice) -> Result<()>;
     /// Returns the most recently dated price for the given asset, or None (MKT-031).
     async fn get_latest(&self, asset_id: &str) -> Result<Option<AssetPrice>>;
+    /// Returns the most recently dated price of every asset that has one (AST-045).
+    async fn get_latest_of_each(&self) -> Result<Vec<AssetPrice>>;
     /// Returns all recorded prices for the given asset, ordered by date descending (MKT-072).
     async fn get_all_for_asset(&self, asset_id: &str) -> Result<Vec<AssetPrice>>;
     /// Returns the price record for the given (asset_id, date) pair, or None (MKT-083).

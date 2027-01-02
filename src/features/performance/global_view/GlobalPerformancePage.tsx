@@ -213,7 +213,6 @@ export function GlobalPerformancePage() {
                   to="/transactions/new"
                   search={{
                     prefillAccountId: view.selectedAccountId ?? undefined,
-                    prefillAssetId: undefined,
                   }}
                   aria-label={t("account_performance.add_transaction")}
                 >

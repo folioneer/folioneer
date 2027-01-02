@@ -5,10 +5,12 @@ import type {
   AssetError,
   AssetInvalidReason,
   AssetKind,
+  AssetListLine,
   Exchange,
   OtherListing,
   UpdateAssetError,
 } from "@/bindings";
+import { exactWhenCut, formatExactQuantity, formatQuantity } from "@/lib/shownFigures";
 import type { I18nMessage } from "@/ui/format/i18n";
 
 /**
@@ -147,24 +149,6 @@ export function fieldErrorsToShow(
   );
 }
 
-/** Returns Tailwind classes for the risk badge — R11 (5 distinct colours). */
-export function getRiskBadgeClasses(riskLevel: number): string {
-  switch (riskLevel) {
-    case 1:
-      return "bg-green-100 text-green-700";
-    case 2:
-      return "bg-green-200 text-green-800";
-    case 3:
-      return "bg-orange-100 text-orange-700";
-    case 4:
-      return "bg-red-100 text-red-700";
-    case 5:
-      return "bg-red-200 text-red-800";
-    default:
-      return "bg-gray-100 text-gray-600";
-  }
-}
-
 /** Returns a localised label for an asset class — WEB-031.
  *  Exhaustive switch ensures new variants are caught at compile time. */
 export function formatAssetClass(assetClass: AssetClass, t: (key: string) => string): string {
@@ -199,7 +183,7 @@ export function describeListing(
 }
 
 /**
- * AST-039 — the other listings of an asset's instrument, as the table shows them: one in
+ * window.md § assets-list — the other listings of an asset's instrument, as the table shows them: one in
  * full; several as the first followed by an ellipsis, the whole list being the hint.
  */
 export function presentOtherListings(
@@ -210,6 +194,28 @@ export function presentOtherListings(
   return {
     shown: rest.length === 0 ? first : `${first}, …`,
     hint: [first, ...rest].join("\n"),
+  };
+}
+
+/**
+ * AST-045 — the quantity held, and on hover the accounts that hold it, one a line, after the
+ * exact quantity where it is cut (NUM-014); a dash when no account holds the asset.
+ */
+export function presentHeld(
+  listing: Pick<AssetListLine, "quantity" | "held_in">,
+  t: (key: string, vars: { account: string; quantity: string }) => string,
+): { shown: string; hint: string | null } {
+  if (listing.quantity === null) return { shown: "—", hint: null };
+  const exact = exactWhenCut(listing.quantity);
+  const accounts = listing.held_in.map((held) =>
+    t("asset.held_in", {
+      account: held.account_name,
+      quantity: formatExactQuantity(held.quantity),
+    }),
+  );
+  return {
+    shown: formatQuantity(listing.quantity),
+    hint: (exact === null ? accounts : [exact, ...accounts]).join("\n"),
   };
 }
 
