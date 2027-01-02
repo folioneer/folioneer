@@ -66,7 +66,8 @@ impl PriceProvider for ReqwestYahooClient {
         let period2 = utc_day_start_epoch_seconds(to)? + SECONDS_PER_DAY - 1;
         let query = format!("period1={period1}&period2={period2}&interval=1d");
         let body = self.chart_body(symbol, &query).await?;
-        let Some(closes) = parse_daily_closes(&body).with_context(|| {
+        let now = jiff::Timestamp::now().as_second();
+        let Some(closes) = parse_daily_closes(&body, now).with_context(|| {
             format!("Yahoo daily-close response parse failed for symbol: {symbol}")
         })?
         else {
@@ -222,6 +223,20 @@ struct Meta {
     #[serde(rename = "regularMarketTime")]
     regular_market_time: Option<i64>,
     gmtoffset: Option<i64>,
+    #[serde(rename = "currentTradingPeriod")]
+    current_trading_period: Option<TradingPeriod>,
+}
+
+#[derive(serde::Deserialize)]
+struct TradingPeriod {
+    regular: Option<Session>,
+}
+
+/// The exchange's session of the day, or its latest one, in epoch seconds.
+#[derive(serde::Deserialize)]
+struct Session {
+    start: i64,
+    end: i64,
 }
 
 /// Parses the latest quote from a Yahoo chart JSON body.
@@ -284,10 +299,11 @@ fn normalize_minor_unit(price: f64, currency: Option<&str>) -> f64 {
 /// - `Ok(Some(closes))` — the symbol is known: one [`DatedClose`] per completed
 ///   trading day in the response (MKT-125 sub-unit normalization applied);
 ///   non-trading days are simply absent from `timestamp[]`/`close[]` (SPF-032),
-///   so a window without a trading day yields an empty series (MKT-196).
+///   so a window without a trading day yields an empty series (MKT-196). A session not
+///   ended at `now` (epoch seconds) has a live price there, which is no close (SPF-033).
 /// - `Ok(None)` — unknown/delisted symbol (`chart.error` present, MKT-114, MKT-196).
 /// - `Err(_)` — malformed JSON.
-fn parse_daily_closes(body: &str) -> Result<Option<Vec<DatedClose>>> {
+fn parse_daily_closes(body: &str, now: i64) -> Result<Option<Vec<DatedClose>>> {
     let envelope: ChartEnvelope =
         serde_json::from_str(body).context("Yahoo chart JSON parse failed")?;
     // Unknown / delisted symbol — Yahoo populates `error` and nulls `result` (MKT-114).
@@ -305,6 +321,12 @@ fn parse_daily_closes(body: &str) -> Result<Option<Vec<DatedClose>>> {
     // (same convention as `parse_quote`, MKT-117).
     let gmtoffset = result.meta.gmtoffset.unwrap_or(0);
     let currency = result.meta.currency;
+    let open_day = result
+        .meta
+        .current_trading_period
+        .and_then(|period| period.regular)
+        .filter(|session| now < session.end)
+        .and_then(|session| utc_day(session.start + gmtoffset));
     let timestamps = result.timestamp.unwrap_or_default();
     let close_series = result
         .indicators
@@ -327,6 +349,9 @@ fn parse_daily_closes(body: &str) -> Result<Option<Vec<DatedClose>>> {
         let Some(date) = utc_day(timestamp + gmtoffset) else {
             continue;
         };
+        if open_day.is_some_and(|open| date >= open) {
+            continue;
+        }
         daily_closes.push(DatedClose {
             date,
             price: (price * MICROS_PER_UNIT).round() as i64,
