@@ -975,6 +975,7 @@
     "skip": "Überspringen"
   },
   "cash": {
+    "enter_available": "Verfügbare Liquidität erfassen",
     "deposit_modal_title": "Einzahlung erfassen",
     "withdrawal_modal_title": "Auszahlung erfassen",
     "deposit_edit_modal_title": "Einzahlung bearbeiten",
@@ -1738,9 +1739,10 @@
     "account_text": "Ein Depot, ein Wertpapierkonto, eine Lebensversicherung … jedes mit seiner Steuerhülle.",
     "account_action": "Ein Konto anlegen",
     "holdings_title": "Ihre Bestände erfassen",
-    "holdings_text": "Am schnellsten: die heutigen Positionen — die Stückzahl jeder Position und was Sie bezahlt haben. Oder importieren Sie die Datei eines Brokers, oder erfassen Sie jede Transaktion von Hand.",
-    "holdings_text_waiting": "Nach Ihrem ersten Konto. Am schnellsten: die heutigen Positionen — die Stückzahl jeder Position und was Sie bezahlt haben. Oder importieren Sie die Datei eines Brokers, oder erfassen Sie jede Transaktion von Hand.",
+    "holdings_text": "Am schnellsten: die heutigen Positionen — die Stückzahl jeder Position und was Sie bezahlt haben — dann die verfügbare Liquidität des Kontos. Oder importieren Sie die Datei eines Brokers, oder erfassen Sie jede Transaktion von Hand.",
+    "holdings_text_waiting": "Nach Ihrem ersten Konto. Am schnellsten: die heutigen Positionen — die Stückzahl jeder Position und was Sie bezahlt haben — dann die verfügbare Liquidität des Kontos. Oder importieren Sie die Datei eines Brokers, oder erfassen Sie jede Transaktion von Hand.",
     "holdings_opening": "Heutige Positionen erfassen",
+    "holdings_cash": "Verfügbare Liquidität erfassen",
     "holdings_import": "Datei importieren",
     "holdings_by_hand": "Von Hand",
     "agent_text": "Verwenden Sie einen KI-Agenten? Er kann Ihre Bestände für Sie erfassen, aus einem Auszug oder einer Liste. Das ist optional, und er verbindet sich nur mit Ihrer Zustimmung.",

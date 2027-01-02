@@ -87,6 +87,18 @@ describe("FirstStepsPage (#1030, the validated mock)", () => {
     expect(element("first-steps-agent")).toBeNull();
   });
 
+  // #1671 (the validated mock)
+  it("offers to enter the available cash, once there is an account", () => {
+    mockPage = page({ account: false, holdings: false, prices: false, backup: false });
+    const { unmount } = render(<FirstStepsPage />);
+    expect(element("first-steps-action-available-cash")).toBeDisabled();
+    unmount();
+    mockPage = page({ account: true, holdings: false, prices: false, backup: false });
+    render(<FirstStepsPage />);
+    fireEvent.click(element("first-steps-action-available-cash") as HTMLElement);
+    expect(open).toHaveBeenCalledWith("available-cash");
+  });
+
   it("hides the entry from the menu", () => {
     mockPage = page(null);
     render(<FirstStepsPage />);

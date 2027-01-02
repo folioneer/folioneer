@@ -8,6 +8,7 @@ use specta::Type;
 
 use crate::context::account::AccountService;
 use crate::context::asset::AssetServiceContract;
+use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
 use crate::core::PortfolioStore;
 
@@ -16,7 +17,8 @@ use crate::core::PortfolioStore;
 pub struct FirstSteps {
     /// FST-011 — the profile in use holds an account.
     pub account: bool,
-    /// FST-012 — one of the profile in use's accounts holds a transaction.
+    /// FST-012 — one of the profile in use's accounts holds a transaction on an asset
+    /// other than cash.
     pub holdings: bool,
     /// FST-013 — an External provider is chosen on this computer, or an asset has a recorded
     /// price.
@@ -83,7 +85,7 @@ impl FirstStepsUseCase {
                 .get_all_transactions_for_account(&account.id)
                 .await
             {
-                Ok(transactions) if !transactions.is_empty() => {
+                Ok(transactions) if transactions.iter().any(|t| !is_cash_asset(&t.asset_id)) => {
                     holdings = true;
                     break;
                 }

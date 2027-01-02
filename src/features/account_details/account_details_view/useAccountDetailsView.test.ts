@@ -14,9 +14,10 @@ const mockGetAccountDetails = vi.fn((..._args: unknown[]) =>
   Promise.resolve({ status: "error", error: { code: "DatabaseError" } }),
 );
 
+let mockSearch: { modal?: string } = {};
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mockNavigate,
-  useSearch: () => ({}),
+  useSearch: () => mockSearch,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -896,5 +897,16 @@ describe("useAccountDetailsView — an account not archived (ACC-061)", () => {
     const view = open(false);
     expect([view.archived, view.readOnly]).toEqual([false, false]);
     expect([view.importOpen, view.depositOpen, view.openBalanceOpen]).toEqual([true, true, true]);
+  });
+
+  // #1671 — from the first steps, "Enter the available cash" arrives on the deposit's form.
+  it("opens the deposit's form when the address asks for it", () => {
+    mockSearch = { modal: "available-cash" };
+    useAppStore.setState({
+      accounts: [{ id: "acc-1", name: "New", currency: "EUR", archived: false }] as never,
+    });
+    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+    mockSearch = {};
+    expect(result.current.depositOpen).toBe(true);
   });
 });
