@@ -7,6 +7,7 @@
  */
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { closeSettings, navigateToSettings } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
@@ -24,7 +25,7 @@ describe("the price source", () => {
 
     // Off: the fetch settings go (MKT-212, SPF-071).
     await source.selectByAttribute("value", "off");
-    await (await $("#settings-auto-fetch")).waitForExist({ timeout: 10000, reverse: true });
+    await waitForGone("#settings-auto-fetch", 10000);
     assert.strictEqual(await (await $("#scheduled-fetch-toggle")).isExisting(), false);
     await captureScreen("price-provider-off");
 
@@ -39,7 +40,7 @@ describe("the price source", () => {
     await (await $("#settings-price-provider-understood")).click();
     await (await $("#settings-auto-fetch")).waitForExist({ timeout: 10000 });
     await (await $("#scheduled-fetch-toggle")).waitForExist({ timeout: 10000 });
-    await notice.waitForExist({ timeout: 10000, reverse: true });
+    await waitForGone("#settings-price-provider-notice", 10000);
     await browser.waitUntil(async () => (await source.getValue()) === "yahoo_finance", {
       timeout: 5000,
       timeoutMsg: "MKT-217 — the list must show the provider once chosen",

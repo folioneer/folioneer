@@ -43,6 +43,7 @@
 
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
@@ -172,7 +173,7 @@ describe("manual_price_fill", () => {
     await confirmBtn1.click();
 
     // MKT-178 — on success the row leaves the list (MKT-177 partial resolution).
-    await row1.waitForExist({ timeout: 10_000, reverse: true });
+    await waitForGone(`#unpriced-row-${astId1}`, 10_000);
 
     // -----------------------------------------------------------------------
     // Step 4 — Skip asset-2 (MKT-176).
@@ -184,11 +185,10 @@ describe("manual_price_fill", () => {
 
     // MKT-177 — skipping the last row means every row is resolved; the modal
     //   closes automatically.
-    await row2.waitForExist({ timeout: 8_000, reverse: true });
+    await waitForGone(`#unpriced-row-${astId2}`, 8_000);
 
     // Confirm the modal itself is gone (FormModal wraps in role="dialog").
-    const dialog = await $('[role="dialog"]');
-    await dialog.waitForExist({ timeout: 8_000, reverse: true });
+    await waitForGone('[role="dialog"]', 8_000);
 
     // -----------------------------------------------------------------------
     // Step 5 — Navigate to Account Details and assert asset-1's holding row

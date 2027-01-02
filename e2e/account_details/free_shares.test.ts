@@ -33,6 +33,7 @@
 import assert from "node:assert";
 import { $, $$, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import {
   clickHeaderAction,
@@ -124,7 +125,7 @@ describe("free_shares", () => {
     // -------------------------------------------------------------------
 
     // FSD-025 — form must close on success.
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#free-shares-form", 8000);
 
     // FSD-026/051 — the holding quantity <td> must reflect 10 + 5 = 15 units
     // after the re-fetch triggered by TransactionUpdated. formatQuantity
@@ -199,7 +200,6 @@ describe("free_shares", () => {
     // -------------------------------------------------------------------
     // Step 7 — Delete the distribution via the TXL (FSD-028).
     // -------------------------------------------------------------------
-    const freeSharesRow = await $(`#${freeSharesRowId}`);
     const deleteBtn = await $(`#txl-delete-${txId}`);
     await deleteBtn.waitForExist({ timeout: 5000 });
     await deleteBtn.click();
@@ -209,7 +209,7 @@ describe("free_shares", () => {
     await confirmBtn.click();
 
     // The deleted row must disappear from the TXL.
-    await freeSharesRow.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone(`#${freeSharesRowId}`, 8000);
 
     // -------------------------------------------------------------------
     // Step 8 — Back on Account Details, the holding is restored to 10 units

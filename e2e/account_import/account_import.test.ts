@@ -9,6 +9,7 @@
 
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal, waitForSnackbarGone } from "../helpers/modal";
 import {
   clickHeaderAction,
@@ -41,7 +42,7 @@ describe("account_import", () => {
     assert.ok(await choose.isEnabled(), "the file can be chosen at once");
 
     await (await $("#account-import-cancel")).click();
-    await choose.waitForExist({ timeout: 5000, reverse: true });
+    await waitForGone("#account-import-choose-file", 5000);
   });
 
   it("IMP-066: a file is previewed, an unknown asset matched, its rows recorded", async () => {
@@ -79,7 +80,7 @@ describe("account_import", () => {
     const matchAction = await $("#account-import-match");
     await matchAction.waitForEnabled({ timeout: 5000 });
     await matchAction.click();
-    await unknown.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("#account-import-unknown-5", 8000);
 
     // IMP-052 — the asset form opens over the window, and Escape does not close the window.
     const toCreate = await $("#account-import-unknown-8");
@@ -97,12 +98,11 @@ describe("account_import", () => {
     const add = await $('button[type="submit"][form="add-asset-form"]');
     await add.waitForEnabled({ timeout: 5000 });
     await add.click();
-    await form.waitForExist({ timeout: 8000, reverse: true });
-    await toCreate.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#add-asset-form", 8000);
+    await waitForGone("#account-import-unknown-8", 8000);
 
     await (await $("#account-import-record")).click();
-    const modal = await $("#account-import-rows");
-    await modal.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("#account-import-rows", 8000);
 
     await waitForSnackbarGone();
     await (await $("#account-details-journal")).click();

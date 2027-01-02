@@ -7,6 +7,7 @@
  */
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import {
   closeSettings,
@@ -27,7 +28,7 @@ async function leaveTheDemo(): Promise<void> {
   if (!(await banner.isExisting())) return;
   await dismissLeftoverModal();
   await (await $("#demo-leave")).click();
-  await banner.waitForExist({ timeout: 10000, reverse: true });
+  await waitForGone("#demo-banner", 10000);
 }
 
 describe("the demo", () => {
@@ -55,8 +56,8 @@ describe("the demo", () => {
     // DEM-011-E1, DEM-016 — the French demo's accounts, under its banner; Settings closed.
     const banner = await $("#demo-banner");
     await banner.waitForExist({ timeout: 20000 });
-    await (await $("#settings-close")).waitForExist({ timeout: 10000, reverse: true });
-    await (await $(ownRow)).waitForExist({ timeout: 10000, reverse: true });
+    await waitForGone("#settings-close", 10000);
+    await waitForGone(ownRow, 10000);
     await (await $(FIRST_ROW)).waitForExist({ timeout: 10000 });
     // DEM-020, DEM-023A — nothing to add; no profile to choose in the header.
     assert.strictEqual(await (await $("#fab-add-account")).isExisting(), false);
@@ -65,7 +66,7 @@ describe("the demo", () => {
 
     // DEM-013 — leaving returns to the user's accounts, with their actions.
     await (await $("#demo-leave")).click();
-    await banner.waitForExist({ timeout: 10000, reverse: true });
+    await waitForGone("#demo-banner", 10000);
     await (await $("#fab-add-account")).waitForExist({ timeout: 10000 });
     await (await $("#profile-chip")).waitForExist({ timeout: 10000 });
     await (await $(ownRow)).waitForExist({ timeout: 10000 });

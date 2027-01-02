@@ -17,6 +17,7 @@ import assert from "node:assert";
 import { $ } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
 import { waitForFigure } from "../helpers/figure";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import {
   clickRowListAction,
@@ -57,7 +58,7 @@ describe("cash transfer", () => {
 
     await navigateToAccounts();
     await navigateToAccountDetails(fromId);
-    const form = await openCashTransferForm();
+    await openCashTransferForm();
 
     await setReactInputValue("cash-transfer-date", DATES.converted);
     await (await $("#cash-transfer-to-account")).selectByAttribute("value", toId);
@@ -70,7 +71,7 @@ describe("cash transfer", () => {
     const submitBtn = await $(SUBMIT);
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#cash-transfer-form", 8000);
 
     // 1 000 − 300 left in the sending account; 325.50 USD in the receiving one.
     await waitForFigure(cashBalance("eur"), "700.00", "The sending account's cash");
@@ -124,7 +125,7 @@ describe("cash transfer", () => {
     const submitBtn = await $(SUBMIT);
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#cash-transfer-form", 8000);
 
     // The side keeps its identity and shows the corrected amount.
     await waitForFigure(`#txl-row-${outId}`, "400.00", "The corrected side");

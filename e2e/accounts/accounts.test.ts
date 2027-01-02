@@ -10,6 +10,7 @@
 
 import assert from "node:assert";
 import { $ } from "@wdio/globals";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
@@ -74,7 +75,7 @@ describe("accounts", () => {
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
 
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#add-account-form", 8000);
 
     // After creation the app navigates to the new account's detail page.
     // Navigate back to the accounts list to verify the entry is there.
@@ -115,7 +116,7 @@ describe("accounts", () => {
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
 
-    await form.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone("form#edit-account-form", 8000);
 
     const updatedRow = await findAccountRow(UPDATED_NAME);
     await updatedRow.waitForExist({ timeout: 10000 });
@@ -149,11 +150,7 @@ describe("accounts", () => {
     await confirmBtn.waitForDisplayed({ timeout: 5000 });
     await confirmBtn.click();
 
-    await accountRow.waitForExist({ timeout: 8000, reverse: true });
-    assert.ok(
-      !(await accountRow.isExisting()),
-      `Account "${ACCOUNT_NAME}" must be removed from list after deletion`,
-    );
+    await waitForGone(`#account-row-${deleteAccountId}`, 8000);
   });
 
   // -------------------------------------------------------------------------

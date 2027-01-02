@@ -41,6 +41,7 @@
 import assert from "node:assert";
 import { $ } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
+import { waitForGone } from "../helpers/gone";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
@@ -133,7 +134,7 @@ describe("currency_rates", () => {
     await submitBtn.click();
 
     // Dialog must close after success.
-    await dialog.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone('[role="dialog"]', 8000);
 
     // Pair row must appear in the list.
     // id="pair-row-USD-EUR" is required — see selector inventory below.
@@ -162,7 +163,7 @@ describe("currency_rates", () => {
     const declareSubmitBtn = await $("#declare-pair-submit");
     await declareSubmitBtn.waitForEnabled({ timeout: 5000 });
     await declareSubmitBtn.click();
-    await declarePairDialog.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone('[role="dialog"]', 8000);
 
     // Drill in to the pair by clicking its row.
     // id="pair-row-USD-EUR" is required — see selector inventory below.
@@ -195,7 +196,7 @@ describe("currency_rates", () => {
     await submitBtn.click();
 
     // Dialog must close after success.
-    await recordDialog.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone('[role="dialog"]', 8000);
 
     // Rate row must appear in the drill-in list.
     // id mirrors CurrencyRatesView: `rate-row-${from}-${to}-${isoDate}`.
@@ -215,9 +216,7 @@ describe("currency_rates", () => {
   // through the UI. Changing the date also exercises the delete-old+upsert-new
   // code path in update_currency_rate.
   // -------------------------------------------------------------------------
-  // Skipped: flaky (DEBT-079) — a stale element just after the edit dialog closes. A flaky
-  // test is never re-run and accepted; the fix that re-enables it closes DEBT-079.
-  it.skip("FXR-052: editing a rate via the UI updates the rate row", async () => {
+  it("FXR-052: editing a rate via the UI updates the rate row", async () => {
     // Seed pair + rate via IPC so this test doesn't depend on the record test.
     await seedCurrencyRate(PAIR_FROM, PAIR_TO, RATE_ISO_DATE_RECORD, 1.08);
 
@@ -261,16 +260,10 @@ describe("currency_rates", () => {
     await submitBtn.waitForEnabled({ timeout: 5000 });
     await submitBtn.click();
 
-    await editDialog.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone('[role="dialog"]', 8000);
 
     // The old rate row (original date) must be gone.
-    const oldRateRow = await $(`#rate-row-${PAIR_FROM}-${PAIR_TO}-${RATE_ISO_DATE_RECORD}`);
-    await oldRateRow.waitForExist({ timeout: 8000, reverse: true });
-    assert.strictEqual(
-      await oldRateRow.isExisting(),
-      false,
-      `Old rate row #rate-row-${PAIR_FROM}-${PAIR_TO}-${RATE_ISO_DATE_RECORD} must disappear after date-change edit (FXR-052)`,
-    );
+    await waitForGone(`#rate-row-${PAIR_FROM}-${PAIR_TO}-${RATE_ISO_DATE_RECORD}`, 8000);
 
     // The new rate row (new date) must be present.
     // id="rate-row-USD-EUR-2020-04-11" is required — see selector inventory below.
@@ -290,8 +283,7 @@ describe("currency_rates", () => {
   // The pair itself must remain (FXR-014 — delete_currency_rate never removes
   // the pair); we verify the pair row is still present.
   // -------------------------------------------------------------------------
-  // Skipped: the lookup of the deleted row can meet it on its way out (DEBT-103).
-  it.skip("FXR-053: deleting a rate via the confirm dialog removes the rate row, pair survives", async () => {
+  it("FXR-053: deleting a rate via the confirm dialog removes the rate row, pair survives", async () => {
     // Seed pair + rate via IPC.
     await seedCurrencyRate(PAIR_FROM, PAIR_TO, RATE_ISO_DATE_EDIT, 1.09);
 
@@ -329,17 +321,11 @@ describe("currency_rates", () => {
     await confirmBtn.waitForEnabled({ timeout: 5000 });
     await confirmBtn.click();
 
-    await deleteDialog.waitForExist({ timeout: 8000, reverse: true });
+    await waitForGone('[role="dialog"]', 8000);
 
     // Rate row must be gone from the drill-in list.
     // id="rate-row-USD-EUR-2020-04-11" is required — see selector inventory below.
-    const deletedRateRow = await $(`#rate-row-${PAIR_FROM}-${PAIR_TO}-${RATE_ISO_DATE_EDIT}`);
-    await deletedRateRow.waitForExist({ timeout: 8000, reverse: true });
-    assert.strictEqual(
-      await deletedRateRow.isExisting(),
-      false,
-      `Rate row #rate-row-${PAIR_FROM}-${PAIR_TO}-${RATE_ISO_DATE_EDIT} must disappear after delete (FXR-053)`,
-    );
+    await waitForGone(`#rate-row-${PAIR_FROM}-${PAIR_TO}-${RATE_ISO_DATE_EDIT}`, 8000);
 
     // Pair row must still exist (FXR-014 — pair is never removed by rate deletion).
     const pairRowAfter = await $(`#pair-row-${PAIR_FROM}-${PAIR_TO}`);
@@ -421,6 +407,6 @@ describe("currency_rates", () => {
 //     Line: 140 (<tr> element in the drill-in list, currently has
 //            data-testid={`rate-row-${rateKey}`} only)
 //     Change: add id={`rate-row-${rateKey}`} alongside the existing data-testid
-//     Note: used both for presence assertions and waitForExist(reverse: true)
+//     Note: used both for presence assertions and waitForGone
 //           after edit/delete operations.
 // ---------------------------------------------------------------------------
