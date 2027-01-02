@@ -1744,7 +1744,7 @@
     "agent_text": "Verwenden Sie einen KI-Agenten? Er kann Ihre Bestände für Sie erfassen, aus einem Auszug oder einer Liste. Das ist optional, und er verbindet sich nur mit Ihrer Zustimmung.",
     "agent_action": "Einen KI-Agenten verbinden",
     "prices_title": "Kurse erhalten",
-    "prices_text": "Kurse sind aus: Folioneer kontaktiert niemanden, bis Sie eine Kursquelle wählen. Sie können Kurse auch selbst eingeben.",
+    "prices_text": "Es wird kein Kurs heruntergeladen, bis Sie eine Kursquelle wählen. Sie können Kurse auch selbst eingeben.",
     "prices_action": "Eine Kursquelle wählen",
     "backup_title": "Eine Sicherung anlegen",
     "backup_text": "Ihr ganzes Portfolio in einer Datei, die Sie nicht nur auf diesem Computer aufbewahren: ein USB-Stick, eine andere Festplatte.",
