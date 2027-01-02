@@ -69,6 +69,7 @@ describe("AccountTable — a refused delete (ACC-014)", () => {
     deleteAccountMock.mockResolvedValue({ error: { key: "error.DatabaseError" } });
     render(<AccountTable showArchived={false} onAccountClick={vi.fn()} onHoldingOpen={vi.fn()} />);
 
+    fireEvent.click(document.querySelector("#action-menu-account-acc-1") as Element);
     fireEvent.click(document.querySelector("#action-delete-account-acc-1") as Element);
     await waitFor(() =>
       expect(document.querySelector("#confirm-delete-account-dialog")).not.toBeNull(),

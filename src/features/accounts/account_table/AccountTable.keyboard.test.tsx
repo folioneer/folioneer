@@ -2,6 +2,7 @@ import { act, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, AccountSummary } from "@/bindings";
+import "@/i18n/config";
 import { useAppStore } from "@/lib/store";
 
 const { gateway } = vi.hoisted(() => ({
@@ -56,6 +57,13 @@ async function press(id: string, key: string) {
   expect(document.activeElement?.id).toBe(id);
   await userEvent.keyboard(key);
 }
+
+/** Opens the row's list of other actions by the keyboard, then presses `key` on one. */
+async function pressInList(action: string, id: string, key: string) {
+  await press(`action-menu-account-${id}`, key);
+  act(() => shown(`action-${action}-account-${id}`)?.focus());
+  await userEvent.keyboard(key);
+}
 const KEYS = ["{Enter}", " "];
 
 describe("AccountTable — the keyboard (ACC-010)", () => {
@@ -93,20 +101,27 @@ describe("AccountTable — the keyboard (ACC-010)", () => {
     expect(onAccountClick).not.toHaveBeenCalled();
   });
 
-  it.each(KEYS)("asks to archive from the button with '%s' alone", async (key) => {
-    await press("action-archive-account-open", key);
+  // #1634 (the validated mock) — named in words, as every action of the list.
+  it("names the list of the other actions", async () => {
+    await press("action-menu-account-open", "{Enter}");
+    expect(shown("action-menu-account-open")).toHaveAccessibleName("Other actions");
+    expect(shown("action-menu-account-open-list")).toHaveTextContent("ArchiveDelete");
+  });
+
+  it.each(KEYS)("asks to archive from the list with '%s' alone", async (key) => {
+    await pressInList("archive", "open", key);
     expect(shown("confirm-archive-account-dialog")).not.toBeNull();
     expect(onAccountClick).not.toHaveBeenCalled();
   });
 
-  it.each(KEYS)("unarchives from the button with '%s' alone", async (key) => {
-    await press("action-unarchive-account-old", key);
+  it.each(KEYS)("unarchives from the list with '%s' alone", async (key) => {
+    await pressInList("unarchive", "old", key);
     expect(gateway.unarchiveAccount).toHaveBeenCalledExactlyOnceWith("old");
     expect(onAccountClick).not.toHaveBeenCalled();
   });
 
-  it.each(KEYS)("asks to delete from the button with '%s' alone", async (key) => {
-    await press("action-delete-account-open", key);
+  it.each(KEYS)("asks to delete from the list with '%s' alone", async (key) => {
+    await pressInList("delete", "open", key);
     expect(gateway.getAccountDeletionSummary).toHaveBeenCalledExactlyOnceWith("open");
     expect(onAccountClick).not.toHaveBeenCalled();
   });

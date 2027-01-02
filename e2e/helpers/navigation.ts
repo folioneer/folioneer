@@ -29,14 +29,13 @@ export async function navigateToAccounts(): Promise<void> {
 
 /**
  * Opens an account's details view from the Accounts table, selecting the row by
- * its stable `id` (E1/E4). Clicks the name cell (first column) rather than the
- * `<tr>` — the row centre overlaps action buttons that stopPropagation; the name
- * cell bubbles to the row's onClick. Assumes `navigateToAccounts()` ran first.
+ * its stable `id` (E1/E4). Clicks the name cell rather than the `<tr>`, whose
+ * buttons do not open the account. Assumes `navigateToAccounts()` ran first.
  * Waits for the header Performance button (PRF-010), present on every account
  * details view.
  */
 export async function navigateToAccountDetails(accountId: string): Promise<void> {
-  const nameCell = await $(`#account-row-${accountId} td:first-child`);
+  const nameCell = await $(`#account-name-${accountId}`);
   await nameCell.waitForExist({ timeout: 10000 });
   await nameCell.click();
   await $("#account-details-performance").waitForExist({ timeout: 10000 });

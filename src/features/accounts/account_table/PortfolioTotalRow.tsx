@@ -3,6 +3,7 @@ import type { PortfolioTotal } from "@/bindings";
 import { microToFormatted } from "@/lib/microUnits";
 import { WarningChipButton } from "@/ui/components/chip/WarningChipButton";
 import { formatAccountRowTotalUnrealizedPnl } from "../shared/presenter";
+import { ACCOUNT_CELL } from "./rowStyles";
 
 interface PortfolioTotalRowProps {
   total: PortfolioTotal;
@@ -19,9 +20,9 @@ export function PortfolioTotalRow({ total, readOnly, onOpenOutdated }: Portfolio
     <tfoot>
       <tr
         id="account-portfolio-total"
-        className="border-t-2 border-m3-outline/20 bg-m3-surface-container"
+        className="h-10 border-t-2 border-m3-outline/20 bg-m3-surface-container"
       >
-        <td className="m3-td" colSpan={4}>
+        <td className={ACCOUNT_CELL} colSpan={readOnly ? 4 : 5}>
           <span className="font-semibold text-m3-on-surface">{t("account.total")}</span>
           {/* ACC-028 / ACC-027F — an account left out, or a cost with no rate on its date */}
           {total.incomplete && (
@@ -43,13 +44,19 @@ export function PortfolioTotalRow({ total, readOnly, onOpenOutdated }: Portfolio
             </span>
           )}
         </td>
-        <td id="account-portfolio-total-value" className="m3-td text-right tabular-nums">
+        <td
+          id="account-portfolio-total-value"
+          className={`${ACCOUNT_CELL} text-right tabular-nums`}
+        >
           <span className="font-semibold text-m3-on-surface">
             {microToFormatted(total.total_global_value, 2)}
           </span>
           <span className="ml-1 text-xs text-m3-on-surface-variant">{total.currency}</span>
         </td>
-        <td id="account-portfolio-total-unrealized-pnl" className="m3-td text-right tabular-nums">
+        <td
+          id="account-portfolio-total-unrealized-pnl"
+          className={`${ACCOUNT_CELL} text-right tabular-nums`}
+        >
           <span
             className={`font-semibold ${
               total.total_unrealized_pnl == null || total.total_unrealized_pnl === 0
@@ -62,8 +69,7 @@ export function PortfolioTotalRow({ total, readOnly, onOpenOutdated }: Portfolio
             {formatAccountRowTotalUnrealizedPnl(total.total_unrealized_pnl)}
           </span>
         </td>
-        <td className="m3-td" />
-        {!readOnly && <td className="m3-td" />}
+        <td className={ACCOUNT_CELL} />
       </tr>
     </tfoot>
   );

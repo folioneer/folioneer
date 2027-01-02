@@ -50,10 +50,6 @@ function makeKeyEvent(key: string): React.KeyboardEvent {
   return { key, preventDefault: vi.fn() } as unknown as React.KeyboardEvent;
 }
 
-function makeMouseEvent(): React.MouseEvent {
-  return { stopPropagation: vi.fn() } as unknown as React.MouseEvent;
-}
-
 describe("useAccountTable", () => {
   // ACC-012
   it("sets isEmpty when there is no account", () => {
@@ -101,7 +97,7 @@ describe("useAccountTable", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("handleEditClick stops propagation and gives the account whole; handleEditClose clears it", async () => {
+  it("handleEditClick gives the account whole; handleEditClose clears it", async () => {
     const account: Account = {
       id: "1",
       name: "Alpha",
@@ -118,11 +114,9 @@ describe("useAccountTable", () => {
     const { result } = renderHook(() =>
       useAccountTable(accounts, noopDelete, noopSummary, noopAccountClick),
     );
-    const e = makeMouseEvent();
 
-    await act(async () => result.current.handleEditClick(e, accounts[0]));
+    await act(async () => result.current.handleEditClick(accounts[0]));
 
-    expect(e.stopPropagation).toHaveBeenCalled();
     expect(result.current.editData).toEqual(account);
 
     act(() => result.current.handleEditClose());
@@ -149,8 +143,8 @@ describe("useAccountTable", () => {
       useAccountTable(accounts, noopDelete, noopSummary, noopAccountClick),
     );
 
-    act(() => void result.current.handleEditClick(makeMouseEvent(), accounts[0]));
-    await act(async () => result.current.handleEditClick(makeMouseEvent(), accounts[1]));
+    act(() => void result.current.handleEditClick(accounts[0]));
+    await act(async () => result.current.handleEditClick(accounts[1]));
     useAppStore.setState({ accounts: [first, second] });
     await act(async () => readEnds());
 
@@ -164,13 +158,11 @@ describe("useAccountTable", () => {
     const { result } = renderHook(() =>
       useAccountTable(accounts, noopDelete, getSummary, noopAccountClick),
     );
-    const e = makeMouseEvent();
 
     await act(async () => {
-      await result.current.handleDeleteClick(e, "1", "Alpha");
+      await result.current.handleDeleteClick(accounts[0]);
     });
 
-    expect(e.stopPropagation).toHaveBeenCalled();
     expect(getSummary).toHaveBeenCalledWith("1");
     expect(result.current.deleteData).toEqual({ id: "1", name: "Alpha" });
     expect(result.current.deleteSummary).toEqual(makeEmptySummary());
@@ -185,7 +177,7 @@ describe("useAccountTable", () => {
     );
 
     await act(async () => {
-      await result.current.handleDeleteClick(makeMouseEvent(), "2", "Beta");
+      await result.current.handleDeleteClick(accounts[1]);
     });
 
     expect(result.current.deleteData).toEqual({ id: "2", name: "Beta" });
@@ -202,7 +194,7 @@ describe("useAccountTable", () => {
     );
 
     await act(async () => {
-      await result.current.handleDeleteClick(makeMouseEvent(), "1", "Alpha");
+      await result.current.handleDeleteClick(accounts[0]);
     });
 
     expect(result.current.deleteData).toBeNull();
@@ -223,7 +215,7 @@ describe("useAccountTable", () => {
     );
 
     await act(async () => {
-      await result.current.handleDeleteClick(makeMouseEvent(), "2", "Beta");
+      await result.current.handleDeleteClick(accounts[1]);
     });
 
     expect(result.current.deleteDialog).toBe("reinforced");
@@ -237,7 +229,7 @@ describe("useAccountTable", () => {
     expect(result.current.deleteDialog).toBeNull();
 
     await act(async () => {
-      await result.current.handleDeleteClick(makeMouseEvent(), "1", "Alpha");
+      await result.current.handleDeleteClick(accounts[0]);
     });
 
     expect(result.current.deleteDialog).toBe("standard");
@@ -254,7 +246,7 @@ describe("useAccountTable", () => {
     );
 
     await act(async () => {
-      await result.current.handleDeleteClick(makeMouseEvent(), "1", "Alpha");
+      await result.current.handleDeleteClick(accounts[0]);
     });
     await act(async () => {
       await result.current.handleDeleteConfirm();
@@ -275,7 +267,7 @@ describe("useAccountTable", () => {
     );
 
     await act(async () => {
-      await result.current.handleDeleteClick(makeMouseEvent(), "1", "Alpha");
+      await result.current.handleDeleteClick(accounts[0]);
     });
     act(() => result.current.handleDeleteCancel());
 

@@ -51,6 +51,11 @@ vi.mock("../useWrapperLists", () => ({ useWrapperLists: () => null }));
 
 const $ = (selector: string) => document.querySelector(selector);
 const click = (selector: string) => fireEvent.click($(selector) as Element);
+/** Opens the row's list of other actions, then chooses one. */
+const choose = (action: string, id: string) => {
+  click(`#action-menu-account-${id}`);
+  click(`#action-${action}-account-${id}`);
+};
 const onAccountClick = vi.fn();
 const show = (showArchived: boolean) =>
   render(
@@ -86,14 +91,30 @@ describe("AccountTable — archived accounts (ACC-060 to ACC-065)", () => {
   it("offers neither edit nor deletion on an archived account", () => {
     show(true);
     expect(($("#action-edit-account-old") as HTMLButtonElement).disabled).toBe(true);
-    expect(($("#action-delete-account-old") as HTMLButtonElement).disabled).toBe(true);
     expect(($("#action-edit-account-open") as HTMLButtonElement).disabled).toBe(false);
+    click("#action-menu-account-old");
+    expect(($("#action-delete-account-old") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  // #1634 (the validated mock) — the list names them; neither is an icon of the row.
+  it("names the archiving and the deletion in the row's list, the unarchiving once archived", () => {
+    show(true);
+    const listed = (id: string) => {
+      expect($(`#account-row-${id} [id^="action-delete"]`)).toBeNull();
+      click(`#action-menu-account-${id}`);
+      const names = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent);
+      click(`#action-menu-account-${id}-backdrop`);
+      return names;
+    };
+    expect(listed("open")).toEqual(["account.action_archive", "action.delete"]);
+    expect(listed("old")).toEqual(["account.action_unarchive", "action.delete"]);
+    expect(onAccountClick).not.toHaveBeenCalled();
   });
 
   it("archives once confirmed, without opening the account", async () => {
     archiveAccount.mockResolvedValue({ error: null });
     show(false);
-    click("#action-archive-account-open");
+    choose("archive", "open");
     expect(archiveAccount).not.toHaveBeenCalled();
     click("#confirm-archive-account");
     await waitFor(() => expect($("#confirm-archive-account-dialog")).toBeNull());
@@ -105,7 +126,7 @@ describe("AccountTable — archived accounts (ACC-060 to ACC-065)", () => {
   it("archives once for a double click on its confirmation", () => {
     archiveAccount.mockReturnValue(new Promise(() => {}));
     show(false);
-    click("#action-archive-account-open");
+    choose("archive", "open");
     click("#confirm-archive-account");
     click("#confirm-archive-account");
     expect(archiveAccount).toHaveBeenCalledTimes(1);
@@ -114,7 +135,7 @@ describe("AccountTable — archived accounts (ACC-060 to ACC-065)", () => {
   it("tells inside the dialog that the account must be emptied first", async () => {
     archiveAccount.mockResolvedValue({ error: { key: "error.AccountNotEmpty" } });
     show(false);
-    click("#action-archive-account-open");
+    choose("archive", "open");
     click("#confirm-archive-account");
     await waitFor(() =>
       expect($("#confirm-archive-account-error")?.textContent).toBe("error.AccountNotEmpty"),
@@ -125,7 +146,7 @@ describe("AccountTable — archived accounts (ACC-060 to ACC-065)", () => {
   it("unarchives at once, a refusal told above the list", async () => {
     unarchiveAccount.mockResolvedValue({ error: { key: "error.AccountNotFound" } });
     show(true);
-    click("#action-unarchive-account-old");
+    choose("unarchive", "old");
     await waitFor(() => expect($('[role="alert"]')?.textContent).toBe("error.AccountNotFound"));
     expect(unarchiveAccount).toHaveBeenCalledWith("old");
     expect(onAccountClick).not.toHaveBeenCalled();

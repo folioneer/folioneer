@@ -171,6 +171,7 @@
     "badge_archived": "Archived",
     "action_archive": "Archive",
     "action_unarchive": "Unarchive",
+    "other_actions": "Other actions",
     "archive_confirm_title": "Archive this account",
     "archive_confirm_message": "“{{name}}” will no longer show in the list of accounts and nothing more can be recorded in it. Its history is kept and still counts. You can unarchive it at any time.",
     "all_archived": "All your accounts are archived. Tick “Show archived accounts” to see them."

@@ -140,12 +140,14 @@ describe("accounts", () => {
     const accountRow = await findAccountRow(ACCOUNT_NAME);
     await accountRow.waitForExist({ timeout: 8000 });
 
+    const otherActions = await $(`#action-menu-account-${deleteAccountId}`);
+    await otherActions.waitForExist({ timeout: 5000 });
+    await otherActions.click();
     const deleteBtn = await $(`#action-delete-account-${deleteAccountId}`);
     await deleteBtn.waitForExist({ timeout: 5000 });
     await deleteBtn.click();
 
-    // Confirm in the dialog (confirmLabel = "Delete") — scoped to dialog to avoid
-    // matching the row-level Delete button that remains in the DOM.
+    // Confirm in the dialog (confirmLabel = "Delete").
     const confirmBtn = await $('//*[@role="dialog"]//button[normalize-space()="Delete"]');
     await confirmBtn.waitForDisplayed({ timeout: 5000 });
     await confirmBtn.click();

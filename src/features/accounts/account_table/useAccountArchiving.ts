@@ -1,4 +1,4 @@
-import { type MouseEvent, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import type { AccountSummary } from "@/bindings";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useAccounts } from "../useAccounts";
@@ -13,8 +13,7 @@ export function useAccountArchiving(onError: (error: I18nMessage | null) => void
   const [error, setError] = useState<I18nMessage | null>(null);
 
   const ask = useCallback(
-    (e: MouseEvent, { id, name }: AccountSummary) => {
-      e.stopPropagation();
+    ({ id, name }: AccountSummary) => {
       onError(null);
       setError(null);
       setAsked({ id, name });
@@ -36,8 +35,7 @@ export function useAccountArchiving(onError: (error: I18nMessage | null) => void
   }, [asked, archiveAccount]);
 
   const unarchive = useCallback(
-    async (e: MouseEvent, { id }: AccountSummary) => {
-      e.stopPropagation();
+    async ({ id }: AccountSummary) => {
       onError((await unarchiveAccount(id)).error);
     },
     [onError, unarchiveAccount],
