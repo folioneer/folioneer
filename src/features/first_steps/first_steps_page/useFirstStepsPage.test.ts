@@ -44,6 +44,7 @@ describe("useFirstStepsPage (FST-010, #1030)", () => {
   it.each([
     ["create-account", "/accounts", { modal: "add-account" }],
     ["opening-balance", "/accounts/acc-1", { modal: "opening-balance" }],
+    ["available-cash", "/accounts/acc-1", { modal: "available-cash" }],
     ["import", "/accounts/acc-1", { modal: "account-import" }],
     ["by-hand", "/first-steps", { modal: "add-transaction", prefillAccountId: "acc-1" }],
     ["agent", "/first-steps", { modal: "settings", settingsSection: "agents" }],
@@ -70,6 +71,7 @@ describe("useFirstStepsPage (FST-010, #1030)", () => {
     mockState.accounts = [];
     const { result } = renderHook(() => useFirstStepsPage());
     act(() => result.current.open("opening-balance"));
+    act(() => result.current.open("available-cash"));
     act(() => result.current.open("import"));
     act(() => result.current.open("by-hand"));
     expect(mockNavigateWithModal).not.toHaveBeenCalled();

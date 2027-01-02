@@ -975,6 +975,7 @@
     "skip": "Ignorer"
   },
   "cash": {
+    "enter_available": "Saisir le cash disponible",
     "deposit_modal_title": "Enregistrer un dépôt",
     "withdrawal_modal_title": "Enregistrer un retrait",
     "deposit_edit_modal_title": "Modifier le dépôt",
@@ -1738,9 +1739,10 @@
     "account_text": "Un PEA, un compte-titres, une assurance vie… chacun avec son enveloppe.",
     "account_action": "Créer un compte",
     "holdings_title": "Ajouter vos positions",
-    "holdings_text": "Le plus rapide : vos positions du jour — la quantité de chaque ligne et ce que vous avez payé. Ou importez le fichier d'un courtier, ou saisissez chaque transaction à la main.",
-    "holdings_text_waiting": "Après votre premier compte. Le plus rapide : vos positions du jour — la quantité de chaque ligne et ce que vous avez payé. Ou importez le fichier d'un courtier, ou saisissez chaque transaction à la main.",
+    "holdings_text": "Le plus rapide : vos positions du jour — la quantité de chaque ligne et ce que vous avez payé — puis le cash disponible sur le compte. Ou importez le fichier d'un courtier, ou saisissez chaque transaction à la main.",
+    "holdings_text_waiting": "Après votre premier compte. Le plus rapide : vos positions du jour — la quantité de chaque ligne et ce que vous avez payé — puis le cash disponible sur le compte. Ou importez le fichier d'un courtier, ou saisissez chaque transaction à la main.",
     "holdings_opening": "Saisir les positions du jour",
+    "holdings_cash": "Saisir le cash disponible",
     "holdings_import": "Importer un fichier",
     "holdings_by_hand": "À la main",
     "agent_text": "Vous utilisez un agent IA ? Il peut enregistrer vos positions à votre place, à partir d'un relevé ou d'une liste. C'est facultatif, et il ne se connecte qu'avec votre accord.",

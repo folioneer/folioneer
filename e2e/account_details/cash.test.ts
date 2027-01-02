@@ -80,9 +80,10 @@ describe("cash", () => {
     await navigateToAccountDetails(accId);
 
     // Deposit from the always-present cash row's inline action (CSH-091).
-    const depositBtn = await $(CASH_DEPOSIT_ACTION);
-    await depositBtn.waitForClickable({ timeout: 8000 });
-    await depositBtn.click();
+    // With no cash yet, the row offers it in words (#1671).
+    const enterCash = await $("#action-enter-available-cash");
+    await enterCash.waitForClickable({ timeout: 8000 });
+    await enterCash.click();
 
     const form = await $("form#deposit-transaction-form");
     await form.waitForExist({ timeout: 8000 });
@@ -95,6 +96,7 @@ describe("cash", () => {
     await submitBtn.click();
 
     await form.waitForExist({ timeout: 8000, reverse: true });
+    await enterCash.waitForExist({ timeout: 8000, reverse: true });
 
     // The Global Value tile reflects the 500 EUR cash balance after the post-commit
     // re-fetch (CSH-094). Poll until the header shows the value (avoids a stale read).
@@ -171,7 +173,7 @@ describe("cash", () => {
     await submitBtn.click();
 
     // Inline alert appears with the InsufficientCash key; the form stays open (CSH-081).
-    const errorBlock = await $('p[role="alert"]');
+    const errorBlock = await $('form#withdrawal-transaction-form [role="alert"]');
     await errorBlock.waitForExist({ timeout: 8000 });
     const errorText = await errorBlock.getText();
     assert.ok(

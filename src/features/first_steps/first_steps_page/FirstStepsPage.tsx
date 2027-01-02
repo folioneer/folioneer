@@ -161,6 +161,12 @@ function FirstStepsView({ steps, progress, readOnly, open, hide }: UseFirstSteps
                     "tonal",
                     !steps.account,
                   )}
+                  {action(
+                    "available-cash",
+                    t("first_steps.holdings_cash"),
+                    "tonal",
+                    !steps.account,
+                  )}
                   {action("import", t("first_steps.holdings_import"), "ghost", !steps.account)}
                   {action("by-hand", t("first_steps.holdings_by_hand"), "ghost", !steps.account)}
                   <div

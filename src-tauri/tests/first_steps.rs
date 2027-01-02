@@ -62,9 +62,9 @@ async fn fst_011_e1_a_new_portfolio_has_no_step_done() {
     assert_eq!(steps(&p, false, Some(false)).await, NOTHING_DONE);
 }
 
-// FST-011, FST-012-E2 — an account, then a deposit in another: both steps done.
+// FST-011, FST-012-E1, FST-012-E2 — an account, then a deposit: the holdings wait for a position.
 #[tokio::test]
-async fn fst_012_e2_a_deposit_brings_the_holdings_in() {
+async fn fst_012_e2_cash_alone_does_not_bring_the_holdings_in() {
     let p = Portfolio::new().await;
     p.account("PEA", "EUR").await;
     let empty = steps(&p, false, Some(false)).await;
@@ -83,8 +83,12 @@ async fn fst_012_e2_a_deposit_brings_the_holdings_in() {
     )
     .await
     .expect("deposit");
-    let funded = steps(&p, false, Some(false)).await;
-    assert_eq!((funded.account, funded.holdings), (true, true));
+    let with_cash = steps(&p, false, Some(false)).await;
+    assert_eq!((with_cash.account, with_cash.holdings), (true, false));
+
+    let stock = p.stock("ACM", "EUR").await;
+    p.opened(&funded, &stock, "2026-12-02", 10, 50).await;
+    assert!(steps(&p, false, Some(false)).await.holdings);
 }
 
 // FST-013-E1 — a price source chosen, no price yet: done. FST-013-E2 — the source off, a price

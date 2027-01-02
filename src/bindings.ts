@@ -4822,7 +4822,8 @@ export type FirstSteps = {
  */
 account: boolean; 
 /**
- * FST-012 — one of the profile in use's accounts holds a transaction.
+ * FST-012 — one of the profile in use's accounts holds a transaction on an asset
+ * other than cash.
  */
 holdings: boolean; 
 /**

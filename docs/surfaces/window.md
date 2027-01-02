@@ -63,7 +63,7 @@ time its session started; the owner's accounts have none.
 
 ## account-details-cash
 
-- Mocks: #1626 `1626/` (the cash row's balance), #1528 `1528/` (the cash row's list), #864 `864/` (the header).
+- Mocks: #1671 `1671/` (no cash yet: where it is entered), #1626 `1626/` (the cash row's balance), #1528 `1528/` (the cash row's list), #864 `864/` (the header).
 - Rules: CSH-019, CSH-091 to CSH-098, CSH-110.
 
 ## account-details-dividend
@@ -235,12 +235,12 @@ No E2E screenshot yet: a removal without proceeds.
 
 ## asset-edit-modal
 
-- Mocks: #1598 `1598/` (what to correct, under each field; the same in a new asset's form).
+- Mocks: #1670 `1670/` (what an ISIN is), #1598 `1598/` (what to correct, under each field; the same in a new asset's form).
 - Rules: AST-014, AST-021, AST-038 to AST-043.
 
 ## asset-web-lookup
 
-- Mocks: none yet.
+- Mocks: #1670 `1670/` (what a search by name does not find).
 - Rules: WEB-010 to WEB-047.
 
 ## currency-pairs
@@ -320,7 +320,7 @@ No E2E screenshot yet: an AI agent's connection, its session and its request dia
 ## first-steps
 
 - Mocks: #508 `508/` (the backup step), #1030 `1030/` (the drawer's entry and its count, the page, a step done),
-  #1556 `1556/` (an AI agent on its own line of the holdings step).
+  #1556 `1556/` (an AI agent on its own line of the holdings step), #1671 `1671/` (the available cash).
 - Rules: FST-010 to FST-014, FST-020 to FST-022; the entry hidden or finished is the
   window's own, on this computer.
 - Variant: `first-steps-progress` (#1030 `1030/`, two steps done).

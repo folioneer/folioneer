@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useOpenOnModalParam } from "@/lib/modalSearch";
 
 interface CashActionsInput {
   /** An archived account: no form opens. */
@@ -27,6 +28,8 @@ export function useCashActions(input: CashActionsInput) {
   const deposit = useCashForm(input);
   const withdrawal = useCashForm(input);
   const accountFee = useCashForm(input);
+  // #1671 — the first steps' "Enter the available cash".
+  useOpenOnModalParam("available-cash", deposit.handleOpen);
 
   return {
     depositOpen: deposit.open,

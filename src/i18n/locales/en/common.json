@@ -975,6 +975,7 @@
     "skip": "Skip"
   },
   "cash": {
+    "enter_available": "Enter the available cash",
     "deposit_modal_title": "Record a deposit",
     "withdrawal_modal_title": "Record a withdrawal",
     "deposit_edit_modal_title": "Edit deposit",
@@ -1738,9 +1739,10 @@
     "account_text": "An ISA, a SIPP, a general investment account... each with its wrapper.",
     "account_action": "Create an account",
     "holdings_title": "Bring your holdings in",
-    "holdings_text": "The quickest: today's positions — each line's quantity and what you paid. Or import a broker's file, or enter each transaction by hand.",
-    "holdings_text_waiting": "After your first account. The quickest: today's positions — each line's quantity and what you paid. Or import a broker's file, or enter each transaction by hand.",
+    "holdings_text": "The quickest: today's positions — each line's quantity and what you paid — then the cash available in the account. Or import a broker's file, or enter each transaction by hand.",
+    "holdings_text_waiting": "After your first account. The quickest: today's positions — each line's quantity and what you paid — then the cash available in the account. Or import a broker's file, or enter each transaction by hand.",
     "holdings_opening": "Enter today's positions",
+    "holdings_cash": "Enter the available cash",
     "holdings_import": "Import a file",
     "holdings_by_hand": "By hand",
     "agent_text": "Do you use an AI agent? It can record your holdings for you, from a statement or a list. Optional, and it connects only with your yes.",

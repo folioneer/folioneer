@@ -50,6 +50,8 @@ const baseRow: HoldingRowViewModel = {
   fetchFailure: null,
 };
 
+const onDeposit = vi.fn();
+
 const renderInTable = (row: HoldingRowViewModel, readOnly = false) =>
   render(
     <table>
@@ -60,7 +62,7 @@ const renderInTable = (row: HoldingRowViewModel, readOnly = false) =>
           onBuy={vi.fn()}
           onSell={vi.fn()}
           onPriceHistory={vi.fn()}
-          onDeposit={vi.fn()}
+          onDeposit={onDeposit}
           onWithdraw={vi.fn()}
           readOnly={readOnly}
         />
@@ -397,6 +399,20 @@ describe("HoldingRow — where nothing is recorded", () => {
     expect(document.querySelector("#action-record-deposit-system-cash-eur")).toBeNull();
     expect(document.querySelector("#action-record-withdrawal-system-cash-eur")).toBeNull();
     expect(document.querySelector("#action-view-transactions-system-cash-eur")).toBeInTheDocument();
+  });
+
+  // #1671 (the validated mock) — with no cash yet, the row says where it is entered.
+  it.each([
+    ["offers it while the account has none", "0", false, true],
+    ["no longer offers it once there is cash", "500", false, false],
+    ["does not offer it where nothing is recorded", "0", true, false],
+  ])("entering the available cash: %s", (_case, heldQuantity, readOnly, offered) => {
+    renderInTable({ ...baseRow, assetId: "system-cash-eur", isCash: true, heldQuantity }, readOnly);
+    const action = document.querySelector("#action-enter-available-cash");
+    expect(action !== null).toBe(offered);
+    if (!action) return;
+    fireEvent.click(action);
+    expect(onDeposit).toHaveBeenCalledTimes(1);
   });
 
   it("does not open the Edit Asset modal on double-click in read-only mode", () => {
