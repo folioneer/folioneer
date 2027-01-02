@@ -1,10 +1,12 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
+import { quoting } from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import { FractionFigures } from "../shared/fraction/FractionFigures";
 import {
   fractionHeldMessage,
@@ -68,9 +70,20 @@ export function FractionModal({
 
   const summary = useMemo(() => {
     if (!preview) return null;
-    const sold = fractionSoldMessage(preview, target.assetName, accountCurrency, i18n.language);
     const held = fractionHeldMessage(preview, target.assetName);
-    return { sold: t(sold.key, sold.vars), held: t(held.key, held.vars) };
+    return {
+      sold: quoting((quantity) => {
+        const sold = fractionSoldMessage(
+          preview,
+          target.assetName,
+          accountCurrency,
+          i18n.language,
+          quantity,
+        );
+        return t(sold.key, sold.vars);
+      }),
+      held: t(held.key, held.vars),
+    };
   }, [preview, target.assetName, accountCurrency, i18n.language, t]);
 
   const footer = useMemo(
@@ -148,7 +161,9 @@ export function FractionModal({
             role="status"
             className="rounded-2xl bg-m3-surface-container-high px-4 py-3 text-sm text-m3-on-surface"
           >
-            <p>{summary.sold}</p>
+            <p>
+              <Quantity {...summary.sold} />
+            </p>
             <p className="text-m3-on-surface-variant">{summary.held}</p>
           </div>
         )}

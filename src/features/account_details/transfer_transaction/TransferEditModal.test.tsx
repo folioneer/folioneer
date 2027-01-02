@@ -116,7 +116,7 @@ describe("TransferEditModal (TRF-057)", () => {
     await waitFor(() => expect(screen.getByTestId("transfer-form")).toBeInTheDocument());
     expect(mockGetAccountDetails).toHaveBeenCalledWith("acc-exchange");
     expect(screen.getByTestId("transfer-form").textContent).toBe(
-      "acc-exchange:0.3:21052631578:EUR:acc-usd:acc-usd:1.080:0.2",
+      "acc-exchange:0.3:21052631578:EUR:acc-usd:acc-usd:1.08:0.2",
     );
   });
 
@@ -134,7 +134,7 @@ describe("TransferEditModal (TRF-057)", () => {
     render(<TransferEditModal {...props} />);
     await waitFor(() => expect(screen.getByTestId("cash-transfer-form")).toBeInTheDocument());
     expect(screen.getByTestId("cash-transfer-form").textContent).toBe(
-      "acc-exchange:3250:Exchange:EUR:acc-usd:trf-1:acc-usd:1000.000:1.080",
+      "acc-exchange:3250:Exchange:EUR:acc-usd:trf-1:acc-usd:1000:1.08",
     );
     expect(screen.queryByTestId("transfer-form")).toBeNull();
   });

@@ -1,5 +1,4 @@
 import type { Transaction } from "@/bindings";
-import { quantityToFieldDecimal } from "@/lib/microUnits";
 import { writeOffAveragePriceMicro } from "../shared/presenter";
 import type { WriteOffTarget } from "../shared/types";
 import { useWriteOffEdit } from "./useWriteOffEdit";
@@ -50,7 +49,7 @@ export function WriteOffEditModal({
       editMode={{
         transactionId: transaction.id,
         initialDate: transaction.date,
-        initialQuantity: quantityToFieldDecimal(transaction.quantity),
+        initialQuantity: transaction.quantity,
         initialReadQuantity: transaction.quantity,
         initialReason: transaction.write_off_reason ?? "Other",
         initialNote: transaction.note ?? "",

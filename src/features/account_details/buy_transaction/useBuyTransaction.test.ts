@@ -129,10 +129,10 @@ describe("useBuyTransaction", () => {
       data: { quantity: "2", average_price: 1_500_000_000 },
     });
     const { result, rerender } = renderHook(() => useBuyTransaction(BASE_PROPS));
-    await waitFor(() => expect(result.current.averageCostAsOfDate).toBe("1,500.000"));
+    await waitFor(() => expect(result.current.averageCostAsOfDate).toBe("1,500.00"));
     act(() => setDisplayLocale("de"));
     rerender();
-    expect(result.current.averageCostAsOfDate).toBe("1.500,000");
+    expect(result.current.averageCostAsOfDate).toBe("1.500,00");
   });
 
   // TDI-021 — average cost is hidden when nothing is held as of the date.
@@ -262,7 +262,7 @@ describe("useBuyTransaction", () => {
         entered: { mode: "Total", total: 210_000_000, exchange_rate: 1_000_000, fees: 10_000_000 },
       }),
     );
-    expect(result.current.unitPriceDisplay).toBe("100.000");
+    expect(result.current.unitPriceDisplay).toBe("100.00");
 
     await act(async () => {
       await result.current.handleSubmit(fakeSubmit);
@@ -336,7 +336,7 @@ describe("useBuyTransaction", () => {
     });
 
     expect(result.current.entryMode).toBe("total");
-    expect(result.current.totalAmountInput).toBe("210.000");
+    expect(result.current.totalAmountInput).toBe("210");
   });
 
   // TRX-060 — switching total → price seeds the unit-price field from the derived price
@@ -361,7 +361,7 @@ describe("useBuyTransaction", () => {
     });
 
     expect(result.current.entryMode).toBe("price");
-    expect(result.current.formData.unitPrice).toBe("100.000");
+    expect(result.current.formData.unitPrice).toBe("100");
   });
 
   // TRX-060 — no carry-over when the current values give nothing to carry

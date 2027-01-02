@@ -120,12 +120,12 @@ describe("useTransfer (TRF-051 to TRF-057)", () => {
     act(() => result.current.handleChange("date", "2024-06-15"));
     act(() => result.current.handleChange("toAccountId", "acc-usd"));
     await waitFor(() => expect(result.current.storedRate).toBe("stored"));
-    expect(result.current.formData.rate).toBe("1.080");
+    expect(result.current.formData.rate).toBe("1.08");
     expect(mockGetTransferRate).toHaveBeenLastCalledWith("acc-exchange", "acc-usd", "2024-06-15");
 
     mockGetTransferRate.mockResolvedValue({ status: "ok", data: 1_100_000 });
     act(() => result.current.handleChange("date", "2024-06-10"));
-    await waitFor(() => expect(result.current.formData.rate).toBe("1.100"));
+    await waitFor(() => expect(result.current.formData.rate).toBe("1.1"));
 
     act(() => result.current.handleChange("rate", "1.2"));
     const calls = mockGetTransferRate.mock.calls.length;

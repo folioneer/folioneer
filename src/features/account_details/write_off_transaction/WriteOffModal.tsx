@@ -1,13 +1,15 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
-import { formatQuantity, microToFormatted, microToFormattedPrice } from "@/lib/microUnits";
+import { decimalToQuantity } from "@/lib/microUnits";
+import { formatAmount, formatExactQuantity, formatPrice, quoting } from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import type { WriteOffTarget } from "../shared/types";
 import { useWriteOff, WRITE_OFF_REASONS, type WriteOffEditMode } from "./useWriteOff";
 
@@ -53,7 +55,7 @@ export function WriteOffModal({
     [t],
   );
 
-  const held = formatQuantity(heldQuantity);
+  const held = formatExactQuantity(heldQuantity);
   // WOF-053 — over the quantity held, refused under the field; WOF-055 — a refusal on the
   // quantity shows there too.
   const quantityError = overHolding
@@ -97,7 +99,7 @@ export function WriteOffModal({
           {t("write_off.holding_line", {
             quantity: held,
             reference: target.assetReference,
-            price: microToFormattedPrice(target.averagePriceMicro),
+            price: formatPrice(target.averagePriceMicro),
           })}
         </p>
 
@@ -130,11 +132,15 @@ export function WriteOffModal({
         {/* WOF-052 — the form's estimate at the average price shown */}
         {estimatedCostMicro !== null && refusal === null && (
           <p id="write-off-estimate" className="text-sm text-m3-on-surface-variant">
-            {t(formData.reason === "Lost" ? "write_off.estimate_lost" : "write_off.estimate", {
-              quantity: formData.quantity,
-              reference: target.assetReference,
-              cost: microToFormatted(estimatedCostMicro, 2),
-            })}
+            <Quantity
+              {...quoting((quantity) =>
+                t(formData.reason === "Lost" ? "write_off.estimate_lost" : "write_off.estimate", {
+                  quantity: quantity(decimalToQuantity(formData.quantity)),
+                  reference: target.assetReference,
+                  cost: formatAmount(estimatedCostMicro),
+                }),
+              )}
+            />
           </p>
         )}
 

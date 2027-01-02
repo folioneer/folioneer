@@ -181,7 +181,7 @@ describe("useDepositTransaction — edit mode (CSH-111)", () => {
       useDepositTransaction({ accountId: "account-1", editTransaction: editDeposit }),
     );
     expect(result.current.formData.date).toBe("2026-05-01");
-    expect(result.current.formData.amount).toBe("500.000");
+    expect(result.current.formData.amount).toBe("500");
     expect(result.current.formData.note).toBe("rent");
   });
 

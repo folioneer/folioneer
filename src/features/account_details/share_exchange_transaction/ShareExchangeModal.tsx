@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useAssetCreationRequest } from "@/lib/assetCreationRequest";
 import { logger } from "@/lib/logger";
-import { formatQuantity } from "@/lib/microUnits";
+import { formatExactQuantity } from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { CheckboxField } from "@/ui/components/field/CheckboxField";
@@ -12,9 +12,9 @@ import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { sortedByName } from "@/ui/format/choiceOptions";
 import { FractionFields } from "../shared/fraction/FractionFields";
-import { fractionSoldMessage } from "../shared/fractionMessages";
-import { shareExchangeSummary, shareExchangeValueHint } from "../shared/shareExchangeSummary";
+import { shareExchangeValueHint } from "../shared/shareExchangeSummary";
 import { ShareExchangeHolding } from "./ShareExchangeHolding";
+import { ShareExchangeSummary } from "./ShareExchangeSummary";
 import { useReceivableAssets } from "./useReceivableAssets";
 import {
   type ReceivableAsset,
@@ -110,7 +110,7 @@ export function ShareExchangeModal({
     [choices, t, i18n.language],
   );
 
-  const held = formatQuantity(heldQuantity);
+  const held = formatExactQuantity(heldQuantity);
   const givenError = overHolding
     ? t("transfer.error_over_holding", { held, reference: target.assetReference })
     : // FRA-024 — with a fraction, a quantity refused may be the fraction's: told below.
@@ -128,29 +128,6 @@ export function ShareExchangeModal({
           i18n.language,
         )
       : null;
-  const summary =
-    preview && refusal === null
-      ? [
-          ...shareExchangeSummary(
-            preview,
-            target.assetReference,
-            receivedReference,
-            target.accountCurrency,
-          ),
-          // FRA-025 — the Fraction recorded with it.
-          ...(preview.fraction
-            ? [
-                fractionSoldMessage(
-                  preview.fraction,
-                  receivedReference,
-                  target.accountCurrency,
-                  i18n.language,
-                ),
-              ]
-            : []),
-        ]
-      : [];
-
   const footer = (
     <div className="flex items-center justify-end gap-2">
       <Button
@@ -361,20 +338,13 @@ export function ShareExchangeModal({
           />
         )}
 
-        {summary.length > 0 && (
-          <div
-            id="share-exchange-summary"
-            className="flex flex-col gap-1 rounded-xl bg-m3-surface-container-high px-4 py-3 text-sm"
-          >
-            {summary.map((line, i) => (
-              <p
-                key={line.key}
-                className={i === 0 ? "text-m3-on-surface" : "text-m3-on-surface-variant"}
-              >
-                {t(line.key, line.vars)}
-              </p>
-            ))}
-          </div>
+        {preview && refusal === null && (
+          <ShareExchangeSummary
+            view={preview}
+            givenReference={target.assetReference}
+            receivedReference={receivedReference}
+            currency={target.accountCurrency}
+          />
         )}
 
         <TextareaField

@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import { SortIcon } from "@/ui/components/SortIcon";
 import { formatIsoDateNumeric, formatIsoDateTime } from "@/ui/format/date";
 import { movesNoMoney } from "../shared/deletedFigures";
@@ -133,7 +134,11 @@ export function TransactionTable({
                     {formatIsoDateNumeric(row.date, i18n.language)}
                   </td>
                   <td id={`txl-qty-${row.id}`} className="m3-td text-right tabular-nums">
-                    {spinOffGiven ? moneyDash : row.quantity}
+                    {spinOffGiven ? (
+                      moneyDash
+                    ) : (
+                      <Quantity shown={row.quantity} exact={row.exactQuantity} />
+                    )}
                   </td>
                   <td id={`txl-unit-price-${row.id}`} className="m3-td text-right tabular-nums">
                     {isQuantityOnly || spinOffGiven ? moneyDash : row.unitPrice}

@@ -6,7 +6,7 @@ import type {
   PerformancePeriod,
 } from "@/bindings";
 import { isCashAsset } from "@/lib/cashAsset";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount, formatPercent } from "@/lib/shownFigures";
 import { formatIsoDateNumeric, todayIso } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 
@@ -86,19 +86,19 @@ export function presentClosedAssetScopeOptions(
 
 /** PRF-020 — Formats a period-end Global Value (account-currency micros) for display. */
 export function formatEndValue(endValue: number): string {
-  return microToFormatted(endValue, 2);
+  return formatAmount(endValue);
 }
 
 /** PRF-036 / PRF-042 — Formats a metric gain (account-currency micros), or "—" when absent. */
 export function formatMetricGain(metric: PerformanceMetric | null): string {
   if (metric === null) return DASH;
-  return microToFormatted(metric.gain, 2);
+  return formatAmount(metric.gain);
 }
 
 /** PRF-036 / PRF-032 / PRF-042 — Formats a metric percentage (micro-percent), or "—" when absent. */
 export function formatMetricPct(metric: PerformanceMetric | null): string {
   if (metric === null || metric.pct === null) return DASH;
-  return `${microToFormatted(metric.pct, 2)}%`;
+  return `${formatPercent(metric.pct)}%`;
 }
 
 /**
@@ -131,7 +131,7 @@ export interface PnlCellViewModel {
 }
 
 function toPnlCell(amount: number): PnlCellViewModel {
-  return { formatted: microToFormatted(amount, 2), colorClass: pnlColorClass(amount) };
+  return { formatted: formatAmount(amount), colorClass: pnlColorClass(amount) };
 }
 
 /** Formatted + colourised view of a single performance metric cell. */
@@ -275,7 +275,7 @@ export function presentPeriodRow(
     atCost: period.at_cost,
     previousValueFormatted: formatEndValue(period.previous_value),
     externalFlow: toPnlCell(period.cash_flow + period.asset_flow),
-    dividendsFormatted: microToFormatted(period.dividends, 2),
+    dividendsFormatted: formatAmount(period.dividends),
     pnl: toPnlCell(period.pnl),
     periodOverPeriod: toMetricCell(period.period_over_period),
     yearToDate: isYearRow ? undefined : toMetricCell(period.year_to_date),

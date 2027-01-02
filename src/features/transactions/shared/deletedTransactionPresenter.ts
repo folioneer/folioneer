@@ -1,3 +1,4 @@
+import { quoting, type ShownText } from "@/lib/shownFigures";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { type TransactionRowViewModel, transactionTypeKey } from "./presenter";
 
@@ -17,7 +18,7 @@ function otherSide(row: TransactionRowViewModel): I18nMessage | null {
 /** What is said of a transaction about to be deleted, each line a list of parts. */
 export interface DeletedTransaction {
   name: (string | I18nMessage)[];
-  details: string[];
+  details: ShownText;
 }
 
 /**
@@ -35,10 +36,12 @@ export function deletedTransaction(
   const units = row.shareExchangeSpinOff && row.type === "ShareExchangeGiven" ? null : quantity;
   return {
     name: [{ key: transactionTypeKey(row) }, row.assetName, ...(other ? [other] : [])],
-    details: [
-      formattedDate,
-      ...(units ? [units] : []),
-      ...(amount ? [`${amount} ${currency ?? ""}`.trim()] : []),
-    ],
+    details: quoting((written) =>
+      [
+        formattedDate,
+        ...(units ? [written(units)] : []),
+        ...(amount ? [`${amount} ${currency ?? ""}`.trim()] : []),
+      ].join(" · "),
+    ),
   };
 }

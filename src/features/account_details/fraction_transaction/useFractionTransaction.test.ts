@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { formatQuantity } from "@/lib/microUnits";
+import { formatExactQuantity } from "@/lib/shownFigures";
 import { useFractionTransaction } from "./useFractionTransaction";
 
 const { mockOperations, mockPreview, mockRecord, mockShowSnackbar, mockSetLastDate } = vi.hoisted(
@@ -140,7 +140,7 @@ describe("useFractionTransaction", () => {
     await waitFor(() =>
       expect(result.current.error).toEqual({
         key: "error.Oversell",
-        vars: { available: formatQuantity("0.25", 6), requested: formatQuantity("0.5", 6) },
+        vars: { available: formatExactQuantity("0.25"), requested: formatExactQuantity("0.5") },
       }),
     );
     expect(result.current.isFormValid).toBe(false);

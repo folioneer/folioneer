@@ -8,13 +8,8 @@ import { useTransactions } from "@/features/transactions/useTransactions";
 import { getAutoRecordPrice } from "@/lib/autoRecordPriceStorage";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
-import {
-  formatQuantity,
-  isPositiveQuantity,
-  microToExactDecimal,
-  microToFieldDecimal,
-  microToFormatted,
-} from "@/lib/microUnits";
+import { isPositiveQuantity, microToExactDecimal } from "@/lib/microUnits";
+import { formatAmount, formatExactQuantity, formatPrice } from "@/lib/shownFigures";
 import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
@@ -93,15 +88,13 @@ export function useSellTransaction({
   // nothing is held as of that date (TDI-021).
   const { snapshot } = useHoldingSnapshotAsOf(accountId, assetId, formData.date);
   const averageCostAsOfDate =
-    snapshot && isPositiveQuantity(snapshot.quantity)
-      ? microToFormatted(snapshot.average_price)
-      : null;
+    snapshot && isPositiveQuantity(snapshot.quantity) ? formatPrice(snapshot.average_price) : null;
 
   // TDI-030/031 — the gain the typed sale would realize is the core's: the draft check
   // returns it, or none when it cannot be computed.
   const pnlMicro = preview?.realized_pnl ?? null;
   const potentialPnl =
-    pnlMicro === null ? null : { formatted: microToFormatted(pnlMicro), raw: pnlMicro };
+    pnlMicro === null ? null : { formatted: formatAmount(pnlMicro), raw: pnlMicro };
 
   const handleChange = useCallback(
     (field: keyof TransactionFormData, value: string) => {
@@ -137,10 +130,10 @@ export function useSellTransaction({
       if (mode === entryMode) return;
       if (mode === "total") {
         if (preview && preview.unit_price > 0) {
-          setTotalAmountInput(microToFieldDecimal(preview.total_amount));
+          setTotalAmountInput(microToExactDecimal(preview.total_amount));
         }
       } else if (preview && preview.unit_price > 0) {
-        setFormData((prev) => ({ ...prev, unitPrice: microToFieldDecimal(preview.unit_price) }));
+        setFormData((prev) => ({ ...prev, unitPrice: microToExactDecimal(preview.unit_price) }));
       }
       setEntryMode(mode);
     },
@@ -219,9 +212,9 @@ export function useSellTransaction({
   return {
     formData,
     /** Sell total proceeds in micro-units formatted for display (SEL-023, read-only). */
-    totalAmountDisplay: microToFormatted(preview?.total_amount ?? 0),
+    totalAmountDisplay: formatAmount(preview?.total_amount ?? 0),
     /** Maximum sellable quantity formatted for display (SEL-022). */
-    maxQuantityDisplay: formatQuantity(holdingQuantity, 6),
+    maxQuantityDisplay: formatExactQuantity(holdingQuantity),
     /** SEL-050 — how the money side is entered; resets with the modal (not persisted). */
     entryMode,
     setEntryMode: handleEntryModeChange,
@@ -235,7 +228,7 @@ export function useSellTransaction({
     /** TRX-067 — what to enter, for a field not typed in yet. */
     problemHint: problemDisplay.hint,
     /** SEL-050 — formatted derived unit price shown in total mode; "—" until the draft checks clean. */
-    unitPriceDisplay: preview ? microToFormatted(preview.unit_price) : "—",
+    unitPriceDisplay: preview ? formatPrice(preview.unit_price) : "—",
     /** TDI-020 — formatted account-currency average cost as of the date, or null when not held. */
     averageCostAsOfDate,
     /** TDI-030 — potential realized P&L of the typed sell (`{ formatted, raw }`), or null. */

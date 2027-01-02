@@ -1,5 +1,5 @@
 import type { AccountError, OpenHoldingError, TransactionDraftError } from "@/bindings";
-import { formatQuantity, microToFormatted } from "@/lib/microUnits";
+import { formatAmount, formatExactQuantity } from "@/lib/shownFigures";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
@@ -8,7 +8,7 @@ import type { I18nMessage } from "@/ui/format/i18n";
  * F27 — Maps any transaction-BC mutation error (buy / sell / correct / cancel /
  * deposit / withdrawal / open holding) to an i18n key + interpolation vars.
  * Pure function: no React, no useTranslation. Micros formatting is performed
- * here (via the project's `microToFormatted` data helper) so components do not
+ * here (via the project's `formatAmount` data helper) so components do not
  * need to know about the underlying numeric scale.
  *
  * Handles the codes reachable for these commands; `AccountError` is a BC-wide
@@ -20,7 +20,7 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
       return {
         key: "cash.insufficient_cash_inline",
         vars: {
-          balance: microToFormatted(err.current_balance_micros, 2),
+          balance: formatAmount(err.current_balance_micros),
           currency: err.currency,
         },
       };
@@ -30,8 +30,8 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
       return {
         key: "error.Oversell",
         vars: {
-          available: formatQuantity(err.available, 6),
-          requested: formatQuantity(err.requested, 6),
+          available: formatExactQuantity(err.available),
+          requested: formatExactQuantity(err.requested),
         },
       };
     case "ExchangeRateMissing":
@@ -158,7 +158,7 @@ export function takeOutRefusal(
       if (error.available === undefined) return null;
       return {
         key: "transaction.error_over_held_on",
-        vars: { held: formatQuantity(error.available), reference, date },
+        vars: { held: formatExactQuantity(error.available), reference, date },
       };
     case "ClosedPosition":
       return { key: "transaction.error_none_held_on", vars: { reference, date } };

@@ -1,5 +1,5 @@
 import type { OutdatedHoldingPrice } from "@/bindings";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { formatIsoDateMedium } from "@/ui/format/date";
 import { formatStalenessLabel, type StalenessLabel } from "@/ui/format/staleness";
 
@@ -28,7 +28,7 @@ export function toOutdatedPriceRow(
     assetId: price.asset_id,
     accountName: price.account_name,
     assetName: price.asset_name,
-    value: `${microToFormatted(price.value, 2)} ${price.currency}`,
+    value: `${formatAmount(price.value)} ${price.currency}`,
     priceDate: formatIsoDateMedium(price.price_date, language),
     age: formatStalenessLabel(price.price_date, new Date(`${today}T12:00:00`), {
       today: "mkt.staleness_today",

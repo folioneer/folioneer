@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { WriteOffModal } from "./WriteOffModal";
 
 const { mockUseWriteOff } = vi.hoisted(() => ({ mockUseWriteOff: vi.fn() }));
@@ -10,7 +11,11 @@ vi.mock("./useWriteOff", () => ({
 }));
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
+  useTranslation: () => ({
+    t: (key: string, vars?: { quantity?: string }) =>
+      key === "write_off.holding_line" ? `${vars?.quantity} held` : key,
+    i18n: { language: "en" },
+  }),
 }));
 
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
@@ -47,6 +52,10 @@ const renderModal = () =>
     />,
   );
 
+afterEach(() => {
+  setDisplayLocale("fr");
+});
+
 describe("WriteOffModal (WOF-051/052/053/055)", () => {
   beforeEach(() => mockUseWriteOff.mockReset());
 
@@ -65,6 +74,13 @@ describe("WriteOffModal (WOF-051/052/053/055)", () => {
     expect(document.querySelector("#write-off-estimate")?.textContent).toBe(
       "write_off.estimate_lost",
     );
+  });
+
+  it("num_s4 gives whole what a sale left", () => {
+    setDisplayLocale("en");
+    mockUseWriteOff.mockReturnValue(hookReturn({ heldQuantity: "0.00001234" }));
+    renderModal();
+    expect(document.querySelector("#write-off-holding")).toHaveTextContent("0.00001234 held");
   });
 
   // WOF-053 — over the quantity held: refused under the field, the action inactive.

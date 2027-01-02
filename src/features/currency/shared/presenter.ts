@@ -1,5 +1,5 @@
 import type { CurrencyError, CurrencyRateSource, RateHistoryBackfillError } from "@/bindings";
-import { decimalToNumber, microToFormatted, typedToDecimal } from "@/lib/microUnits";
+import { decimalToNumber, typedToDecimal } from "@/lib/microUnits";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { formatStalenessLabel, type StalenessLabel } from "@/ui/format/staleness";
 
@@ -65,17 +65,6 @@ export function currencyErrorField(error: CurrencyError): "date" | "rate" | null
     default:
       return null;
   }
-}
-
-/**
- * Formats an i64-micros rate (ADR-001) for display: 6 decimals below 1, 2 from 1 up,
- * in the application's language (`1_000_000` → `"1.00"`, `920_000` → `"0.920000"`).
- */
-export function formatRateMicros(rateMicros: number): string {
-  // Sub-unit rates (e.g. 0.92) keep full micro precision so small differences
-  // stay visible; rates ≥ 1 collapse to a 2-decimal display.
-  // NUM-013 — written in the application's language: its decimal mark and thousands grouping.
-  return microToFormatted(rateMicros, Math.abs(rateMicros) < 1_000_000 ? 6 : 2);
 }
 
 /**

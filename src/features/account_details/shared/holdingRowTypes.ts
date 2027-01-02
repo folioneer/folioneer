@@ -8,6 +8,8 @@ export interface HoldingRowViewModel {
   /** ISO 4217 currency code of the asset (MKT-023). */
   assetCurrency: string;
   quantity: string;
+  /** NUM-014 — the whole quantity when `quantity` is cut. */
+  exactQuantity: string | null;
   /** Holding quantity as decimal text — used to pass to SellTransactionModal (SEL-010). */
   heldQuantity: string;
   averagePrice: string;

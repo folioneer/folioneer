@@ -137,8 +137,8 @@ No E2E screenshot yet: the performance of the whole portfolio, or of a chosen ac
 
 ## account-import-journal
 
-- Mocks: #504 `504/` (the journal).
-- Rules: IMP-054.
+- Mocks: #1681 `1681/` (the decimals of its figures, as on every screen), #504 `504/` (the journal).
+- Rules: IMP-054, NUM-014.
 
 ## free-shares-transactions
 

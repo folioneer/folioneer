@@ -183,7 +183,7 @@ describe("free_shares", () => {
     const txId = (freeSharesRowId as string).replace("txl-row-", "");
     assert.strictEqual(
       await (await $(`#txl-qty-${txId}`)).getText(),
-      "5.000",
+      "5",
       "FSD-050 — quantity cell shows the distributed shares",
     );
     assert.strictEqual(

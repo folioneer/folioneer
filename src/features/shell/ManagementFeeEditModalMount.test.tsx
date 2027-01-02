@@ -80,8 +80,8 @@ describe("ManagementFeeEditModalMount (FEE-063)", () => {
 
     expect(mockGetTransactions).toHaveBeenCalledWith("acc-1", "asset-equity-1");
     const modal = await screen.findByTestId("management-fee-edit-modal");
-    // 1_000_000 micros prefills as "1.000"; asset name resolved from the store.
-    expect(modal).toHaveTextContent("tx-fee-1:1.000:Apple Inc");
+    // 1_000_000 micros prefills as "1"; asset name resolved from the store.
+    expect(modal).toHaveTextContent("tx-fee-1:1:Apple Inc");
   });
 
   // DEBT-073 — a figure recorded with more than three decimals fills the form as it is.

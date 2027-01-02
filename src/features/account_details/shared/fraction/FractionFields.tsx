@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
+import type { ShownText } from "@/lib/shownFigures";
 import { CheckboxField } from "@/ui/components/field/CheckboxField";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import { FractionFigures } from "./FractionFigures";
 import type { FractionFormData } from "./useFractionPart";
 
@@ -13,7 +15,7 @@ interface FractionFieldsProps {
   data: FractionFormData;
   onChange: <K extends keyof FractionFormData>(field: K, value: FractionFormData[K]) => void;
   /** The core's summary of the Fraction, once previewed (FRA-025). */
-  summary?: string[];
+  summary?: ShownText[];
 }
 
 /** FRA-024 — "A fraction was sold for cash": the fraction, its cash and the day it was paid. */
@@ -63,8 +65,8 @@ export function FractionFields({
           className="rounded-2xl bg-m3-surface-container-high px-4 py-3 text-sm text-m3-on-surface"
         >
           {summary.map((line, index) => (
-            <p key={line} className={index > 0 ? "text-m3-on-surface-variant" : undefined}>
-              {line}
+            <p key={line.exact} className={index > 0 ? "text-m3-on-surface-variant" : undefined}>
+              <Quantity {...line} />
             </p>
           ))}
         </div>

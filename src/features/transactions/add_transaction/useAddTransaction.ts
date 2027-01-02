@@ -4,7 +4,8 @@ import { getAutoRecordPrice } from "@/lib/autoRecordPriceStorage";
 import { useMissingDeposit } from "@/lib/depositRequest";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
-import { microToExactDecimal, microToFormatted } from "@/lib/microUnits";
+import { microToExactDecimal } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { useAppStore } from "@/lib/store";
 import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
@@ -182,7 +183,7 @@ export function useAddTransaction({
     formData,
     showExchangeRate,
     /** Total amount in micro-units formatted for display (read-only, derived). */
-    totalAmountDisplay: microToFormatted(check.preview?.total_amount ?? 0),
+    totalAmountDisplay: formatAmount(check.preview?.total_amount ?? 0),
     error: error ?? problemDisplay.alert,
     /** CSH-081A — opens the deposit a purchase lacks; null without such a refusal. */
     askDeposit,

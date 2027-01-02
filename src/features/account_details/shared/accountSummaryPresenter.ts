@@ -1,6 +1,7 @@
 import type { AccountDetailsResponse, AgentRecording } from "@/bindings";
 import { isCashAsset } from "@/lib/cashAsset";
-import { isPositiveQuantity, microToFormatted } from "@/lib/microUnits";
+import { isPositiveQuantity } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 
 /** What the account page's header and its empty states show of the account (ACD-034, CSH-094). */
 export interface AccountSummaryViewModel {
@@ -37,7 +38,7 @@ export function toAccountSummary(response: AccountDetailsResponse): AccountSumma
     isEmpty: nonCashActive.length === 0 && response.closed_holdings.length === 0,
     isAllClosed: nonCashActive.length === 0 && response.closed_holdings.length > 0,
     hasClosedHoldings: response.closed_holdings.length > 0,
-    totalGlobalValue: microToFormatted(response.total_global_value, 2),
+    totalGlobalValue: formatAmount(response.total_global_value),
     hasCashHolding,
     outdatedPriceCount: response.outdated_price_count,
     createdBy: response.created_by,

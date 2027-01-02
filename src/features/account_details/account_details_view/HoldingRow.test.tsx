@@ -23,6 +23,7 @@ const baseRow: HoldingRowViewModel = {
   assetReference: "AAPL",
   assetCurrency: "USD",
   quantity: "2.000000",
+  exactQuantity: null,
   heldQuantity: "2",
   averagePrice: "100.00",
   averagePriceMicro: 100_000_000,
@@ -71,6 +72,12 @@ const renderInTable = (row: HoldingRowViewModel, readOnly = false) =>
   );
 
 describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
+  // NUM-014
+  it("gives the exact quantity of a holding shown cut on hover", () => {
+    renderInTable({ ...baseRow, quantity: "0.0123…", exactQuantity: "0.01234567" });
+    expect(screen.getByTitle("0.01234567")).toHaveTextContent("0.0123…");
+  });
+
   beforeEach(() => {
     useAppStore.setState({ assets: [], accounts: [] });
     navigateMock.mockClear();

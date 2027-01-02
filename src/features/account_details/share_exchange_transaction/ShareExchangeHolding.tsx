@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatQuantity, microToFormattedPrice } from "@/lib/microUnits";
+import { formatExactQuantity, formatPrice } from "@/lib/shownFigures";
 import type { ShareExchangeTarget } from "./useShareExchange";
 
 interface ShareExchangeHoldingProps {
@@ -15,7 +15,7 @@ interface ShareExchangeHoldingProps {
 export function ShareExchangeHolding({ target, heldQuantity }: ShareExchangeHoldingProps) {
   const { t } = useTranslation();
   const held = {
-    quantity: formatQuantity(heldQuantity),
+    quantity: formatExactQuantity(heldQuantity),
     reference: target.assetReference,
     account: target.accountName,
   };
@@ -27,7 +27,7 @@ export function ShareExchangeHolding({ target, heldQuantity }: ShareExchangeHold
         ? t("share_exchange.holding_without_price", held)
         : t("transfer.holding_line", {
             ...held,
-            price: microToFormattedPrice(target.averagePriceMicro),
+            price: formatPrice(target.averagePriceMicro),
           })}
     </p>
   );

@@ -1,6 +1,7 @@
 import { configure, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, AccountSummary, PortfolioTotal } from "@/bindings";
+import { setDisplayLocale } from "@/lib/displayLocale";
 import { useAppStore } from "@/lib/store";
 import { formatAccountRowTotalUnrealizedPnl } from "../shared/presenter";
 import { AccountTable } from "./AccountTable";
@@ -57,15 +58,6 @@ vi.mock("@/ui/components/modal/Dialog", async () => {
   return { ...actual, ConfirmationDialog: () => null };
 });
 
-// Force English number formatting so the assertion matches across locales.
-vi.mock("@/lib/microUnits", () => ({
-  microToFormatted: (micros: number, decimals = 3) =>
-    (micros / 1_000_000).toLocaleString("en-US", {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    }),
-}));
-
 vi.mock("../useWrapperLists", () => ({
   useWrapperLists: () => ({
     portfolio_country: "FR",
@@ -106,6 +98,14 @@ const makeSummary = (overrides: Partial<AccountSummary> = {}): AccountSummary =>
   outdated_price_count: 0,
   created_by: null,
   ...overrides,
+});
+
+// The amounts below are written in English.
+beforeAll(() => {
+  setDisplayLocale("en");
+});
+afterAll(() => {
+  setDisplayLocale("fr");
 });
 
 describe("AccountTable — Global Value column (ACC-021)", () => {
@@ -247,11 +247,11 @@ describe("AccountTable — Unrealized P&L column (ACC-023)", () => {
   });
 
   it("renders formatted P&L value for an account with total_unrealized_pnl set", () => {
-    // 1_250_000 micros = 1.25 in account currency (via mocked microToFormatted → en-US)
+    // 1_250_000 micros = 1.25 in account currency
     mockSummaries.mockReturnValue([makeSummary({ id: "a", total_unrealized_pnl: 1_250_000 })]);
     render(<AccountTable showArchived={false} onAccountClick={vi.fn()} onHoldingOpen={vi.fn()} />);
-    // The presenter formats 1_250_000 micros to "1.25"; the mocked microToFormatted
-    // (en-US, 2 decimals) produces "1.25".
+    // The presenter formats 1_250_000 micros to "1.25"; the mocked formatAmount
+    // (2 decimals) produces "1.25".
     expect(screen.getByTestId("account-unrealized-pnl-a")).toHaveTextContent("1.25");
   });
 

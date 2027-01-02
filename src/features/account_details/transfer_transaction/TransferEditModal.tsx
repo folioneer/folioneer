@@ -1,6 +1,6 @@
 import { destinationsOfTransfer } from "@/lib/accountChoices";
 import { isCashAsset } from "@/lib/cashAsset";
-import { microToFieldDecimal, quantityToFieldDecimal } from "@/lib/microUnits";
+import { microToExactDecimal } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
 import { CashTransferModal } from "../cash_transfer_transaction/CashTransferModal";
 import { transferAveragePriceMicro } from "../shared/presenter";
@@ -55,8 +55,8 @@ export function TransferEditModal({
           transferId: transfer.transfer_id,
           toAccountId: transfer.to_account_id,
           initialDate: transfer.date,
-          initialAmount: quantityToFieldDecimal(transfer.quantity_sent),
-          initialRate: microToFieldDecimal(transfer.exchange_rate),
+          initialAmount: transfer.quantity_sent,
+          initialRate: microToExactDecimal(transfer.exchange_rate),
           initialNote: transfer.note ?? "",
         }}
       />
@@ -85,9 +85,9 @@ export function TransferEditModal({
         transferId: transfer.transfer_id,
         toAccountId: transfer.to_account_id,
         initialDate: transfer.date,
-        initialSent: quantityToFieldDecimal(transfer.quantity_sent),
-        initialReceived: quantityToFieldDecimal(transfer.quantity_received),
-        initialRate: microToFieldDecimal(transfer.exchange_rate),
+        initialSent: transfer.quantity_sent,
+        initialReceived: transfer.quantity_received,
+        initialRate: microToExactDecimal(transfer.exchange_rate),
         initialSentQuantity: transfer.quantity_sent,
         initialNote: transfer.note ?? "",
       }}

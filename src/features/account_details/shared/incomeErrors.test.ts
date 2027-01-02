@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { dividendDraftMessage, dividendErrorToI18n, interestErrorToI18n } from "./incomeErrors";
 
 // ---------------------------------------------------------------------------
@@ -147,7 +147,7 @@ describe.each([
       toMessage({ code: "InsufficientCash", current_balance_micros: 10_000_000, currency: "EUR" }),
     ).toEqual({
       key: "cash.insufficient_cash_inline",
-      vars: { balance: microToFormatted(10_000_000, 2), currency: "EUR" },
+      vars: { balance: formatAmount(10_000_000), currency: "EUR" },
     });
   });
 });

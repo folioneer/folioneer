@@ -50,6 +50,7 @@ const rowVm = (over: Partial<TransactionRowViewModel> = {}): TransactionRowViewM
   transferAccount: null,
   date: "2024-06-14",
   quantity: "10.000",
+  exactQuantity: null,
   unitPrice: "100.000",
   exchangeRate: "1.000",
   fees: "0.000",

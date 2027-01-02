@@ -1,5 +1,5 @@
 import type { AccountError, HoldingDetail, HoldingLot } from "@/bindings";
-import { formatQuantity, microToFormatted } from "@/lib/microUnits";
+import { exactWhenCut, formatAmount, formatQuantity } from "@/lib/shownFigures";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 import type { HoldingLotsTarget } from "../shared/types";
@@ -11,6 +11,9 @@ export interface LotRow {
   quantity: string;
   cost: string;
   remaining: string;
+  /** NUM-014 — the whole of a quantity shown cut. */
+  exactQuantity: string | null;
+  exactRemaining: string | null;
   /** Taken whole: shown dimmed. */
   spent: boolean;
   /** Free shares or interest: named beside its date. */
@@ -23,8 +26,10 @@ export function toLotRows(lots: HoldingLot[], locale: string): LotRow[] {
     key: `${lot.acquired_on}-${index}`,
     acquiredOn: formatIsoDateNumeric(lot.acquired_on, locale),
     quantity: formatQuantity(lot.quantity),
-    cost: microToFormatted(lot.cost, 2),
+    cost: formatAmount(lot.cost),
     remaining: formatQuantity(lot.remaining),
+    exactQuantity: exactWhenCut(lot.quantity),
+    exactRemaining: exactWhenCut(lot.remaining),
     spent: Number(lot.remaining) === 0,
     free: lot.free,
   }));
@@ -36,7 +41,8 @@ export function toLotsTarget(holding: HoldingDetail, currency: string): HoldingL
     assetId: holding.asset_id,
     assetName: holding.asset_name,
     quantity: formatQuantity(holding.quantity),
-    costBasis: microToFormatted(holding.cost_basis, 2),
+    exactQuantity: exactWhenCut(holding.quantity),
+    costBasis: formatAmount(holding.cost_basis),
     currency,
   };
 }

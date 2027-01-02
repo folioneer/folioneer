@@ -121,7 +121,7 @@ describe("useFeeSchedule (FEE-030/060/061/062)", () => {
     const { result } = renderHook(() => useFeeSchedule(BASE_PROPS));
     await act(async () => {});
     expect(result.current.isExisting).toBe(true);
-    expect(result.current.formData.ratePercent).toBe("1.500"); // microToDecimal(1_500_000, 3)
+    expect(result.current.formData.ratePercent).toBe("1.5"); // microToDecimal(1_500_000, 3)
     expect(result.current.formData.frequency).toBe("Monthly");
     expect(result.current.formData.startDate).toBe("2025-01-01");
     expect(result.current.formData.endDate).toBe("");

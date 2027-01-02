@@ -157,6 +157,9 @@ describe("previewPresenter", () => {
   it("writes money in the account's currency, or plainly before it is known", () => {
     expect(moneyOf(2_000_000_000, "EUR", "en")).toBe("€2,000.00");
     expect(moneyOf(2_000_000_000, "", "en")).toBe("2,000.00");
+    // NUM-014 — two decimals, whatever the currency has.
+    expect(moneyOf(1_234_567_000, "JPY", "en")).toBe("¥1,234.57");
+    expect(moneyOf(1_234_567, "", "en")).toBe("1.23");
   });
 
   // A file's currency is free text: one that is no code is written as the file gives it.
@@ -253,8 +256,11 @@ describe("previewPresenter", () => {
     expect(
       rowReasonToI18n({
         code: "ManualEntry",
-        refusal: { code: "Oversell", available: "10", requested: "15" },
+        refusal: { code: "Oversell", available: "0.01234567", requested: "15" },
       }),
-    ).toEqual({ key: "account_import.reason_over_held", vars: { held: "10" } });
+    ).toEqual({
+      key: "account_import.reason_over_held",
+      vars: { held: expect.stringMatching(/^0[.,]01234567$/) },
+    });
   });
 });

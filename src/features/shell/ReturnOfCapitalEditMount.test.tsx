@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { decimalToDisplayed, microToFormatted } from "@/lib/microUnits";
+import { decimalToDisplayed } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { useAppStore } from "@/lib/store";
 import { ReturnOfCapitalEditMount } from "./ReturnOfCapitalEditMount";
 
@@ -96,11 +97,11 @@ describe("ReturnOfCapitalEditMount (ROC-030)", () => {
       "return_of_capital.edit_locked_note:Brokerage account:EUR",
     );
     expect(screen.getByLabelText("return_of_capital.form_amount_label (USD)")).toHaveValue(
-      decimalToDisplayed("45.000"),
+      decimalToDisplayed("45"),
     );
-    expect(field("exchange-rate")).toHaveValue(decimalToDisplayed("0.920"));
+    expect(field("exchange-rate")).toHaveValue(decimalToDisplayed("0.92"));
     // TRX-062, TRX-063 — the total is the core's, and saving waits for its answer.
-    await waitFor(() => expect(field("total")).toHaveValue(`${microToFormatted(41_400_000)} EUR`));
+    await waitFor(() => expect(field("total")).toHaveValue(`${formatAmount(41_400_000)} EUR`));
     expect(field("save")).toBeEnabled();
   });
 

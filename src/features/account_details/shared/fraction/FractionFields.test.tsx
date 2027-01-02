@@ -31,12 +31,17 @@ describe("FractionFields (FRA-024)", () => {
         accountCurrency="EUR"
         data={{ ...data, sold: true }}
         onChange={onChange}
-        summary={["recorded", "sold"]}
+        summary={[
+          { shown: "recorded 0.3333…", exact: "recorded 0.33333333" },
+          { shown: "sold", exact: "sold" },
+        ]}
       />,
     );
     expect(container.querySelector("#x-fraction-quantity")).not.toBeNull();
     expect(container.querySelector("#x-fraction-cash")).not.toBeNull();
     expect(container.querySelector("#x-fraction-paid-on")).not.toBeNull();
-    expect(container.querySelector("#x-fraction-summary")?.textContent).toBe("recordedsold");
+    // NUM-014 — a quantity cut is read whole on hover.
+    expect(screen.getByTitle("recorded 0.33333333")).toHaveTextContent("recorded 0.3333…");
+    expect(screen.getByText("sold")).toBeInTheDocument();
   });
 });

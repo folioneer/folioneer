@@ -9,11 +9,11 @@ import { displayLocale } from "./displayLocale";
  * of quantities go through the helpers below, never through a number.
  * Decimal ↔ micro conversion occurs ONLY at the UI boundary:
  *   - User input:  decimal string → number (micro-units) via decimalToMicro
- *   - A form field: number (micro-units) → decimal string via microToFieldDecimal
- *
+ *   - A form field: number (micro-units) → decimal string via microToExactDecimal
+ * How a figure that is only shown is written: `shownFigures.ts`.
  */
 
-const MICRO = 1_000_000;
+export const MICRO = 1_000_000;
 
 /**
  * Converts a decimal string, written with a dot, to an integer micro-unit value.
@@ -38,21 +38,12 @@ export function decimalToMicro(value: string): number {
 /**
  * Converts a micro-unit value to the decimal string that reads back to the same value:
  * every decimal it carries, none it does not (921_400 → "0.9214", 18_600_000 → "18.6").
- * Use for a figure that is sent; a form's field is filled with `microToFieldDecimal`.
+ * Use for a figure that is sent, and to fill a form's field: saving it untouched changes
+ * nothing (TRX-024).
  */
 export function microToExactDecimal(micros: number): string {
   const text = (micros / MICRO).toFixed(6);
   return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text;
-}
-
-/**
- * As `microToExactDecimal`, with at least three decimals, the look of a figure in a form
- * (100_000_000 → "100.000", 921_400 → "0.9214", 123_456 → "0.123456"). Use to fill a form
- * field from a recorded or computed figure: saving it untouched changes nothing (TRX-024).
- */
-export function microToFieldDecimal(micros: number): string {
-  const [whole, decimals = ""] = microToExactDecimal(micros).split(".");
-  return `${whole}.${decimals.padEnd(3, "0")}`;
 }
 
 /** The languages that write a decimal comma (NUM-001). */
@@ -109,74 +100,6 @@ export function decimalToDisplayed(decimal: string): string {
 export function decimalToNumber(decimal: string): number {
   const trimmed = decimal.trim();
   return trimmed === "" ? Number.NaN : Number(trimmed);
-}
-
-/**
- * Converts an integer micro-unit value to a locale-aware display string.
- * Use for read-only display in tables and labels — never for editable inputs.
- * Locale follows i18n.language (set at startup via setDisplayLocale).
- * e.g. 1_500_000 → "1,500" (fr) or "1.500" (en) with 3 decimal places
- */
-export function microToFormatted(micros: number, decimals = 3): string {
-  return new Intl.NumberFormat(displayLocale(), {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(micros / MICRO);
-}
-
-/**
- * An amount as a locale-aware display string, with every decimal it carries and at least two.
- * e.g. 45_000_000 → "45.00", 50_125_000 → "50.125"
- */
-export function microToFormattedAmount(micros: number): string {
-  return new Intl.NumberFormat(displayLocale(), {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 6,
-  }).format(micros / MICRO);
-}
-
-/**
- * Locale-aware trimmed multiplier for a micro-scaled factor (SPL-060):
- * 20_000_000 → "20", 1_500_000 → "1.5" (en) / "1,5" (fr), 100_000 → "0.1".
- */
-export function microToFormattedFactor(factorMicros: number): string {
-  return new Intl.NumberFormat(displayLocale(), {
-    maximumFractionDigits: 6,
-  }).format(factorMicros / MICRO);
-}
-
-/**
- * Locale-aware trimmed rate for a micro-percent figure read beside a field: cut at four
- * decimals, never rounded up, with all six below a ten-thousandth of a percent so that no
- * rate reads as zero.
- * e.g. 62_500 → "0.0625" (en) / "0,0625" (fr), 66_666 → "0.0666", 83 → "0.000083".
- */
-export function microToFormattedRate(rateMicros: number): string {
-  const shown = Math.abs(rateMicros) < 100 ? rateMicros : Math.trunc(rateMicros / 100) * 100;
-  return new Intl.NumberFormat(displayLocale(), { maximumFractionDigits: 6 }).format(shown / MICRO);
-}
-
-/**
- * Converts a price in micro-units to a locale-aware display string with adaptive
- * precision: 3 decimal places when the absolute value is below 10, 2 otherwise.
- * e.g. 7_500_000 → "7.500", 150_000_000 → "150.00"
- */
-export function microToFormattedPrice(micros: number): string {
-  const decimals = Math.abs(micros) < 10 * MICRO ? 3 : 2;
-  return microToFormatted(micros, decimals);
-}
-
-/**
- * Converts a quantity in micro-units to a locale-aware display string, trimming
- * trailing zero decimals: a whole number shows no fraction, otherwise up to 6
- * fractional digits are kept.
- * e.g. 2_000_000 → "2", 1_500_000 → "1.5", 1_250_000 → "1.25"
- */
-export function microToFormattedQuantity(micros: number): string {
-  return new Intl.NumberFormat(displayLocale(), {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 6,
-  }).format(micros / MICRO);
 }
 
 /** TRX-024B — the decimals a quantity of a non-cash asset carries. */
@@ -261,24 +184,4 @@ export function microPerUnit(totalMicros: number, quantity: string): number {
   const steps = quantitySteps(quantity);
   if (steps <= 0n) return 0;
   return Number((BigInt(totalMicros) * 10n ** BigInt(QUANTITY_DECIMALS)) / steps);
-}
-
-/**
- * TRX-024B — a quantity in a form field: every decimal it carries and at least three, as
- * `microToFieldDecimal` writes a figure (100 → "100.000", 0.00000001 → "0.00000001").
- */
-export function quantityToFieldDecimal(quantity: string): string {
-  const [whole = "0", decimals = ""] = quantity.split(".");
-  return `${whole}.${decimals.padEnd(3, "0")}`;
-}
-
-/**
- * TRX-024I — a quantity to read, in the display language: trimmed, up to eight decimals by
- * default ("2" → "2", "1.5" → "1.5"), or with at least `minimumDecimals` in a journal row.
- */
-export function formatQuantity(quantity: string, minimumDecimals = 0): string {
-  return new Intl.NumberFormat(displayLocale(), {
-    minimumFractionDigits: minimumDecimals,
-    maximumFractionDigits: QUANTITY_DECIMALS,
-  }).format(quantity as Intl.StringNumericLiteral);
 }

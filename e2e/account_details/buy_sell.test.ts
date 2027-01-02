@@ -123,10 +123,16 @@ describe("buy_sell", () => {
 
     const holdingQty = await $(`#holding-quantity-${astId}`);
     await holdingQty.waitForExist({ timeout: 8000 });
-    await browser.waitUntil(async () => (await holdingQty.getText()) === "1.00000001", {
-      timeout: 8000,
-      timeoutMsg: "The holding must read 1.00000001 after buying a satoshi (TRX-024B)",
-    });
+    const exact = await holdingQty.$("[title]");
+    await browser.waitUntil(
+      async () =>
+        (await exact.isExisting()) && (await exact.getAttribute("title")) === "1.00000001",
+      {
+        timeout: 8000,
+        timeoutMsg:
+          "The holding's exact quantity must read 1.00000001 after buying a satoshi (TRX-024B)",
+      },
+    );
   });
 
   // -------------------------------------------------------------------------

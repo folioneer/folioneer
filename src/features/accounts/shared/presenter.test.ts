@@ -125,7 +125,7 @@ describe("fetchPriceErrorToI18n", () => {
 
 // ACC-023 — formatAccountRowTotalUnrealizedPnl: account-currency micros → formatted string
 // or "—" when null. Mirrors the HoldingRowViewModel.unrealizedPnl pattern from
-// account_details/shared/presenter.ts (microToFormatted with 2 decimals).
+// account_details/shared/presenter.ts (formatAmount with 2 decimals).
 describe("formatAccountRowTotalUnrealizedPnl", () => {
   it("returns '—' when total_unrealized_pnl is null", () => {
     expect(formatAccountRowTotalUnrealizedPnl(null)).toBe("—");

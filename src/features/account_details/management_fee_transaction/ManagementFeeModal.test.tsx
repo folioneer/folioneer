@@ -102,8 +102,8 @@ describe("ManagementFeeModal (FEE-020/021/022)", () => {
           note: "",
         },
         preview: {
-          held_quantity: 25_000_000,
-          removed_quantity: 500_000,
+          held_quantity: "25",
+          removed_quantity: "0.5",
           percent_micros: 2_000_000,
         },
       }),

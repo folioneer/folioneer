@@ -1,10 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { CurrencyError, CurrencyRateSource } from "@/bindings";
-import { setDisplayLocale } from "@/lib/displayLocale";
 import {
   currencyErrorField,
   currencyErrorToI18n,
-  formatRateMicros,
   formatRateSource,
   formatRateStaleness,
   validateRateForm,
@@ -70,50 +68,6 @@ describe("currencyErrorToI18n", () => {
   it("maps DatabaseError to its flat i18n key", () => {
     const error: CurrencyError = { code: "DatabaseError" };
     expect(currencyErrorToI18n(error)).toEqual({ key: "error.currency.DatabaseError" });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// formatRateMicros — rate micros → human-readable decimal string
-// ---------------------------------------------------------------------------
-
-describe("formatRateMicros", () => {
-  // The cases below are written with a dot: the display language is English.
-  beforeEach(() => setDisplayLocale("en"));
-  afterEach(() => setDisplayLocale("fr"));
-
-  // NUM-011 — in French a rate is written with a comma.
-  it("writes a comma in French", () => {
-    setDisplayLocale("fr");
-    expect(formatRateMicros(920_000)).toBe("0,920000");
-    expect(formatRateMicros(160_000_000)).toBe("160,00");
-  });
-
-  // 1 000 000 micros = 1.000000 → "1.00" (2 decimal minimum)
-  it("formats 1_000_000 micros as 1.00", () => {
-    expect(formatRateMicros(1_000_000)).toBe("1.00");
-  });
-
-  // 920 000 micros = 0.92 EUR per 1 USD
-  it("formats 920_000 micros as 0.920000 (6 decimal places)", () => {
-    expect(formatRateMicros(920_000)).toBe("0.920000");
-  });
-
-  // Exact 2-decimal value
-  it("formats 1_250_000 micros as 1.25", () => {
-    expect(formatRateMicros(1_250_000)).toBe("1.25");
-  });
-
-  // Large rate (e.g. USD/JPY ~160): 160_000_000 micros
-  it("formats 160_000_000 micros as 160.00", () => {
-    expect(formatRateMicros(160_000_000)).toBe("160.00");
-  });
-
-  // NUM-013 (#812) — a rate's thousands are grouped with the language's mark.
-  it("groups the thousands of a large rate", () => {
-    expect(formatRateMicros(25_000_000_000)).toBe("25,000.00");
-    setDisplayLocale("fr");
-    expect(formatRateMicros(25_000_000_000)).toBe("25\u202f000,00");
   });
 });
 

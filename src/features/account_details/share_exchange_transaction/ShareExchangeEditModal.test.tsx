@@ -96,7 +96,7 @@ describe("ShareExchangeEditModal (SHX-030)", () => {
     await waitFor(() => expect(screen.getByTestId("share-exchange-form")).toBeInTheDocument());
     expect(mockGetAccountDetails).toHaveBeenCalledWith("acc-1");
     expect(screen.getByTestId("share-exchange-form").textContent).toBe(
-      "acc-1:0:45200000:EUR:asset-bet:120.000:240.000:",
+      "acc-1:0:45200000:EUR:asset-bet:120:240:",
     );
   });
 

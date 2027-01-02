@@ -6,7 +6,7 @@ import { SplitModal } from "@/features/account_details/split_transaction/SplitMo
 import { transactionGateway } from "@/features/transactions/gateway";
 import { transactionLoadErrorToI18n } from "@/features/transactions/shared/transactionErrors";
 import { logger } from "@/lib/logger";
-import { microToFieldDecimal, quantityToFieldDecimal } from "@/lib/microUnits";
+import { microToExactDecimal } from "@/lib/microUnits";
 import { patchModalSearch } from "@/lib/modalSearch";
 import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
@@ -110,8 +110,8 @@ export function SplitEditModalMount() {
         // back as the decimal multiplier the edit field expects.
         initialFactor:
           transaction.split_factor === null
-            ? quantityToFieldDecimal(transaction.quantity)
-            : microToFieldDecimal(transaction.split_factor),
+            ? transaction.quantity
+            : microToExactDecimal(transaction.split_factor),
         initialNote: transaction.note ?? "",
       }}
     />

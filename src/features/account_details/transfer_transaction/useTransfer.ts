@@ -8,7 +8,7 @@ import {
   decimalToMicro,
   decimalToQuantity,
   isPositiveQuantity,
-  microToFieldDecimal,
+  microToExactDecimal,
   quantityCost,
   subtractQuantities,
 } from "@/lib/microUnits";
@@ -124,7 +124,7 @@ export function useTransfer({
       }
       const rate = result.data;
       setStoredRate(rate === null ? "none" : "stored");
-      setFormData((prev) => ({ ...prev, rate: rate === null ? "" : microToFieldDecimal(rate) }));
+      setFormData((prev) => ({ ...prev, rate: rate === null ? "" : microToExactDecimal(rate) }));
     })();
     return () => {
       cancelled = true;

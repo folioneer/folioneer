@@ -1,5 +1,5 @@
 import type { AccountError, ShareExchangeError, TransferError, WriteOffError } from "@/bindings";
-import { formatQuantity } from "@/lib/microUnits";
+import { formatExactQuantity } from "@/lib/shownFigures";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
@@ -178,7 +178,7 @@ export function takeOutRefusal(
       if (error.available === undefined) return null;
       return {
         key: "transaction.error_over_held_on",
-        vars: { held: formatQuantity(error.available), reference, date },
+        vars: { held: formatExactQuantity(error.available), reference, date },
       };
     case "ClosedPosition":
       return { key: "transaction.error_none_held_on", vars: { reference, date } };

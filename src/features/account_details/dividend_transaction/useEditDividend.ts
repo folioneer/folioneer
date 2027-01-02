@@ -2,12 +2,8 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TransactionDraft } from "@/bindings";
 import { logger } from "@/lib/logger";
-import {
-  decimalToMicro,
-  decimalToQuantity,
-  MONEY_DECIMALS,
-  microToFormatted,
-} from "@/lib/microUnits";
+import { decimalToMicro, decimalToQuantity, MONEY_DECIMALS } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
@@ -186,7 +182,7 @@ export function useEditDividend({
     formData,
     ...payment,
     /** The total the core would credit to the account, formatted; null while unknown. */
-    totalDisplay: check.preview ? microToFormatted(check.preview.total_amount) : null,
+    totalDisplay: check.preview ? formatAmount(check.preview.total_amount) : null,
     fieldErrors: problemDisplay.fieldErrors,
     problemHint: problemDisplay.hint,
     error: error ?? problemDisplay.alert,

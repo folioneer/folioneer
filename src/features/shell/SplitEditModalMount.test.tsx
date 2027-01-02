@@ -78,8 +78,8 @@ describe("SplitEditModalMount (SPL-030)", () => {
 
     expect(mockGetTransactions).toHaveBeenCalledWith("acc-1", "asset-equity-1");
     const modal = await screen.findByTestId("split-modal");
-    // 2_000_000 micros prefill as the "2.000" decimal multiplier.
-    expect(modal).toHaveTextContent("tx-spl-1:2.000");
+    // 2_000_000 micros prefill as the "2" decimal multiplier.
+    expect(modal).toHaveTextContent("tx-spl-1:2");
   });
 
   // DEBT-073 — a figure recorded with more than three decimals fills the form as it is.

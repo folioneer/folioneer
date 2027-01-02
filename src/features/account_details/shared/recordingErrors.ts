@@ -6,7 +6,7 @@ import type {
   SplitError,
   TransactionDraftError,
 } from "@/bindings";
-import { formatQuantity } from "@/lib/microUnits";
+import { formatExactQuantity } from "@/lib/shownFigures";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { paymentCurrencyMessage } from "./incomeErrors";
@@ -53,8 +53,8 @@ export function transactionDraftErrorToI18n(err: TransactionDraftError): I18nMes
       return {
         key: "error.Oversell",
         vars: {
-          available: formatQuantity(err.available, 6),
-          requested: formatQuantity(err.requested, 6),
+          available: formatExactQuantity(err.available),
+          requested: formatExactQuantity(err.requested),
         },
       };
     default:
@@ -76,7 +76,7 @@ export function managementFeeErrorToI18n(
   if (err.code === "ResultingQuantityNotBelowHeld") {
     return {
       key: "error.ResultingQuantityNotBelowHeld",
-      vars: { held: formatQuantity(err.held_quantity) },
+      vars: { held: formatExactQuantity(err.held_quantity) },
     };
   }
   if (err.code === "ArchivedAccount") return archivedAccountToI18n(err);
@@ -92,8 +92,8 @@ export function fractionRefusalToI18n<E extends FreeSharesError | SplitError>(
     return {
       key: "error.Oversell",
       vars: {
-        available: formatQuantity(err.available, 6),
-        requested: formatQuantity(err.requested, 6),
+        available: formatExactQuantity(err.available),
+        requested: formatExactQuantity(err.requested),
       },
     };
   }

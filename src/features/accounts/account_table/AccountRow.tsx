@@ -2,7 +2,7 @@ import { ChevronRight, Edit2, GripVertical } from "lucide-react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountSummary } from "@/bindings";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { ActionMenu } from "@/ui/components/menu/ActionMenu";
 import {
@@ -162,7 +162,7 @@ export function AccountRow({
       </td>
       <td className={`${ACCOUNT_CELL} text-right tabular-nums`}>
         <span className="font-medium text-m3-on-surface">
-          {microToFormatted(account.total_global_value, 2)}
+          {formatAmount(account.total_global_value)}
         </span>
         <span className="ml-1 text-xs text-m3-on-surface-variant">{account.currency}</span>
       </td>

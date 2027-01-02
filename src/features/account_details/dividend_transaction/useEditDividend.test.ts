@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { type EditedDividend, useEditDividend } from "./useEditDividend";
 
 const { mockValidateDraft, mockCorrectTransaction, mockShowSnackbar } = vi.hoisted(() => ({
@@ -66,7 +66,7 @@ describe("useEditDividend (DIV-040)", () => {
       entered: { mode: "UnitPrice", unit_price: 1_000_000, exchange_rate: 921_400, fees: 0 },
       correcting: "tx-div-1",
     });
-    expect(result.current.totalDisplay).toBe(microToFormatted(17_138_040));
+    expect(result.current.totalDisplay).toBe(formatAmount(17_138_040));
   });
 
   // DIV-040 — the correction carries the date, the amount, the rate and the note; the

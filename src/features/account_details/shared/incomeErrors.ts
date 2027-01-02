@@ -1,5 +1,5 @@
 import type { AccountError, DividendError, InterestError, TransactionDraftError } from "@/bindings";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
 
@@ -9,7 +9,7 @@ export function insufficientCashMessage(
 ): I18nMessage {
   return {
     key: "cash.insufficient_cash_inline",
-    vars: { balance: microToFormatted(err.current_balance_micros, 2), currency: err.currency },
+    vars: { balance: formatAmount(err.current_balance_micros), currency: err.currency },
   };
 }
 

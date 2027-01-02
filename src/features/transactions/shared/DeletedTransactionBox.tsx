@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Quantity } from "@/ui/components/quantity/Quantity";
 import { messageText } from "@/ui/format/i18n";
 import type { DeletedTransaction } from "./deletedTransactionPresenter";
 
@@ -12,7 +13,7 @@ export function DeletedTransactionBox({ id, shown }: { id: string; shown: Delete
         {name.join(" · ")}
       </p>
       <p id={`${id}-details`} className="text-sm tabular-nums">
-        {shown.details.join(" · ")}
+        <Quantity {...shown.details} />
       </p>
     </div>
   );

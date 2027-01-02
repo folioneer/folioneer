@@ -1,9 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransactionDraft } from "@/bindings";
 import { setDisplayLocale } from "@/lib/displayLocale";
 import { logger } from "@/lib/logger";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 import { todayIso } from "@/ui/format/date";
 import { useSellTransaction } from "./useSellTransaction";
 
@@ -70,6 +70,10 @@ const BASE_PROPS = {
   showExchangeRate: false,
 };
 
+afterEach(() => {
+  setDisplayLocale("fr");
+});
+
 describe("useSellTransaction", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -92,7 +96,7 @@ describe("useSellTransaction", () => {
       result.current.handleChange("unitPrice", "150");
     });
     await waitFor(() => expect(result.current.potentialPnl?.raw).toBe(50_000_000));
-    expect(result.current.potentialPnl?.formatted).toBe(microToFormatted(50_000_000));
+    expect(result.current.potentialPnl?.formatted).toBe(formatAmount(50_000_000));
 
     // A loss is shown as the core returns it.
     mockValidateDraft.mockResolvedValue({
@@ -101,6 +105,42 @@ describe("useSellTransaction", () => {
     });
     await act(async () => result.current.handleChange("unitPrice", "60"));
     await waitFor(() => expect(result.current.potentialPnl?.raw).toBe(-40_000_000));
+  });
+
+  it("num_s2 gives the most that can be sold whole, and sells all of it", async () => {
+    setDisplayLocale("en");
+    mockValidateDraft.mockImplementation(fakeDraftCheck);
+    mockSellHolding.mockResolvedValue({ data: {}, error: null });
+    const { result } = renderHook(() =>
+      useSellTransaction({ ...BASE_PROPS, holdingQuantity: "0.01234567" }),
+    );
+    expect(result.current.maxQuantityDisplay).toBe("0.01234567");
+    await act(async () => {
+      result.current.handleChange("quantity", result.current.maxQuantityDisplay);
+      result.current.handleChange("unitPrice", "58210");
+    });
+    await waitFor(() => expect(result.current.isFormValid).toBe(true));
+    await act(async () => result.current.handleSubmit(fakeSubmit));
+    expect(mockSellHolding).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: "0.01234567" }),
+    );
+  });
+
+  it("num_s3 sells nothing when a little more than what is held is asked", async () => {
+    mockValidateDraft.mockResolvedValue({
+      status: "error",
+      error: { code: "Oversell", available: "0.01234567", requested: "0.01234568" },
+    });
+    const { result } = renderHook(() =>
+      useSellTransaction({ ...BASE_PROPS, holdingQuantity: "0.01234567" }),
+    );
+    await act(async () => {
+      result.current.handleChange("quantity", "0.01234568");
+      result.current.handleChange("unitPrice", "58210");
+    });
+    await act(async () => result.current.handleSubmit(fakeSubmit));
+    expect(result.current.isFormValid).toBe(false);
+    expect(mockSellHolding).not.toHaveBeenCalled();
   });
 
   // TDI-030 — in total-entry mode the gain is still the core's, for the typed total.
@@ -134,10 +174,10 @@ describe("useSellTransaction", () => {
       result.current.handleChange("quantity", "1");
       result.current.handleChange("unitPrice", "150");
     });
-    await waitFor(() => expect(result.current.potentialPnl?.formatted).toBe("50.000"));
+    await waitFor(() => expect(result.current.potentialPnl?.formatted).toBe("50.00"));
     act(() => setDisplayLocale("fr"));
     rerender();
-    expect(result.current.potentialPnl?.formatted).toBe("50,000");
+    expect(result.current.potentialPnl?.formatted).toBe("50,00");
   });
 
   // TDI-031 — while the check of what was just typed is unanswered, no gain is shown:
@@ -207,7 +247,7 @@ describe("useSellTransaction", () => {
     expect(mockValidateDraft).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: "Sell", quantity: "2", correcting: null }),
     );
-    expect(result.current.totalAmountDisplay).toBe("95,000");
+    expect(result.current.totalAmountDisplay).toBe("95,00");
   });
 
   // SEL-022 — oversell guard: quantity > holdingQuantity → form invalid
@@ -407,7 +447,7 @@ describe("useSellTransaction", () => {
     });
 
     expect(result.current.entryMode).toBe("total");
-    expect(result.current.totalAmountInput).toBe("95.000");
+    expect(result.current.totalAmountInput).toBe("95");
   });
 
   // SEL-050 — switching total → price seeds the unit-price field from the derived price
@@ -429,7 +469,7 @@ describe("useSellTransaction", () => {
     });
 
     expect(result.current.entryMode).toBe("price");
-    expect(result.current.formData.unitPrice).toBe("75.000");
+    expect(result.current.formData.unitPrice).toBe("75");
   });
 
   // SEL-022 — the oversell guard still applies in total mode

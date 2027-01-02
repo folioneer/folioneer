@@ -1,6 +1,7 @@
 import type { Transaction } from "@/bindings";
 import { isCashAsset } from "@/lib/cashAsset";
-import { decimalToMicro, formatQuantity, microToFormatted } from "@/lib/microUnits";
+import { decimalToMicro } from "@/lib/microUnits";
+import { formatAmount } from "@/lib/shownFigures";
 
 /**
  * FSD-050 / FEE-055 / SPL-060 / INT-030 / WOF-057 — whether a type moves units and no money: a
@@ -14,7 +15,7 @@ export function movesNoMoney(type: string): boolean {
 export interface DeletedFigures {
   /**
    * The units of a part of a transfer or of a share exchange; null for any other, and for cash
-   * whose amount is given: a Cash Asset's quantity is its amount.
+   * whose amount is given: a Cash Asset's quantity is its amount. Decimal text.
    */
   quantity: string | null;
   /** In the account's currency; null where the journal shows none. */
@@ -37,7 +38,7 @@ export function deletedFigures(tx: Transaction): DeletedFigures {
   const amount = amountOf(tx);
   const givenAsAmount = isCashAsset(tx.asset_id) && amount !== null;
   return {
-    quantity: moved && !givenAsAmount ? formatQuantity(tx.quantity) : null,
-    amount: amount === null ? null : microToFormatted(amount, 2),
+    quantity: moved && !givenAsAmount ? tx.quantity : null,
+    amount: amount === null ? null : formatAmount(amount),
   };
 }

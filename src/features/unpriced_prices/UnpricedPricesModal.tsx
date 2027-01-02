@@ -2,7 +2,8 @@ import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UnpricedAsset } from "@/bindings";
-import { decimalToNumber, microToFormattedPrice, typedToDecimal } from "@/lib/microUnits";
+import { decimalToNumber, typedToDecimal } from "@/lib/microUnits";
+import { formatPrice } from "@/lib/shownFigures";
 import { Button } from "@/ui/components/button/Button";
 import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
@@ -79,7 +80,7 @@ function UnpricedRowItem({ row, onRecord, onSkip, t }: UnpricedRowItemProps) {
         className="min-w-[6rem] text-right text-sm tabular-nums text-m3-on-surface-variant"
       >
         {row.last_price != null
-          ? `${microToFormattedPrice(row.last_price)} ${row.currency}`
+          ? `${formatPrice(row.last_price)} ${row.currency}`
           : t("unpriced_prices.no_previous_price")}
       </div>
 

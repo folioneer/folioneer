@@ -3,14 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
 import { useMissingDeposit } from "@/lib/depositRequest";
 import { logger } from "@/lib/logger";
-import {
-  decimalToMicro,
-  decimalToQuantity,
-  microToExactDecimal,
-  microToFieldDecimal,
-  microToFormatted,
-  quantityToFieldDecimal,
-} from "@/lib/microUnits";
+import { decimalToMicro, decimalToQuantity, microToExactDecimal } from "@/lib/microUnits";
+import { formatAmount, formatPrice } from "@/lib/shownFigures";
 import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
@@ -54,17 +48,17 @@ export function useEditTransactionModal({
     assetId: transaction.asset_id,
     date: transaction.date,
     // TRX-051: for OpeningBalance, unitPrice field is repurposed to hold the total cost
-    quantity: quantityToFieldDecimal(transaction.quantity),
+    quantity: transaction.quantity,
     unitPrice: isOpeningBalance
-      ? microToFieldDecimal(transaction.total_amount)
-      : microToFieldDecimal(transaction.unit_price),
+      ? microToExactDecimal(transaction.total_amount)
+      : microToExactDecimal(transaction.unit_price),
     // FXR-043 — an opening balance kept at a rate of one has none to show: between two
     // currencies it is asked for.
     exchangeRate:
       isOpeningBalance && transaction.exchange_rate === 1_000_000
         ? ""
-        : microToFieldDecimal(transaction.exchange_rate),
-    fees: microToFieldDecimal(transaction.fees),
+        : microToExactDecimal(transaction.exchange_rate),
+    fees: microToExactDecimal(transaction.fees),
     note: transaction.note ?? "",
   }));
 
@@ -82,7 +76,7 @@ export function useEditTransactionModal({
   // FRA-030 — a Fraction's cash is the broker's figure: typed as its total, kept as it is.
   const [entryMode, setEntryMode] = useState<TransactionEntryMode>(isFraction ? "total" : "price");
   const [totalAmountInput, setTotalAmountInput] = useState(() =>
-    isFraction ? microToFieldDecimal(transaction.total_amount) : "",
+    isFraction ? microToExactDecimal(transaction.total_amount) : "",
   );
 
   const isTotalMode = isTotalEntryEligible && entryMode === "total";
@@ -159,10 +153,10 @@ export function useEditTransactionModal({
       if (mode === entryMode) return;
       if (mode === "total") {
         if (preview && preview.unit_price > 0) {
-          setTotalAmountInput(microToFieldDecimal(preview.total_amount));
+          setTotalAmountInput(microToExactDecimal(preview.total_amount));
         }
       } else if (preview && preview.unit_price > 0) {
-        setFormData((prev) => ({ ...prev, unitPrice: microToFieldDecimal(preview.unit_price) }));
+        setFormData((prev) => ({ ...prev, unitPrice: microToExactDecimal(preview.unit_price) }));
       }
       setEntryMode(mode);
     },
@@ -266,7 +260,7 @@ export function useEditTransactionModal({
     isFraction,
     formData,
     /** Total amount formatted for display. For OpeningBalance, equals total cost (TRX-051). */
-    totalAmountDisplay: microToFormatted(totalMicro),
+    totalAmountDisplay: formatAmount(totalMicro),
     error: error ?? problemDisplay.alert,
     /** CSH-081A — opens the deposit a purchase lacks; null without such a refusal. */
     askDeposit,
@@ -286,7 +280,7 @@ export function useEditTransactionModal({
     /** TRX-067 — what to enter, for a field not typed in yet. */
     problemHint: problemDisplay.hint,
     /** Derived unit price shown read-only while in total-entry mode. */
-    unitPriceDisplay: preview ? microToFormatted(preview.unit_price) : "—",
+    unitPriceDisplay: preview ? formatPrice(preview.unit_price) : "—",
     handleChange,
     handleSubmit,
   };
