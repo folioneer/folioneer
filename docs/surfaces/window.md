@@ -18,6 +18,9 @@ remembered on this computer): dimmed, with its chip, its edit and deletion disab
 action that unarchives it in place of the one that archives. When every account is archived and
 hidden, the list says so.
 
+A row is one line. Its actions come first: the handle, the edit, then a "…" list that names the
+archiving and the deletion.
+
 The user orders the accounts: a row is dragged by its handle, or the selected one moves by one
 place with Alt and the up or down arrow. Escape cancels a drag. No heading sorts. Nothing moves, and no
 handle shows, while a holder filters the list, nor in the demo.
@@ -28,7 +31,7 @@ prices: each one's account, asset, value in the account's currency (its cost whe
 converts it), date and age in days. A line, by a click or the keyboard, opens its account's page
 on the holding.
 
-- Mocks: #1389 `1389/` (the handles, an account being moved, no sort), #1335 `1335/` (the outdated prices' chip and list), #1223 `1223/` (the archived accounts, the dialog and its refusal), #769 `769/` (holder column), #767 `767/` (one profile, the switcher), #405
+- Mocks: #1634 `1634/` (the actions first, one line a row), #1389 `1389/` (the handles, an account being moved, no sort), #1335 `1335/` (the outdated prices' chip and list), #1223 `1223/` (the archived accounts, the dialog and its refusal), #769 `769/` (holder column), #767 `767/` (one profile, the switcher), #405
   `405/` (no update frequency), #386 `386/` (an account an AI agent created, its robot since gone), #1380 `1380/` (no mark
   after the name).
 - Rules: ACC-007 to ACC-014, ACC-023, ACC-024, ACC-030 to ACC-033, ACC-046; the core's

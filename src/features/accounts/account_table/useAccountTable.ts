@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { Account, AccountDeletionSummary, AccountSummary } from "@/bindings";
 import { logger } from "@/lib/logger";
@@ -62,8 +62,7 @@ export function useAccountTable(
   // F29 — the form is the last row's asked for, whichever read ends first.
   const latestEdit = useRef(0);
   const handleEditClick = useCallback(
-    async (e: MouseEvent, { id }: AccountSummary) => {
-      e.stopPropagation();
+    async ({ id }: AccountSummary) => {
       const asked = ++latestEdit.current;
       setActionError(null);
       // ACC-017 — the form gets the account whole, never rebuilt from its row: an edit must not
@@ -87,8 +86,7 @@ export function useAccountTable(
   const handleEditClose = useCallback(() => setEditData(null), []);
 
   const handleDeleteClick = useCallback(
-    async (e: MouseEvent, id: string, name: string) => {
-      e.stopPropagation();
+    async ({ id, name }: AccountSummary) => {
       setFetchingSummaryFor(id);
       setActionError(null);
       setDeleteError(null);

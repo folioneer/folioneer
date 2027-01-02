@@ -3,10 +3,15 @@ import { useTranslation } from "react-i18next";
 /** The headings of the accounts table (ACC-008); none sorts it. */
 export function AccountTableHead({ readOnly }: { readOnly: boolean }) {
   const { t } = useTranslation();
-  const heading = "m3-th cursor-default hover:bg-m3-surface-container-low";
+  const heading = "m3-th !px-3 cursor-default hover:bg-m3-surface-container-low";
   return (
     <thead className="sticky top-0 bg-m3-surface-container z-10">
       <tr>
+        {!readOnly && (
+          <th className={`${heading} w-px`} scope="col">
+            {t("account.column_actions")}
+          </th>
+        )}
         <th className={heading} scope="col">
           {t("account.column_name")}
         </th>
@@ -28,11 +33,6 @@ export function AccountTableHead({ readOnly }: { readOnly: boolean }) {
         <th id="account-column-ytd-pct" className={`${heading} text-right`} scope="col">
           {t("account.column_ytd_performance")}
         </th>
-        {!readOnly && (
-          <th className={`${heading} text-right`} scope="col">
-            {t("account.column_actions")}
-          </th>
-        )}
       </tr>
     </thead>
   );

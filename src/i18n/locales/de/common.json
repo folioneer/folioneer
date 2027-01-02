@@ -171,6 +171,7 @@
     "badge_archived": "Archiviert",
     "action_archive": "Archivieren",
     "action_unarchive": "Archivierung aufheben",
+    "other_actions": "Weitere Aktionen",
     "archive_confirm_title": "Dieses Konto archivieren",
     "archive_confirm_message": "„{{name}}“ erscheint nicht mehr in der Kontenliste, und es kann nichts mehr darin erfasst werden. Der Verlauf bleibt erhalten und zählt weiter. Sie können die Archivierung jederzeit aufheben.",
     "all_archived": "Alle Ihre Konten sind archiviert. Aktivieren Sie „Archivierte Konten anzeigen“, um sie zu sehen."

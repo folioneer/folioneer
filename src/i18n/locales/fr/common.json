@@ -171,6 +171,7 @@
     "badge_archived": "Clôturé",
     "action_archive": "Clôturer",
     "action_unarchive": "Rouvrir",
+    "other_actions": "Autres actions",
     "archive_confirm_title": "Clôturer ce compte",
     "archive_confirm_message": "« {{name}} » ne s'affichera plus dans la liste des comptes et plus rien ne pourra y être enregistré. Son historique est conservé et reste compté. Vous pourrez le rouvrir à tout moment.",
     "all_archived": "Tous vos comptes sont clôturés. Cochez « Afficher les comptes clôturés » pour les voir."
