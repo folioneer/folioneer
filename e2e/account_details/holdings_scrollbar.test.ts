@@ -10,13 +10,15 @@
  *   - moving it scrolls the content area, and scrolling the content area moves it
  *   - the pinned Asset header and a holding's first action button do not move while the
  *     other columns do
+ *   - the page itself is never wider than the window, hidden texts included (#1669)
  *   - the table header stays at the top of the content area after scrolling down
  *
  * Seed strategy:
- *   One account holding eight assets. At the app's default window the thirteen columns of
- *   the active table overflow sideways and the eight rows overflow downwards, so there is
- *   something to scroll both ways. No closed position is seeded: closing one needs the
- *   sell form, which buy_sell.test.ts owns.
+ *   One account holding 24 assets. At the app's default window the thirteen columns of
+ *   the active table overflow sideways and the rows overflow downwards, so there is
+ *   something to scroll both ways. One asset has a price typed years ago: its age is told
+ *   to a screen reader by a hidden text, in a column past a narrow window's right edge. No
+ *   closed position is seeded: closing one needs the sell form, which buy_sell.test.ts owns.
  */
 
 import assert from "node:assert";
@@ -24,7 +26,7 @@ import { $, browser } from "@wdio/globals";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
+import { seedAccount, seedAsset, seedAssetPrice, seedBuy } from "../helpers/seed";
 
 interface ScrollState {
   scrollbarLeft: number;
@@ -78,6 +80,7 @@ describe("holdings_scrollbar", () => {
     for (let index = 1; index <= 24; index += 1) {
       const assetId = await seedAsset(`E2E Scrollbar Asset ${index}`);
       await seedBuy(accountId, assetId, "2020-07-01", 5_000_000);
+      if (index === 1) await seedAssetPrice(assetId, "2020-07-02", 6);
     }
   });
 
@@ -167,5 +170,34 @@ describe("holdings_scrollbar", () => {
       Math.abs(scrolled.headerTop - scrolled.areaTop) <= 1,
       `the header must sit at the top of the content area: header ${scrolled.headerTop}, area ${scrolled.areaTop}`,
     );
+  });
+
+  it("#1669: a table wider than the window does not widen the page", async () => {
+    // The narrowest window the application allows (tauri.conf.json).
+    const { width, height } = await browser.getWindowSize();
+    await browser.setWindowSize(800, height);
+    try {
+      await navigateToAccounts();
+      await navigateToAccountDetails(accountId);
+      const hidden = await $("#holdings-table tbody td .sr-only");
+      await hidden.waitForExist({ timeout: 10000 });
+
+      const page = await browser.execute(() => ({
+        window: window.innerWidth,
+        width: document.documentElement.scrollWidth,
+        hiddenRight: Math.max(
+          ...Array.from(document.querySelectorAll("#holdings-table .sr-only")).map(
+            (text) => text.getBoundingClientRect().right,
+          ),
+        ),
+      }));
+      assert.ok(
+        page.hiddenRight > page.window,
+        `a hidden text must lie past the window for this scenario: ${page.hiddenRight}, window ${page.window}`,
+      );
+      assert.strictEqual(page.width, page.window, "the page must be as wide as the window");
+    } finally {
+      await browser.setWindowSize(width, height);
+    }
   });
 });
