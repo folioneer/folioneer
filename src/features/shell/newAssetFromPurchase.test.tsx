@@ -18,7 +18,7 @@ const { portfolio, navigate, assetsChanged, lookupAsset, createAsset } = vi.hois
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
-  useSearch: () => ({ prefillAssetId: undefined, prefillAccountId: undefined }),
+  useSearch: () => ({ prefillAccountId: undefined }),
 }));
 
 vi.mock("@/features/transactions/gateway", () => ({

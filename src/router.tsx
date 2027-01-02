@@ -88,7 +88,6 @@ const addTransactionRoute = createRoute({
   path: "/transactions/new",
   component: AddTransactionPage,
   validateSearch: (search: Record<string, unknown>) => ({
-    prefillAssetId: typeof search.prefillAssetId === "string" ? search.prefillAssetId : undefined,
     prefillAccountId:
       typeof search.prefillAccountId === "string" ? search.prefillAccountId : undefined,
   }),

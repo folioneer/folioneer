@@ -14,6 +14,7 @@ use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
+use crate::use_cases::portfolio::asset_list::AssetListUseCase;
 use crate::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
@@ -34,6 +35,7 @@ pub struct DemoServices {
     pub account_details: AccountDetailsUseCase,
     pub account_performance: AccountPerformanceUseCase,
     pub account_summary: AccountSummaryUseCase,
+    pub asset_list: AssetListUseCase,
     pub fee_schedule: FeeScheduleUseCase,
     pub global_performance: GlobalPerformanceUseCase,
     pub price_fetch_failures: Arc<PriceFetchFailuresUseCase>,
@@ -107,6 +109,7 @@ impl DemoServices {
                 asset_service.clone(),
                 Arc::clone(&currency_service),
             ),
+            asset_list: AssetListUseCase::new(account_service.clone(), asset_service.clone()),
             fee_schedule: FeeScheduleUseCase::new(account_service.clone(), fee_schedules),
             global_performance: GlobalPerformanceUseCase::new(
                 account_service.clone(),

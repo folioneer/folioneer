@@ -5,11 +5,11 @@ import { useTranslation } from "react-i18next";
 import { patchModalSearch } from "@/lib/modalSearch";
 import { LinkButton } from "@/ui/components/button/LinkButton";
 import { WarningChip } from "@/ui/components/chip/WarningChip";
+import { HoverDetail } from "@/ui/components/hover/HoverDetail";
+import { FigureCurrency } from "@/ui/components/quantity/FigureCurrency";
 import { formatIsoDayMonth } from "@/ui/format/date";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import { FIGURE_CELL } from "../shared/pinnedColumns";
-import { FigureCurrency } from "./FigureCurrency";
-import { HoverDetail } from "./HoverDetail";
 
 type HoldingPriceCellProps = {
   row: HoldingRowViewModel;

@@ -38,6 +38,7 @@ use crate::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::portfolio::archive_asset::ArchiveAssetUseCase;
+use crate::use_cases::portfolio::asset_list::AssetListUseCase;
 use crate::use_cases::portfolio::first_steps::FirstStepsUseCase;
 use crate::use_cases::portfolio::profile_in_use::ProfileInUseUseCase;
 use crate::use_cases::portfolio::update_asset::UpdateAssetUseCase;
@@ -193,6 +194,9 @@ pub fn run() {
                     Arc::clone(&currency_service),
                 );
 
+                let asset_list_uc =
+                    AssetListUseCase::new(account_service.clone(), asset_service.clone());
+
                 let account_performance_uc = AccountPerformanceUseCase::new(
                     account_service.clone(),
                     asset_service.clone(),
@@ -304,6 +308,7 @@ pub fn run() {
                     ),
                 ));
                 app_handle.manage(account_summary_uc);
+                app_handle.manage(asset_list_uc);
                 app_handle.manage(account_performance_uc);
                 app_handle.manage(global_performance_uc);
                 app_handle.manage(archive_asset_uc);

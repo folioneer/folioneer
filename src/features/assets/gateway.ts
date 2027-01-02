@@ -3,10 +3,13 @@ import {
   type Asset,
   type AssetError,
   type AssetListings,
+  type AssetListLine,
   type AssetLookupResult,
   type CreateAssetDTO,
   commands,
+  type Event,
   type Exchange,
+  events,
   type LookupMode,
   type Result,
   type UpdateAssetDTO,
@@ -48,6 +51,16 @@ export const assetGateway = {
     mode: LookupMode,
   ): Promise<Result<AssetLookupResult[], WebLookupError>> {
     return await commands.lookupAsset(query, mode);
+  },
+
+  /** AST-045 — the last price of every asset and what the accounts of the profile in use hold. */
+  async getAssetList(): Promise<Result<AssetListLine[], AssetError>> {
+    return await commands.getAssetList();
+  },
+
+  /** What changed in the core, by its type. */
+  async subscribeToEvents(callback: (type: Event["type"]) => void): Promise<() => void> {
+    return await events.event.listen((event) => callback(event.payload.type));
   },
 
   /** AST-039 — the other listings of every listed asset whose instrument is held more than once. */

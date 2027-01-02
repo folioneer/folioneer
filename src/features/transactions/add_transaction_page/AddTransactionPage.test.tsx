@@ -61,7 +61,7 @@ vi.mock("@/lib/logger", () => ({
 describe("AddTransactionPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    search.mockReturnValue({ prefillAssetId: undefined, prefillAccountId: undefined });
+    search.mockReturnValue({ prefillAccountId: undefined });
     form.assetId = "";
     form.accountId = "";
     useAppStore.setState({
@@ -80,17 +80,5 @@ describe("AddTransactionPage", () => {
     const offered = screen.getByTestId("combobox-trx-asset").getAttribute("data-item-ids");
     expect(offered).toBe("asset-stock-1,asset-old-1");
     expect(offered).not.toContain("system-cash-eur");
-  });
-
-  // A purchase opened on a holding names its asset at once, from the store, before the
-  // core's list has arrived — here it never holds that asset.
-  it("names the asset it was opened on without waiting", () => {
-    search.mockReturnValue({ prefillAssetId: "asset-held-1", prefillAccountId: "account-1" });
-    form.assetId = "asset-held-1";
-    form.accountId = "account-1";
-
-    render(<AddTransactionPage />);
-
-    expect(document.getElementById("trx-asset")).toHaveValue("Tesla");
   });
 });

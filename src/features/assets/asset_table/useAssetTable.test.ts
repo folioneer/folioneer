@@ -1,12 +1,20 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Asset } from "@/bindings";
+import type { Asset, AssetListLine } from "@/bindings";
+import { useAppStore } from "@/lib/store";
 import { useAssetTable } from "./useAssetTable";
 
 const mockGetOtherListings = vi.fn();
+const mockGetAssetList = vi.fn();
+let tell: (type: string) => void = () => {};
 vi.mock("../gateway", () => ({
   assetGateway: {
     getOtherListings: () => mockGetOtherListings(),
+    getAssetList: () => mockGetAssetList(),
+    subscribeToEvents: async (callback: (type: string) => void) => {
+      tell = callback;
+      return () => {};
+    },
   },
 }));
 
@@ -44,6 +52,16 @@ const makeAsset = (overrides: Partial<Asset> = {}): Asset => ({
   exchange: null,
 });
 
+const makeListing = (asset_id: string, overrides: Partial<AssetListLine> = {}): AssetListLine => ({
+  asset_id,
+  last_price: null,
+  last_price_date: null,
+  price_outdated: false,
+  quantity: null,
+  held_in: [],
+  ...overrides,
+});
+
 const activeAsset = makeAsset({
   id: "active",
   name: "Apple",
@@ -65,12 +83,15 @@ describe("useAssetTable", () => {
     showSnackbarMock.mockClear();
     mockGetOtherListings.mockReset();
     mockGetOtherListings.mockResolvedValue({ status: "ok", data: [] });
+    mockGetAssetList.mockReset();
+    mockGetAssetList.mockResolvedValue({ status: "ok", data: [] });
     translation.t = asKey;
   });
 
   // F10 — navigation lives in the hook; openEditAsset drives the router-mounted modal
   it("openEditAsset navigates with modal=edit-asset and the asset id", () => {
-    const { result } = renderHook(() => useAssetTable([activeAsset], "", false));
+    const assets = [activeAsset];
+    const { result } = renderHook(() => useAssetTable(assets, "", false));
     act(() => result.current.openEditAsset("active"));
     expect(navigateMock).toHaveBeenCalledTimes(1);
     const arg = navigateMock.mock.calls[0]?.[0] as { search: (prev: object) => object };
@@ -79,7 +100,8 @@ describe("useAssetTable", () => {
 
   // R7/R19 — filters out archived assets when showArchived is false
   it("filters out archived assets when showArchived is false", () => {
-    const { result } = renderHook(() => useAssetTable([activeAsset, archivedAsset], "", false));
+    const assets = [activeAsset, archivedAsset];
+    const { result } = renderHook(() => useAssetTable(assets, "", false));
     expect(result.current.sortedAndFilteredAssets).toHaveLength(1);
     expect(result.current.sortedAndFilteredAssets[0]?.id).toBe("active");
   });
@@ -113,7 +135,8 @@ describe("useAssetTable", () => {
       class: "Cash",
       kind: "Cash",
     });
-    const { result } = renderHook(() => useAssetTable([activeAsset, cashAsset], "", false));
+    const assets = [activeAsset, cashAsset];
+    const { result } = renderHook(() => useAssetTable(assets, "", false));
     expect(result.current.sortedAndFilteredAssets.map((a) => a.id)).toContain("system-cash-eur");
   });
 
@@ -165,19 +188,22 @@ describe("useAssetTable", () => {
 
   // R19 — includes archived assets when showArchived is true
   it("includes archived assets when showArchived is true", () => {
-    const { result } = renderHook(() => useAssetTable([activeAsset, archivedAsset], "", true));
+    const assets = [activeAsset, archivedAsset];
+    const { result } = renderHook(() => useAssetTable(assets, "", true));
     expect(result.current.sortedAndFilteredAssets).toHaveLength(2);
   });
 
   // R16 — fuzzy search applies on currently displayed assets only
   it("fuzzy search applies only to displayed assets (showArchived=false)", () => {
-    const { result } = renderHook(() => useAssetTable([activeAsset, archivedAsset], "Bond", false));
+    const assets = [activeAsset, archivedAsset];
+    const { result } = renderHook(() => useAssetTable(assets, "Bond", false));
     // "Bond Fund" is archived, not displayed when showArchived=false
     expect(result.current.sortedAndFilteredAssets).toHaveLength(0);
   });
 
   it("fuzzy search finds archived asset when showArchived=true", () => {
-    const { result } = renderHook(() => useAssetTable([activeAsset, archivedAsset], "Bond", true));
+    const assets = [activeAsset, archivedAsset];
+    const { result } = renderHook(() => useAssetTable(assets, "Bond", true));
     expect(result.current.sortedAndFilteredAssets).toHaveLength(1);
     expect(result.current.sortedAndFilteredAssets[0]?.id).toBe("archived");
   });
@@ -211,24 +237,24 @@ describe("useAssetTable", () => {
   // the primary direction.
   it("breaks ties by name ascending on a primary sort, independent of direction", () => {
     const assets = [
-      makeAsset({ id: "z", name: "Zoom", reference: "ZM", currency: "USD" }),
-      makeAsset({ id: "a", name: "Apple", reference: "AAPL", currency: "USD" }),
-      makeAsset({ id: "m", name: "Mango", reference: "MNG", currency: "EUR" }),
+      makeAsset({ id: "z", name: "Zoom", reference: "ZM", class: "Stocks" }),
+      makeAsset({ id: "a", name: "Apple", reference: "AAPL", class: "Stocks" }),
+      makeAsset({ id: "m", name: "Mango", reference: "MNG", class: "Bonds" }),
     ];
     const { result } = renderHook(() => useAssetTable(assets, "", false));
 
-    // Primary sort by currency ascending → EUR group, then USD group with names A→Z.
-    act(() => result.current.handleSort("currency"));
-    expect(result.current.sortConfig).toMatchObject({ key: "currency", direction: "asc" });
+    // Primary sort by class ascending → bonds, then stocks with names A→Z.
+    act(() => result.current.handleSort("class"));
+    expect(result.current.sortConfig).toMatchObject({ key: "class", direction: "asc" });
     expect(result.current.sortedAndFilteredAssets.map((a) => a.name)).toEqual([
       "Mango",
       "Apple",
       "Zoom",
     ]);
 
-    // Toggle to descending → USD group first, but names still A→Z within the tie.
-    act(() => result.current.handleSort("currency"));
-    expect(result.current.sortConfig).toMatchObject({ key: "currency", direction: "desc" });
+    // Toggle to descending → stocks first, but names still A→Z within the tie.
+    act(() => result.current.handleSort("class"));
+    expect(result.current.sortConfig).toMatchObject({ key: "class", direction: "desc" });
     expect(result.current.sortedAndFilteredAssets.map((a) => a.name)).toEqual([
       "Apple",
       "Zoom",
@@ -248,5 +274,120 @@ describe("useAssetTable", () => {
     expect(names()).toEqual(alphabet);
     act(() => result.current.handleSort("name"));
     expect(names()).toEqual(alphabet.toReversed());
+  });
+
+  // AST-007, AST-017 — the last price and the quantity held give an order too; an asset without
+  // one comes last either way.
+  it.each([
+    ["last_price" as const, ["cheap", "dear", "none"], ["dear", "cheap", "none"]],
+    ["quantity" as const, ["dear", "cheap", "none"], ["cheap", "dear", "none"]],
+  ])("sorts by %s, the assets without one last", async (key, ascending, descending) => {
+    const assets = ["none", "dear", "cheap"].map((id) => makeAsset({ id, name: id }));
+    mockGetAssetList.mockResolvedValue({
+      status: "ok",
+      data: [
+        makeListing("none"),
+        makeListing("dear", { last_price: 900_000_000, quantity: "9" }),
+        makeListing("cheap", { last_price: 10_000_000, quantity: "10.5" }),
+      ],
+    });
+    const { result } = renderHook(() => useAssetTable(assets, "", false));
+    await waitFor(() => expect(result.current.listings).not.toBeNull());
+    const shown = () => result.current.sortedAndFilteredAssets.map((asset) => asset.id);
+
+    act(() => result.current.handleSort(key));
+    expect(shown()).toEqual(ascending);
+    act(() => result.current.handleSort(key));
+    expect(shown()).toEqual(descending);
+  });
+
+  // AST-017 — equal figures stay in the order of names, whatever the direction.
+  it.each(["last_price" as const, "quantity" as const])(
+    "breaks a tie of %s by name",
+    async (key) => {
+      const assets = ["zinc", "ardent", "more"].map((id) => makeAsset({ id, name: id }));
+      const same = { last_price: 10_000_000, quantity: "1" };
+      mockGetAssetList.mockResolvedValue({
+        status: "ok",
+        data: [
+          makeListing("zinc", same),
+          makeListing("ardent", same),
+          makeListing("more", { last_price: 20_000_000, quantity: "2" }),
+        ],
+      });
+      const { result } = renderHook(() => useAssetTable(assets, "", false));
+      await waitFor(() => expect(result.current.listings).not.toBeNull());
+      const shown = () => result.current.sortedAndFilteredAssets.map((asset) => asset.id);
+
+      act(() => result.current.handleSort(key));
+      expect(shown()).toEqual(["ardent", "zinc", "more"]);
+      act(() => result.current.handleSort(key));
+      expect(shown()).toEqual(["more", "ardent", "zinc"]);
+    },
+  );
+
+  // AST-046 — the cash is held as any asset is, and the search applies to what is left.
+  it("ast_s15 leaves out of the assets held the one that another profile holds", async () => {
+    const assets = ["ardent", "cash", "elsewhere"].map((id) =>
+      makeAsset({ id, name: id, reference: id }),
+    );
+    mockGetAssetList.mockResolvedValue({
+      status: "ok",
+      data: [
+        makeListing("ardent", { quantity: "10" }),
+        makeListing("cash", { quantity: "3420.15" }),
+        makeListing("elsewhere", { last_price: 70_000_000 }),
+      ],
+    });
+    const { result, rerender } = renderHook(
+      ({ term }) => useAssetTable(assets, term, false, true),
+      {
+        initialProps: { term: "" },
+      },
+    );
+    await waitFor(() => expect(result.current.listings).not.toBeNull());
+    const shown = () => result.current.sortedAndFilteredAssets.map((asset) => asset.id);
+    expect(shown()).toEqual(["ardent", "cash"]);
+    rerender({ term: "ard" });
+    expect(shown()).toEqual(["ardent"]);
+    rerender({ term: "elsewhere" });
+    expect(shown()).toEqual([]);
+  });
+
+  it("ast_s18 shows an archived asset held only when the archived ones are shown", async () => {
+    const ardent = makeAsset({ id: "ardent", name: "Ardent", is_archived: true });
+    const assets = [activeAsset, ardent];
+    mockGetAssetList.mockResolvedValue({
+      status: "ok",
+      data: [makeListing("active"), makeListing("ardent", { quantity: "10" })],
+    });
+    const { result, rerender } = renderHook(
+      ({ archived }) => useAssetTable(assets, "", archived, true),
+      { initialProps: { archived: false } },
+    );
+    await waitFor(() => expect(result.current.listings).not.toBeNull());
+    expect(result.current.sortedAndFilteredAssets).toEqual([]);
+    rerender({ archived: true });
+    expect(result.current.sortedAndFilteredAssets).toEqual([ardent]);
+  });
+
+  // AST-045 — what is told follows the prices, the transactions and the profile in use; while a
+  // price fetch runs, its end is awaited (MKT-181).
+  it("reads the prices and the quantities again when they may have changed", async () => {
+    const assets = [activeAsset];
+    renderHook(() => useAssetTable(assets, "", false));
+    await waitFor(() => expect(mockGetAssetList).toHaveBeenCalledTimes(1));
+    for (const type of ["AssetPriceUpdated", "TransactionUpdated", "ProfileUpdated"]) {
+      await act(async () => tell(type));
+    }
+    expect(mockGetAssetList).toHaveBeenCalledTimes(4);
+
+    const { priceFetch } = useAppStore.getState();
+    useAppStore.setState({ priceFetch: { ...priceFetch, active: true } });
+    await act(async () => tell("AssetPriceUpdated"));
+    expect(mockGetAssetList).toHaveBeenCalledTimes(4);
+    await act(async () => tell("AssetPriceFetchCompleted"));
+    useAppStore.setState({ priceFetch });
+    expect(mockGetAssetList).toHaveBeenCalledTimes(5);
   });
 });

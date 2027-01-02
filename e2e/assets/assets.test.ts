@@ -120,9 +120,7 @@ describe("assets", () => {
 
     // Show the archived list by checking the "Show archived" checkbox.
     // Click the input directly — label-click propagation is unreliable in WebKitGTK.
-    const showArchivedCheckbox = await $(
-      '[data-testid="show-archived-toggle"] input[type="checkbox"]',
-    );
+    const showArchivedCheckbox = await $("#show-archived-assets");
     await showArchivedCheckbox.waitForExist({ timeout: 5000 });
     await showArchivedCheckbox.click();
 
@@ -143,9 +141,7 @@ describe("assets", () => {
     await waitForGone('[role="dialog"]', 8000);
 
     // Re-query the checkbox after re-render to avoid stale element reference.
-    const showArchivedCheckboxAfter = await $(
-      '[data-testid="show-archived-toggle"] input[type="checkbox"]',
-    );
+    const showArchivedCheckboxAfter = await $("#show-archived-assets");
     await showArchivedCheckboxAfter.waitForExist({ timeout: 5000 });
     await showArchivedCheckboxAfter.click();
     const activeAssetRow = await $(`#asset-row-${assetId}`);
