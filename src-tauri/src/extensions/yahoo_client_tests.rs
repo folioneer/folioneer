@@ -6,6 +6,9 @@ use tokio::net::TcpListener;
 /// What Yahoo answered for a symbol it does not know, recorded on 2026-12-28: a 404.
 const UNKNOWN_SYMBOL: &str = r#"{"chart":{"result":null,"error":{"code":"Not Found","description":"No data found, symbol may be delisted"}}}"#;
 
+/// 2026-12-31T23:00:00Z, after every session the bodies below describe.
+const SESSION_ENDED: i64 = 1_798_758_000;
+
 /// A client whose address is a local server answering its one request with `status` and `body`.
 async fn client_answered(status: &'static str, body: &'static str) -> ReqwestYahooClient {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
@@ -133,7 +136,7 @@ fn parses_meta_price_when_bar_series_is_empty() {
 #[test]
 fn empty_bar_series_yields_no_daily_closes() {
     let body = r#"{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"0P0001RJOO.F","gmtoffset":7200},"indicators":{"quote":[{}],"adjclose":[{}]}}],"error":null}}"#;
-    assert!(parse_daily_closes(body)
+    assert!(parse_daily_closes(body, SESSION_ENDED)
         .unwrap()
         .expect("known symbol")
         .is_empty());
@@ -172,7 +175,9 @@ fn parses_a_daily_close_series() {
         "timestamp":[1781121600,1781208000,1781294400],
         "indicators":{"quote":[{"close":[290.0,291.0,292.0]}]}
     }],"error":null}}"#;
-    let closes = parse_daily_closes(body).unwrap().expect("known symbol");
+    let closes = parse_daily_closes(body, SESSION_ENDED)
+        .unwrap()
+        .expect("known symbol");
     assert_eq!(closes.len(), 3, "one DatedClose per trading day");
     assert_eq!(closes[0].price, 290_000_000);
     assert_eq!(closes[2].price, 292_000_000);
@@ -187,7 +192,9 @@ fn null_close_entries_produce_no_row() {
         "timestamp":[1781121600,1781208000,1781294400],
         "indicators":{"quote":[{"close":[290.0,null,292.0]}]}
     }],"error":null}}"#;
-    let closes = parse_daily_closes(body).unwrap().expect("known symbol");
+    let closes = parse_daily_closes(body, SESSION_ENDED)
+        .unwrap()
+        .expect("known symbol");
     assert_eq!(
         closes.len(),
         2,
@@ -195,7 +202,7 @@ fn null_close_entries_produce_no_row() {
     );
 }
 
-// SPF-033 — a trading day still in progress at the run carries a null (or
+// SPF-033 — a trading day still in progress at the run may carry a null (or
 // absent) close in the chart series: only the completed days produce rows;
 // the in-progress day is written by the next run through the backfill.
 #[test]
@@ -205,7 +212,9 @@ fn in_progress_trading_day_contributes_only_completed_closes() {
         "timestamp":[1780948800,1781121600,1781208000],
         "indicators":{"quote":[{"close":[290.0,292.5,null]}]}
     }],"error":null}}"#;
-    let closes = parse_daily_closes(body).unwrap().expect("known symbol");
+    let closes = parse_daily_closes(body, SESSION_ENDED)
+        .unwrap()
+        .expect("known symbol");
     assert_eq!(
         closes.len(),
         2,
@@ -213,6 +222,48 @@ fn in_progress_trading_day_contributes_only_completed_closes() {
     );
     assert_eq!(closes[0].price, 290_000_000);
     assert_eq!(closes[1].price, 292_500_000);
+}
+
+// #1659 — Yahoo gives the session in progress a close, its live price: 2026-06-11's session,
+// from 13:30 to 20:00 UTC, gives one once it has ended, and the sessions before it always do.
+#[test]
+fn spf_033_a_session_still_open_gives_no_close_though_it_has_a_price() {
+    let body = r#"{"chart":{"result":[{
+        "meta":{"currency":"USD","symbol":"AAPL","gmtoffset":-14400,
+            "currentTradingPeriod":{"regular":{"start":1781184600,"end":1781208000}}},
+        "timestamp":[1781098200,1781190000],
+        "indicators":{"quote":[{"close":[290.0,292.5]}]}
+    }],"error":null}}"#;
+    let end = 1_781_208_000;
+    let days = |now| -> Vec<Date> {
+        let closes = parse_daily_closes(body, now)
+            .unwrap()
+            .expect("known symbol");
+        closes.iter().map(|close| close.date).collect()
+    };
+    assert_eq!(days(end - 1), [day("2026-06-10")]);
+    assert_eq!(days(end), [day("2026-06-10"), day("2026-06-11")]);
+}
+
+// #1659 — the scheduled fetch and the price history ask here: the open session is judged at the
+// time of the request. This one ends in 2100.
+#[tokio::test]
+async fn mkt_191_the_daily_closes_asked_for_leave_out_a_session_still_open() {
+    let asked = client_answered(
+        "200 OK",
+        r#"{"chart":{"result":[{
+            "meta":{"currency":"USD","symbol":"BTC-USD","gmtoffset":0,
+                "currentTradingPeriod":{"regular":{"start":1798848000,"end":4102444800}}},
+            "timestamp":[1798848000],
+            "indicators":{"quote":[{"close":[46953.26]}]}
+        }],"error":null}}"#,
+    )
+    .await;
+    let closes = asked
+        .fetch_daily_closes("BTC-USD", day("2027-01-02"), day("2027-01-02"))
+        .await
+        .expect("an answer");
+    assert_eq!(closes, Some(vec![]));
 }
 
 // MKT-021 — a non-finite or non-positive close is provider garbage and is
@@ -224,7 +275,9 @@ fn non_finite_or_non_positive_closes_produce_no_row() {
         "timestamp":[1781121600,1781208000,1781294400,1781380800],
         "indicators":{"quote":[{"close":[290.0,0.0,-5.0,null]}]}
     }],"error":null}}"#;
-    let closes = parse_daily_closes(body).unwrap().expect("known symbol");
+    let closes = parse_daily_closes(body, SESSION_ENDED)
+        .unwrap()
+        .expect("known symbol");
     assert_eq!(closes.len(), 1, "zero and negative closes must be skipped");
     assert_eq!(closes[0].price, 290_000_000);
 }
@@ -237,7 +290,9 @@ fn parses_daily_close_series_normalizes_gbp_pence() {
         "timestamp":[1781121600],
         "indicators":{"quote":[{"close":[115.75]}]}
     }],"error":null}}"#;
-    let closes = parse_daily_closes(body).unwrap().expect("known symbol");
+    let closes = parse_daily_closes(body, SESSION_ENDED)
+        .unwrap()
+        .expect("known symbol");
     assert_eq!(closes.len(), 1);
     // 115.75 GBp = 1.1575 GBP → 1_157_500 micros.
     assert_eq!(closes[0].price, 1_157_500);
@@ -248,7 +303,7 @@ fn parses_daily_close_series_normalizes_gbp_pence() {
 #[test]
 fn daily_close_series_unknown_symbol_returns_none() {
     let body = r#"{"chart":{"result":null,"error":{"code":"Not Found","description":"No data found, symbol may be delisted"}}}"#;
-    assert_eq!(parse_daily_closes(body).unwrap(), None);
+    assert_eq!(parse_daily_closes(body, SESSION_ENDED).unwrap(), None);
 }
 
 // MKT-196 — a known symbol over a window without a trading day (a weekend)
@@ -256,13 +311,16 @@ fn daily_close_series_unknown_symbol_returns_none() {
 #[test]
 fn daily_close_series_for_a_window_without_a_trading_day_is_known_and_empty() {
     let body = r#"{"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL","gmtoffset":-14400},"indicators":{"quote":[{}],"adjclose":[{}]}}],"error":null}}"#;
-    assert_eq!(parse_daily_closes(body).unwrap(), Some(Vec::new()));
+    assert_eq!(
+        parse_daily_closes(body, SESSION_ENDED).unwrap(),
+        Some(Vec::new())
+    );
 }
 
 // Malformed JSON is an Err.
 #[test]
 fn daily_close_series_malformed_json_returns_err() {
-    assert!(parse_daily_closes("not json {{").is_err());
+    assert!(parse_daily_closes("not json {{", SESSION_ENDED).is_err());
 }
 
 // SPF-030 — each close is dated to its trading day via the parallel timestamp.
@@ -274,7 +332,9 @@ fn parses_daily_close_series_dates_each_close_to_its_trading_day() {
         "timestamp":[1780948800,1781121600],
         "indicators":{"quote":[{"close":[290.0,292.0]}]}
     }],"error":null}}"#;
-    let closes = parse_daily_closes(body).unwrap().expect("known symbol");
+    let closes = parse_daily_closes(body, SESSION_ENDED)
+        .unwrap()
+        .expect("known symbol");
     assert_eq!(closes[0].date, day("2026-06-08"));
     assert_eq!(closes[1].date, day("2026-06-10"));
 }
@@ -411,7 +471,7 @@ fn an_inexact_factor_is_rounded_half_up_to_the_micro() {
 #[test]
 fn the_dividend_adjusted_close_is_never_used() {
     let body = r#"{"chart":{"result":[{"meta":{"currency":"USD"},"timestamp":[1658131200],"indicators":{"quote":[{"close":[100.0]}],"adjclose":[{"adjclose":[90.0]}]}}],"error":null}}"#;
-    let closes = parse_daily_closes(body)
+    let closes = parse_daily_closes(body, SESSION_ENDED)
         .expect("parse")
         .expect("known symbol");
     assert_eq!(closes[0].price, 100_000_000);
