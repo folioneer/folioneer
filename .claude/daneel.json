@@ -27,7 +27,7 @@
     "target": 30
   },
   "backlog": {
-    "target": 100
+    "target": 300
   },
   "review": {
     "owners": "docs/README.md",
