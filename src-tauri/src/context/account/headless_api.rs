@@ -1,11 +1,11 @@
-//! The accounts for the AI agent and the command line (AGT-040, AGT-110, AGT-111, CLI-018): what
+//! The accounts for the AI agent (AGT-040, AGT-110, AGT-111): what
 //! `api.rs` is to the window.
 
 use jiff::civil::Date;
 
 use super::{Account, AccountError, AccountService};
 
-/// AGT-040, CLI-018 — the accounts by name, archived or not.
+/// AGT-040 — the accounts by name, archived or not.
 pub async fn accounts_by_name(accounts: &AccountService) -> Result<Vec<Account>, AccountError> {
     accounts.get_all_by_name().await
 }

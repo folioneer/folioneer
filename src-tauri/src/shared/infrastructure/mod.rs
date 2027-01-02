@@ -25,5 +25,3 @@ pub mod scheduler;
 pub mod site;
 /// Unit of work — one transaction across bounded contexts (ADR-006, B26).
 pub mod uow;
-/// The lock the application window holds on its data folder while it runs (CLI-030).
-pub mod window_lock;

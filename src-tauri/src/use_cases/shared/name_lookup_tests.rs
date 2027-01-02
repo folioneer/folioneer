@@ -10,10 +10,10 @@ fn account(id: &str, name: &str) -> Account {
     )
 }
 
-// CLI-011 — accounts match by name, case ignored for every letter; two accounts sharing a
+// AGT-044A — accounts match by name, case ignored for every letter; two accounts sharing a
 // name are ambiguous rather than a silent pick.
 #[test]
-fn cli_011_accounts_match_by_name_and_refuse_a_shared_one() {
+fn agt_044a_accounts_match_by_name_and_refuse_a_shared_one() {
     let accounts = vec![
         account("a1", "Épargne"),
         account("a2", "PEA"),

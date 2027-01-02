@@ -67,7 +67,7 @@ async fn computer_running(version: &'static str) -> Computer {
         .pool;
     let store = PortfolioStore::new(pool.clone(), folder.path().to_path_buf(), version);
     Computer {
-        services: AppContainer::for_headless(pool.clone()),
+        services: AppContainer::build(pool.clone(), None, None, None),
         backup: BackupUseCase::new(
             Arc::new(store),
             Arc::new(NoAgent),

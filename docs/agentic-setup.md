@@ -86,8 +86,6 @@ The pieces only this repository has: the tools of its build.
   the installed application's data.
 - `scripts/dev-seed.py` — seeds the development data folder with a detached copy of
   the installed application's database. Never: writes to the source.
-- `scripts/build-cli-sidecar.mjs` — builds the console program the Windows installer
-  ships beside the application. Never: run by hand.
 - `scripts/coverage-strip-tests.py` — removes inline Rust test modules from a coverage
   report. Never: removes production lines.
 - `scripts/coverage-preflight.sh` — refuses a coverage run this machine would stop for

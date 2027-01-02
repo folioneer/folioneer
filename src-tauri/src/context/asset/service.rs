@@ -69,7 +69,7 @@ impl AssetService {
             .collect())
     }
 
-    /// CLI-019 — the assets a purchase or a sale can be recorded on (TRX-064), ordered by
+    /// AGT-040 — the assets a purchase or a sale can be recorded on (TRX-064), ordered by
     /// name with case ignored; archived ones only when asked.
     pub async fn get_non_cash_assets_by_name(
         &self,
@@ -92,7 +92,7 @@ impl AssetService {
             })
     }
 
-    /// CLI-011 — the one asset `typed` names; a Cash Asset is never matched.
+    /// AGT-044A — the one asset `typed` names; a Cash Asset is never matched.
     pub async fn find_asset_by_name(&self, typed: &str) -> StdResult<Asset, AssetError> {
         let known = self.get_non_cash_assets().await?;
         Ok(asset_named(&known, typed)?.clone())
@@ -190,7 +190,7 @@ impl AssetService {
         Ok(asset)
     }
 
-    /// CLI-026 — adds an asset described by name, through the rules of the window's form
+    /// AGT-064 — adds an asset described by name, through the rules of the window's form
     /// and no other. A reference another asset has, archived or not, without the two being
     /// the same asset (AST-032), is allowed and reported. The risk level left out is the
     /// class's default; an exchange is found by its code (AST-001).
@@ -445,14 +445,14 @@ fn cash_asset(currency: &str) -> Result<Asset> {
 pub trait AssetServiceContract: Send + Sync {
     /// Every asset a purchase or a sale can be recorded on: all but the Cash Assets (TRX-064).
     async fn get_non_cash_assets(&self) -> StdResult<Vec<Asset>, AssetError>;
-    /// The same assets ordered by name, archived ones only when asked (CLI-019).
+    /// The same assets ordered by name, archived ones only when asked (AGT-040).
     async fn get_non_cash_assets_by_name(
         &self,
         include_archived: bool,
     ) -> StdResult<Vec<Asset>, AssetError>;
-    /// Adds an asset described by name, its defaults decided here (CLI-026).
+    /// Adds an asset described by name, its defaults decided here (AGT-064).
     async fn add_named_asset(&self, named: NamedAsset) -> StdResult<AddedAsset, AssetError>;
-    /// CLI-011 — the one asset `typed` names.
+    /// AGT-044A — the one asset `typed` names.
     async fn find_asset_by_name(&self, typed: &str) -> StdResult<Asset, AssetError>;
     /// Retrieves a single asset by ID.
     async fn get_asset_by_id(&self, asset_id: &str) -> StdResult<Option<Asset>, AssetError>;
@@ -489,13 +489,6 @@ pub trait AssetServiceContract: Send + Sync {
         to: Option<Date>,
         page: usize,
     ) -> StdResult<ListedPrices, AssetError>;
-    /// See [`AssetService::record_asset_price_in_micros`].
-    async fn record_asset_price_in_micros(
-        &self,
-        asset_id: &str,
-        date: Date,
-        price_micros: i64,
-    ) -> StdResult<AssetPrice, AssetError>;
     /// See [`AssetService::preview_price_by_agent`].
     async fn preview_price_by_agent(
         &self,
@@ -607,14 +600,6 @@ impl AssetServiceContract for AssetService {
         self.prices_listed(asset, from, to, page).await
     }
 
-    async fn record_asset_price_in_micros(
-        &self,
-        asset_id: &str,
-        date: Date,
-        price_micros: i64,
-    ) -> StdResult<AssetPrice, AssetError> {
-        AssetService::record_asset_price_in_micros(self, asset_id, date, price_micros).await
-    }
     async fn preview_price_by_agent(
         &self,
         asset_id: &str,

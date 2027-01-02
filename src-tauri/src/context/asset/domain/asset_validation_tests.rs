@@ -117,7 +117,7 @@ fn ast_043_a_forbidden_field_is_told_as_forbidden_whatever_it_holds() {
     );
 }
 
-// AST-S10 — what an AI agent and the command line read names each field, with its code, and
+// AST-S10 — what an AI agent reads names each field, with its code, and
 // repeats nothing they typed.
 #[test]
 fn ast_s10_the_refusal_names_each_field_with_its_code() {

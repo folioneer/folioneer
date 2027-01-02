@@ -1,4 +1,4 @@
-//! The account and the asset a person named by what they typed (CLI-011): each recording by
+//! The account and the asset a person named by what they typed (AGT-044A): each recording by
 //! name finds them so.
 
 use crate::context::account::{Account, AccountService};
@@ -6,7 +6,7 @@ use crate::context::asset::{asset_named, AssetError, AssetServiceContract};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::name::same_name;
 
-/// Why an account or an asset named by what a user typed was not found (CLI-011).
+/// Why an account or an asset named by what a user typed was not found (AGT-044B).
 #[derive(Debug, thiserror::Error, serde::Serialize, Clone, PartialEq, Eq)]
 #[serde(tag = "code")]
 pub enum NameLookupError {
@@ -40,7 +40,7 @@ pub enum NameLookupError {
 }
 
 impl NameLookupError {
-    /// CLI-011 — why `asset_named` found no one asset. It refuses by the name alone; any other
+    /// AGT-044B — why `asset_named` found no one asset. It refuses by the name alone; any other
     /// rejection is told in the log and read as a portfolio that cannot be read.
     pub fn of_asset(error: &AssetError) -> Self {
         match error {
@@ -58,7 +58,7 @@ impl NameLookupError {
     }
 }
 
-/// The account and asset a user named by what they typed (CLI-011).
+/// The account and asset a user named by what they typed (AGT-044A).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedTarget {
     /// The account's id.
@@ -73,7 +73,7 @@ pub struct NamedTarget {
     pub asset_reference: String,
 }
 
-/// CLI-011 — the one account with this name.
+/// AGT-044A — the one account with this name.
 fn match_account<'a>(accounts: &'a [Account], typed: &str) -> Result<&'a Account, NameLookupError> {
     let mut matches = accounts
         .iter()
@@ -91,7 +91,7 @@ fn match_account<'a>(accounts: &'a [Account], typed: &str) -> Result<&'a Account
     Ok(account)
 }
 
-/// CLI-011 — the one account with this name and the one asset with this name or
+/// AGT-044A — the one account with this name and the one asset with this name or
 /// reference, case ignored for every letter; a Cash Asset is never matched (CSH-018,
 /// TRX-064). Nothing is written.
 pub async fn find_by_name(
@@ -119,7 +119,7 @@ pub async fn find_by_name(
     })
 }
 
-/// CLI-011 — the one account with this name, for a recording that names no asset.
+/// AGT-044A — the one account with this name, for a recording that names no asset.
 pub async fn find_account_by_name(
     account_service: &AccountService,
     typed: &str,

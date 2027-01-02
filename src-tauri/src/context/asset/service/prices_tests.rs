@@ -234,28 +234,6 @@ async fn mkt_103_an_agents_price_is_refused_like_any_price() {
     ));
 }
 
-// CLI-029 — a price the owner typed on the command line is the owner's own: source
-// Manual, replacing what was there (MKT-025).
-#[tokio::test]
-async fn cli_029_a_typed_price_in_micros_is_manual_and_replaces() {
-    let mut ar = MockAssetRepository::new();
-    ar.expect_get_by_id()
-        .times(1)
-        .return_once(|_| Ok(Some(make_asset("asset-id", false))));
-    let mut pr = MockAssetPriceRepository::new();
-    pr.expect_get_by_asset_and_date().never();
-    pr.expect_upsert()
-        .times(1)
-        .withf(|price| price.source == AssetPriceSource::Manual && price.price == 512_300_000)
-        .returning(|_| Ok(()));
-    let svc = make_svc(ar, pr);
-    let recorded = svc
-        .record_asset_price_in_micros("asset-id", day("2019-12-31"), 512_300_000)
-        .await
-        .expect("recorded");
-    assert_eq!(recorded.price, 512_300_000);
-}
-
 // MKT-021 — record_asset_price rejects price <= 0
 #[tokio::test]
 async fn test_record_asset_price_rejects_non_positive_price() {

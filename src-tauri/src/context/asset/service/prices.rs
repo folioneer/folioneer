@@ -55,19 +55,6 @@ impl AssetService {
             .map(|_| ())
     }
 
-    /// Records (or overwrites) a price given in micro-units, as the owner's own (MKT-101):
-    /// the command line reads its figure as a decimal, never as a float (CLI-029).
-    pub async fn record_asset_price_in_micros(
-        &self,
-        asset_id: &str,
-        date: Date,
-        price_micros: i64,
-    ) -> StdResult<AssetPrice, AssetError> {
-        ensure_asset_writable_for_price(&*self.asset_repo, asset_id).await?;
-        self.write_price(asset_id, date, price_micros, AssetPriceSource::Manual)
-            .await
-    }
-
     /// MKT-103 — records (or overwrites) a price an agent gave, with the source `Agent`:
     /// the latest write wins, as for every price (MKT-025).
     pub async fn record_asset_price_by_agent(

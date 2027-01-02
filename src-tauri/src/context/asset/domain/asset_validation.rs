@@ -10,7 +10,7 @@ use specta::Type;
 use std::str::FromStr;
 
 /// Why one field of an asset is to correct (AST-043). Its text names the field, for an AI
-/// agent and the command line; the value refused is never part of it.
+/// agent; the value refused is never part of it.
 #[derive(Debug, thiserror::Error, Serialize, Type, Clone, PartialEq, Eq)]
 #[serde(tag = "code")]
 pub enum AssetInvalidReason {

@@ -2,7 +2,7 @@
 pub mod asset;
 /// The classes and the kinds of an asset, their defaults and their forms (AST-030, AST-037).
 pub mod asset_kind;
-/// The asset a person names (CLI-011).
+/// The asset a person names (AGT-044A).
 pub mod asset_name;
 /// AssetPrice aggregate, repository trait, AssetPriceSource, and PriceProvider trait.
 pub mod asset_price;

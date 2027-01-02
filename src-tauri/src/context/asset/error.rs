@@ -67,13 +67,13 @@ pub enum AssetError {
         /// The ID the caller asked for.
         id: String,
     },
-    /// No asset but a Cash Asset has what was typed for name or reference (CLI-011).
+    /// No asset but a Cash Asset has what was typed for name or reference (AGT-044B).
     #[error("no asset matches {typed}")]
     NameNotFound {
         /// What the person typed.
         typed: String,
     },
-    /// More than one asset has what was typed for name or reference (CLI-011).
+    /// More than one asset has what was typed for name or reference (AGT-044B).
     #[error("more than one asset matches {typed}")]
     NameAmbiguous {
         /// What the person typed.

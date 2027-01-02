@@ -542,7 +542,7 @@ async setReferenceCurrency(currency: string) : Promise<Result<null, CurrencyErro
 },
 /**
  * ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters. The
- * window's only: no AI agent tool nor command line sets it (ACC-041G).
+ * window's only: no AI agent tool sets it (ACC-041G).
  */
 async setPortfolioCountry(country: string) : Promise<Result<null, CurrencyError>> {
     try {
@@ -3046,11 +3046,11 @@ export type AssetError =
  */
 { code: "AssetNotFound"; id: string } | 
 /**
- * No asset but a Cash Asset has what was typed for name or reference (CLI-011).
+ * No asset but a Cash Asset has what was typed for name or reference (AGT-044B).
  */
 { code: "NameNotFound"; typed: string } | 
 /**
- * More than one asset has what was typed for name or reference (CLI-011).
+ * More than one asset has what was typed for name or reference (AGT-044B).
  */
 { code: "NameAmbiguous"; typed: string } | 
 /**
@@ -3066,7 +3066,7 @@ export type AssetError =
 { code: "DatabaseError" }
 /**
  * Why one field of an asset is to correct (AST-043). Its text names the field, for an AI
- * agent and the command line; the value refused is never part of it.
+ * agent; the value refused is never part of it.
  */
 export type AssetInvalidReason = 
 /**
@@ -5860,7 +5860,7 @@ exchange_rate: number | null }
  */
 export type OpeningBalancePreview = { 
 /**
- * TRX-065 — the total cost is 0: the form and the command line warn, never block.
+ * TRX-065 — the total cost is 0: the form warns, it never blocks.
  */
 zero_cost: boolean }
 /**

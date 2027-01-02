@@ -144,7 +144,7 @@ fn refusal_from_agent_share_exchange(error: &AgentShareExchangeError) -> Refusal
     }
 }
 
-/// AGT-065B — the share exchange's refusals keep their codes (CLI-021).
+/// AGT-065B — the share exchange's refusals keep their codes (AGT-048).
 fn refusal_from_share_exchange(error: &ShareExchangeError) -> Refusal {
     match error {
         ShareExchangeError::Account(error) => refusal_from_account(error),

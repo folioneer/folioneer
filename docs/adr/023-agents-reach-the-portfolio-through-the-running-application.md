@@ -26,7 +26,7 @@ Alternatives considered:
 ## Consequences
 
 - **Pros**: closing the application or switching the setting off ends every agent's access, with nothing left listening; consent lives in the window, where the owner is; the rules that guard a recording are the window's, with no second copy to keep in step.
-- **Cons**: an agent cannot work while the application is closed — the command line remains the way to record then (CLI-030). Each system needs its own channel: a system without one has no agent connection until it is written.
+- **Cons**: an agent cannot work while the application is closed. Each system needs its own channel: a system without one has no agent connection until it is written.
 
 ## Guard
 

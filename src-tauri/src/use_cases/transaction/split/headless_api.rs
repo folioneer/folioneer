@@ -57,7 +57,7 @@ pub enum SplitAsked {
 }
 
 impl SplitAsked {
-    /// The account and the asset it names, on its date or else `today` (CLI-011).
+    /// The account and the asset it names, on its date or else `today` (AGT-044A).
     async fn found(&self, by_name: &ByName, today: Date) -> Result<HoldingAsked, Refusal> {
         let (account, asset, date) = match self {
             Self::Split(split) => (&split.account, &split.asset, split.date),

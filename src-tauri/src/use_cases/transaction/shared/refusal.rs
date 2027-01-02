@@ -1,4 +1,4 @@
-//! A refusal told to whoever asked (CLI-021, AGT-044): a stable code a script can test and a
+//! A refusal told to whoever asked (AGT-048): a stable code an agent can test and a
 //! sentence for a person, for the errors every recording by name meets.
 
 use crate::core::BACKEND;
@@ -10,7 +10,7 @@ use crate::shared::domain::quantity::non_cash_quantity_text;
 use crate::use_cases::shared::by_name;
 use crate::use_cases::shared::name_lookup::NameLookupError;
 
-/// A refusal: a stable code a script can test and a sentence for a person (CLI-021).
+/// A refusal: a stable code an agent can test and a sentence for a person (AGT-048).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
     /// The code: the recording's own, or the asking interface's.
@@ -34,8 +34,8 @@ impl From<by_name::Refusal> for Refusal {
     }
 }
 
-/// CLI-011 — a name the use case could not resolve, naming only what was typed, with any
-/// control character escaped: the sentence is printed to a terminal and read by an agent.
+/// AGT-044B — a name the use case could not resolve, naming only what was typed, with any
+/// control character escaped: the sentence is read by an agent.
 pub fn refusal_from_lookup(error: &NameLookupError) -> Refusal {
     let message = match error {
         NameLookupError::AccountNotFound { typed } => {
@@ -56,7 +56,7 @@ pub fn refusal_from_lookup(error: &NameLookupError) -> Refusal {
         NameLookupError::AssetAmbiguous { typed } => {
             let typed = typed.escape_debug();
             format!(
-                "\"{typed}\" matches more than one asset — use its name, its ISIN, or its reference with its exchange (ASML@XAMS)"
+                "\"{typed}\" matches more than one asset — name it by what it alone has: its name, its reference, its ISIN, or its reference with its exchange (ASML@XAMS)"
             )
         }
         NameLookupError::DatabaseError => "the portfolio could not be read".to_string(),
@@ -67,10 +67,10 @@ pub fn refusal_from_lookup(error: &NameLookupError) -> Refusal {
     }
 }
 
-/// CLI-021 — a price's rejection keeps its code; the sentence is the command line's.
+/// AGT-048 — a price's rejection keeps its code; the sentence is for a person.
 pub fn refusal_from_asset(error: &AssetError) -> Refusal {
     let message = match error {
-        // CLI-011 — a name the asset was not found by reads as every recording's.
+        // AGT-044B — a name the asset was not found by reads as every recording's.
         AssetError::NameNotFound { .. } | AssetError::NameAmbiguous { .. } => {
             return refusal_from_lookup(&NameLookupError::of_asset(error))
         }
@@ -99,7 +99,7 @@ pub fn refusal_from_asset_read(error: &AssetError) -> Refusal {
     }
 }
 
-/// The code a rejection carries on the wire: its serde tag (CLI-021); `Unknown`, told in the log,
+/// The code a rejection carries on the wire: its serde tag (AGT-048); `Unknown`, told in the log,
 /// when it has none.
 pub fn code_of(error: &(impl Serialize + std::fmt::Debug)) -> String {
     let written = serde_json::to_value(error);
@@ -117,7 +117,7 @@ pub fn code_of(error: &(impl Serialize + std::fmt::Debug)) -> String {
     }
 }
 
-/// CLI-021 — a recording rejection keeps its code; the sentence is the command line's. Every
+/// AGT-048 — a recording rejection keeps its code; the sentence is for a person. Every
 /// variant is named, so a new one fails to compile until it has a sentence.
 #[expect(clippy::too_many_lines, reason = "one match: a sentence per refusal")]
 pub fn refusal_from_account(error: &AccountError) -> Refusal {

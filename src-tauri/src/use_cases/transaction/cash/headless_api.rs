@@ -1,4 +1,4 @@
-//! The cash use case for the AI agent and the command line (CLI-027, AGT-044,
+//! The cash use case for the AI agent (AGT-060,
 //! AGT-072): what `api.rs` is to the window, with the account by its name.
 
 use jiff::civil::Date;
@@ -30,7 +30,7 @@ pub enum Cash {
     TakenOut,
 }
 
-/// CLI-027 — records a deposit or a withdrawal on the account named.
+/// AGT-060 — records a deposit or a withdrawal on the account named.
 pub async fn record_cash(
     by_name: &ByName,
     uc: &CashUseCase,

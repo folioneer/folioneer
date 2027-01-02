@@ -1,4 +1,4 @@
-//! The income use case for the AI agent and the command line (AGT-063, AGT-066,
+//! The income use case for the AI agent (AGT-063, AGT-066,
 //! AGT-072): what `api.rs` is to the window, with the account and the asset by their names.
 
 use jiff::civil::Date;
@@ -45,7 +45,7 @@ pub struct InterestCredit {
     pub note: Option<String>,
 }
 
-/// `command-line.md § holding dividend` — records a dividend of the paying asset named, on the
+/// AGT-060 — records a dividend of the paying asset named, on the
 /// account named.
 pub async fn record_named_dividend(
     by_name: &ByName,
@@ -154,7 +154,7 @@ pub async fn record_named_interest(
     })
 }
 
-/// CLI-021 — a dividend's rejection keeps its code; the sentence is the command line's.
+/// AGT-048 — a dividend's rejection keeps its code; the sentence is for a person.
 fn refusal_from_dividend(error: &DividendError) -> Refusal {
     match error {
         DividendError::Account(error) => refusal_from_account(error),

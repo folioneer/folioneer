@@ -421,8 +421,8 @@ impl AgentTools {
         }))
     }
 
-    /// AGT-064 — adds an asset through the rules of the window's form, as the command line
-    /// does (CLI-026): the core decides what is left out. It takes a place of the session's
+    /// AGT-064 — adds an asset through the rules of the window's form: the core
+    /// decides what is left out. It takes a place of the session's
     /// limit (AGT-047) and the window is told.
     async fn add_asset(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
         let kind = asset_kind(arguments)?;

@@ -6,7 +6,7 @@
 
 ## Context
 
-The core serves three consumers: the window, the command line and an AI agent (MCP).
+The core serves two consumers: the window and an AI agent (MCP).
 Until this decision, `docs/frontend-rules.md` F32 said the window never groups, orders or
 filters by business meaning, and A12 (`scripts/arch-check.py`) failed on any new `.sort(` or
 `.filter(` in feature code. So a display-only need landed in the core: the specs gave the
@@ -26,8 +26,8 @@ add up, such as a return, are what the core exists to handle.
   chronological order; lots in the order a cost basis method takes them.
 - **No → the surface's**, on the rows it received: an alphabetical picker, a table re-sorted
   by a clicked column, the Cash row first, holdings grouped by class, a text search over a
-  page. The window does it in a hook or a presenter, the command line in its own
-  formatting, an AI agent on what it reads.
+  page. The window does it in a hook or a presenter, an AI agent
+  on what it reads.
 
 **Figures are always the core's.** Every named figure — an account's total, the
 portfolio's total in the reference currency, a performance, an unrealized gain — is
@@ -39,8 +39,8 @@ is a core parameter. No surface computes a figure, not even a subtotal of the ro
 **Two exceptions stay with the core, even for a display need:**
 
 - **A deterministic default order**: every list the core returns comes in a stable order
-  (for instance by name, then by identifier), so the command line's output does not shift
-  between calls and an agent reading page after page neither misses nor repeats a row.
+  (for instance by name, then by identifier), so an agent reading
+  page after page neither misses nor repeats a row.
   Surfaces stay free to re-sort.
 - **Paginated or large lists**: a surface can only sort or filter what it received, so on
   a paginated or long list sorting and filtering stay query parameters the core applies,
@@ -49,7 +49,7 @@ is a core parameter. No surface computes a figure, not even a subtotal of the ro
 Alternatives considered:
 
 - **Every sort and filter in the core** (F32 as it stood) — rejected: display-only
-  parameters that the command line and an agent never call, and a core change for each new
+  parameters that an agent never calls, and a core change for each new
   screen.
 - **Every sort and filter in the surfaces** — rejected: each surface would rebuild the
   business orders and filters (a ledger's order, archived accounts left out), and they

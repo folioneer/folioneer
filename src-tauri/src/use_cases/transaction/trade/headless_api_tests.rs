@@ -1,9 +1,9 @@
 use super::*;
 use crate::context::account::AccountError;
 
-// CLI-021 — an opening balance's own rejections keep their code too.
+// AGT-048 — an opening balance's own rejections keep their code too.
 #[test]
-fn cli_021_opening_balance_rejections_keep_their_code() {
+fn agt_048_opening_balance_rejections_keep_their_code() {
     let archived = refusal_from_open(&OpenHoldingError::UseCase(OpenHoldingTask::ArchivedAsset));
     assert_eq!(
         (archived.code.as_str(), archived.message.as_str()),

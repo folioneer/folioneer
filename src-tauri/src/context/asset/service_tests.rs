@@ -121,10 +121,10 @@ fn named(name: &str, reference: &str) -> NamedAsset {
     }
 }
 
-// CLI-026 — what is left out is decided here: the class's risk level, no
+// AGT-064 — what is left out is decided here: the class's risk level, no
 // interest.
 #[tokio::test]
-async fn cli_026_a_named_asset_takes_the_class_risk_and_no_interest() {
+async fn agt_064_a_named_asset_takes_the_class_risk_and_no_interest() {
     let mut ar = MockAssetRepository::new();
     ar.expect_get_all_including_archived()
         .returning(|| Ok(vec![make_asset("aapl", false)]));
@@ -428,10 +428,10 @@ async fn ast_035_the_assets_the_rules_would_refuse_are_reported_with_their_probl
     );
 }
 
-// AST-032 / CLI-026 — a reference another asset has is allowed — one ticker, several
+// AST-032 — a reference another asset has is allowed — one ticker, several
 // markets — and reported; a new reference is not.
 #[tokio::test]
-async fn cli_026_a_shared_reference_is_added_and_reported() {
+async fn agt_064_a_shared_reference_is_added_and_reported() {
     for (reference, shared) in [(" ref ", true), ("NEW", false)] {
         let mut ar = MockAssetRepository::new();
         ar.expect_get_all_including_archived().returning(|| {
@@ -457,10 +457,10 @@ async fn cli_026_a_shared_reference_is_added_and_reported() {
     }
 }
 
-// CLI-026 — an exchange is found by its code, case ignored; one that does not exist is
+// AGT-064 — an exchange is found by its code, case ignored; one that does not exist is
 // refused.
 #[tokio::test]
-async fn cli_026_an_exchange_is_found_by_the_code_typed() {
+async fn agt_064_an_exchange_is_found_by_the_code_typed() {
     let svc = || {
         let mut ar = MockAssetRepository::new();
         ar.expect_get_all_including_archived()

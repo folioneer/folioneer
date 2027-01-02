@@ -17,7 +17,6 @@ use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
 use crate::refused_start;
 use crate::shared::infrastructure::container::AppContainer;
 use crate::shared::infrastructure::picked_path::PickedPaths;
-use crate::shared::infrastructure::window_lock::WindowLock;
 use crate::use_cases::files::backup::BackupUseCase;
 use crate::use_cases::files::csv_import::CsvImportUseCase;
 use crate::use_cases::files::data_export::DataExportUseCase;
@@ -110,36 +109,6 @@ pub fn run() {
             app_handle.manage(PickedPaths::default());
             // REP — before the portfolio is opened: the report needs none of it.
             app_handle.manage(Arc::new(problem_report::of_this_computer(&dirs.log_dir)));
-
-            // CLI-030 — the window owns the portfolio while it runs: a command-line write
-            // finding the lock held refuses. Held until the process ends.
-            match WindowLock::acquire(&dirs.local_data_dir) {
-                Ok(Some(lock)) => {
-                    app_handle.manage(HeldWindowLock(lock));
-                }
-                Ok(None) => {
-                    // A command writing right now holds it for a moment: take it once free.
-                    let data_dir = dirs.local_data_dir.clone();
-                    let handle = app_handle.clone();
-                    std::thread::spawn(move || loop {
-                        std::thread::sleep(std::time::Duration::from_millis(500));
-                        match WindowLock::acquire(&data_dir) {
-                            Ok(Some(lock)) => {
-                                handle.manage(HeldWindowLock(lock));
-                                break;
-                            }
-                            Ok(None) => continue,
-                            Err(error) => {
-                                tracing::warn!(target: BACKEND, err = %error, "window lock unavailable");
-                                break;
-                            }
-                        }
-                    });
-                }
-                Err(error) => {
-                    tracing::warn!(target: BACKEND, err = %error, "window lock unavailable");
-                }
-            }
 
             // DEM-016 — the portfolio in use, managed before anything can be called: the
             // invoke guard below reads it.
@@ -498,7 +467,3 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
-
-/// The data folder lock this window holds for as long as it runs (CLI-030).
-// Held only for its release when the window's process ends; never read.
-struct HeldWindowLock(#[allow(dead_code)] WindowLock);

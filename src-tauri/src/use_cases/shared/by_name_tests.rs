@@ -43,9 +43,9 @@ impl NameLookup for OneAccount {
     }
 }
 
-// CLI-011 — the date typed is kept; without one, the day is today.
+// AGT-044 — the date typed is kept; without one, the day is today.
 #[tokio::test]
-async fn cli_011_an_account_is_asked_on_the_date_typed_or_today() {
+async fn agt_044_an_account_is_asked_on_the_date_typed_or_today() {
     let by_name = ByName::new(Arc::new(OneAccount));
     let today = day("2024-06-01");
     let typed = by_name
@@ -60,9 +60,9 @@ async fn cli_011_an_account_is_asked_on_the_date_typed_or_today() {
     assert_eq!(undated.date, EntryDate::on_the_day(today));
 }
 
-// CLI-011 — a name the lookup refuses is refused for its name, not for a rule.
+// AGT-044B — a name the lookup refuses is refused for its name, not for a rule.
 #[tokio::test]
-async fn cli_011_a_name_not_found_is_a_refusal_of_the_name() {
+async fn agt_044b_a_name_not_found_is_a_refusal_of_the_name() {
     let refused = ByName::new(Arc::new(OneAccount))
         .account("Nowhere", None, day("2024-06-01"))
         .await;
@@ -72,10 +72,10 @@ async fn cli_011_a_name_not_found_is_a_refusal_of_the_name() {
     ));
 }
 
-// CLI-011 — an asset is asked in its account, on the date typed or today; a name the lookup
+// AGT-044, AGT-044A — an asset is asked in its account, on the date typed or today; a name the lookup
 // refuses is refused for its name.
 #[tokio::test]
-async fn cli_011_an_asset_is_asked_in_its_account_on_the_date_typed_or_today() {
+async fn agt_044a_an_asset_is_asked_in_its_account_on_the_date_typed_or_today() {
     let by_name = ByName::new(Arc::new(OneAccount));
     let today = day("2024-06-01");
     let typed = by_name

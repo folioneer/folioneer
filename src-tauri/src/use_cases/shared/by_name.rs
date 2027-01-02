@@ -1,5 +1,5 @@
-//! What the AI agent and the command line ask by name, turned into what a use
-//! case takes: the names of the account and the asset into both, no date into today (CLI-011). It holds no
+//! What the AI agent asks by name, turned into what a use
+//! case takes: the names of the account and the asset into both (AGT-044A), no date into today (AGT-044). It holds no
 //! business rule and calls no use case.
 
 use std::sync::Arc;
@@ -26,10 +26,10 @@ pub enum Refusal {
 /// The lookup by name the adapter reads through, and nothing else of the portfolio.
 #[async_trait]
 pub trait NameLookup: Send + Sync {
-    /// CLI-011 — the one account `typed` names.
+    /// AGT-044A — the one account `typed` names.
     async fn account_named(&self, typed: &str) -> Result<Account, NameLookupError>;
 
-    /// CLI-011 — the one account and the one asset, never cash, that were typed.
+    /// AGT-044A — the one account and the one asset, never cash, that were typed.
     async fn holding_named(
         &self,
         account: &str,
@@ -84,7 +84,7 @@ pub struct HoldingAsked {
     pub asset_reference: String,
 }
 
-/// The adapter the agent and the command line enter a use case through.
+/// The adapter the agent enters a use case through.
 pub struct ByName {
     names: Arc<dyn NameLookup>,
 }

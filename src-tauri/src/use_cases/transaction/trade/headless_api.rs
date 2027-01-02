@@ -1,4 +1,4 @@
-//! The trade use case for the AI agent and the command line (CLI-011, CLI-012,
+//! The trade use case for the AI agent (AGT-044A, TRX-012,
 //! AGT-044, AGT-072): what `api.rs` is to the window, with the account and the asset by their
 //! names.
 
@@ -78,7 +78,7 @@ impl TradeAsked {
     }
 }
 
-/// CLI-011 / CLI-012 — records an opening balance, a purchase or a sale of the asset named, in
+/// AGT-044 — records an opening balance, a purchase or a sale of the asset named, in
 /// the account named, through the rules of the window. `today` is the date used when none is
 /// given.
 pub async fn record_named_trade(
@@ -212,7 +212,7 @@ fn split(trade: &Trade) -> (i64, Option<i64>) {
     }
 }
 
-/// CLI-021 — an opening balance's rejection keeps its code; the sentence is the command line's.
+/// AGT-048 — an opening balance's rejection keeps its code; the sentence is for a person.
 fn refusal_from_open(error: &OpenHoldingError) -> Refusal {
     match error {
         OpenHoldingError::Account(error) => refusal_from_account(error),

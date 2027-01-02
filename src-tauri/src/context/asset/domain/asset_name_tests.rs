@@ -38,10 +38,10 @@ fn cash() -> Asset {
     )
 }
 
-// CLI-011 — an asset is named by its name, its reference, its ISIN or its reference with its
+// AGT-044A — an asset is named by its name, its reference, its ISIN or its reference with its
 // exchange, the case ignored.
 #[test]
-fn cli_011_an_asset_is_named_four_ways() {
+fn agt_044a_an_asset_is_named_four_ways() {
     let assets = [
         asset("a1", "Énergie", "ASML", Some("XAMS")),
         asset("a2", "Other", "OTH", None),
@@ -53,9 +53,9 @@ fn cli_011_an_asset_is_named_four_ways() {
     }
 }
 
-// CLI-011 — a reference two assets share is ambiguous; its exchange tells them apart.
+// AGT-044B — a reference two assets share is ambiguous; its exchange tells them apart.
 #[test]
-fn cli_011_a_shared_reference_is_ambiguous_without_its_exchange() {
+fn agt_044b_a_shared_reference_is_ambiguous_without_its_exchange() {
     let assets = [
         asset("a1", "One", "ASML", Some("XAMS")),
         asset("a2", "Two", "ASML", Some("XNAS")),
@@ -73,9 +73,9 @@ fn cli_011_a_shared_reference_is_ambiguous_without_its_exchange() {
     );
 }
 
-// CLI-011, CSH-018 — a Cash Asset is never matched.
+// AGT-044A, CSH-018 — a Cash Asset is never matched.
 #[test]
-fn cli_011_a_cash_asset_is_not_found() {
+fn agt_044a_a_cash_asset_is_not_found() {
     assert_eq!(
         asset_named(&[cash()], "EUR").map(|found| found.id.as_str()),
         Err(AssetError::NameNotFound {
