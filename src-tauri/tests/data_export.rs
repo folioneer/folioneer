@@ -19,7 +19,8 @@ use folioneer_lib::context::account_import::{
     AccountImportService, FsImportMapperStore, ImportMapperDraft, SqliteMapperChoiceRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -880,7 +881,7 @@ async fn exp_031_an_opening_balance_is_exported_with_its_rate() {
     let ardent = p
         .assets
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Ardent".to_string(),
             reference: "ARD".to_string(),
             isin: None,

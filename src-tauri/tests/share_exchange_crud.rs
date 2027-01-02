@@ -17,7 +17,8 @@ use folioneer_lib::context::account::{
     TransactionType,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -117,7 +118,7 @@ async fn asset(ctx: &Ctx, reference: &str) -> String {
 async fn asset_in(ctx: &Ctx, reference: &str, currency: &str) -> String {
     ctx.asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: format!("Company {reference}"),
             reference: reference.to_string(),
             isin: None,

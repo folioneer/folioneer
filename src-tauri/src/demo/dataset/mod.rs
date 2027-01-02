@@ -13,7 +13,7 @@ use std::sync::Arc;
 use jiff::civil::Date;
 use jiff::ToSpan;
 
-use crate::context::asset::{AssetClass, AssetService, CreateAssetDTO};
+use crate::context::asset::{AssetClass, AssetKind, AssetService, CreateAssetDTO};
 use crate::context::currency::CurrencyService;
 use crate::core::cash::system_cash_asset_id;
 use crate::shared::domain::quantity::from_surface;
@@ -201,7 +201,7 @@ impl<'a> Book<'a> {
             let created = services
                 .asset_service
                 .create_asset(CreateAssetDTO {
-                    kind: None,
+                    kind: Some(AssetKind::of(&asset.class, None)),
                     name: asset.name.to_string(),
                     reference: asset.reference.to_string(),
                     isin: None,

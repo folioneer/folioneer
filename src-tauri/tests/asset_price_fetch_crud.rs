@@ -13,7 +13,7 @@ use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetService, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetKind, AssetService, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -311,7 +311,7 @@ async fn fetch_for_account_passes_exchange_qualified_symbol_to_provider() {
 #[tokio::test]
 async fn fetch_for_account_skips_locked_asset() {
     use folioneer_lib::context::asset::{
-        AssetClass, AssetPriceRepository, CreateAssetDTO, PriceProvider,
+        AssetClass, AssetKind, AssetPriceRepository, CreateAssetDTO, PriceProvider,
     };
     use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
     use folioneer_lib::use_cases::market_data::asset_price_fetch::{
@@ -346,7 +346,7 @@ async fn fetch_for_account_skips_locked_asset() {
 
     let asset = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Apple".to_string(),
             reference: "AAPL".to_string(),
             isin: None,
@@ -451,7 +451,7 @@ async fn fetch_for_account_includes_unblocked_asset() {
 
     let asset = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Apple".to_string(),
             reference: "AAPL".to_string(),
             isin: None,
@@ -554,7 +554,7 @@ async fn fetch_publishes_completion_event_with_counts() {
 
     let asset = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Apple".to_string(),
             reference: "AAPL".to_string(),
             isin: None,
@@ -846,7 +846,7 @@ async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced()
     // Seed an asset with NO prior price recorded.
     let asset = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Never Priced".to_string(),
             reference: "NVPR".to_string(),
             isin: None,
@@ -969,7 +969,7 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
 
     let asset = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Fetched Ok".to_string(),
             reference: "FOKO".to_string(),
             isin: None,
@@ -1097,7 +1097,7 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
 
     let asset_ok = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Asset Ok".to_string(),
             reference: "AOK".to_string(),
             isin: None,
@@ -1111,7 +1111,7 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
         .expect("seed asset ok");
     let asset_err = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Asset Err".to_string(),
             reference: "AERR".to_string(),
             isin: None,
@@ -1251,7 +1251,7 @@ async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
 
     let asset = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Locked Asset".to_string(),
             reference: "LKDA".to_string(),
             isin: None,
@@ -1357,7 +1357,7 @@ async fn a_price_fetch_leaves_exchange_rates_alone() {
     ));
     let asset = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Apple".to_string(),
             reference: "AAPL".to_string(),
             isin: None,

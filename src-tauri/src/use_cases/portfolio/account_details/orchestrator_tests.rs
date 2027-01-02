@@ -9,7 +9,7 @@ use crate::context::account::{
 };
 use crate::context::account::{PaidIn, PaymentTerms};
 use crate::context::asset::AssetService;
-use crate::context::asset::{AssetClass, CreateAssetDTO, SqliteAssetRepository};
+use crate::context::asset::{AssetClass, AssetKind, CreateAssetDTO, SqliteAssetRepository};
 use crate::core::cash::{is_cash_asset, system_cash_asset_id};
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
@@ -105,7 +105,7 @@ async fn zero_quantity_holdings_excluded_from_active() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "AAPL".to_string(),
             reference: "AAPL".to_string(),
             isin: None,
@@ -154,7 +154,7 @@ async fn cost_basis_and_total_computed_correctly() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Bond".to_string(),
             reference: "BOND".to_string(),
             isin: None,
@@ -210,7 +210,7 @@ async fn archived_asset_holding_included() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Archived Stock".to_string(),
             reference: "ARCH".to_string(),
             isin: None,
@@ -286,7 +286,7 @@ async fn holding_entity_carries_last_sold_date_and_total_realized_pnl() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "A".to_string(),
             reference: "A".to_string(),
             isin: None,
@@ -331,7 +331,7 @@ async fn closed_holdings_contains_zero_qty_holdings() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Closed Co".to_string(),
             reference: "CC".to_string(),
             isin: None,
@@ -378,7 +378,7 @@ async fn closed_holdings_enriched_with_asset_metadata() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Meta Inc".to_string(),
             reference: "META".to_string(),
             isin: None,
@@ -424,7 +424,7 @@ async fn closed_holding_detail_realized_pnl_matches_holding() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Q".to_string(),
             reference: "Q".to_string(),
             isin: None,
@@ -469,7 +469,7 @@ async fn closed_holding_detail_carries_dividends_received() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Q".to_string(),
             reference: "Q".to_string(),
             isin: None,
@@ -547,7 +547,7 @@ async fn closed_holding_detail_last_sold_date_is_non_optional() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "E".to_string(),
             reference: "E".to_string(),
             isin: None,
@@ -592,7 +592,7 @@ async fn holding_without_last_sold_date_excluded_from_closed_holdings() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "G".to_string(),
             reference: "G".to_string(),
             isin: None,
@@ -630,7 +630,7 @@ async fn closed_holdings_sorted_by_asset_name_ascending() {
     for (name, reference) in [("Zebra", "ZBR"), ("Alpha", "ALP"), ("Mango", "MNG")] {
         let asset = asset_svc
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 name: name.to_string(),
                 reference: reference.to_string(),
                 isin: None,
@@ -683,7 +683,7 @@ async fn total_realized_pnl_sums_active_and_closed_holdings() {
     // Active holding with partial sells (pnl = 10)
     let asset1 = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Active".to_string(),
             reference: "ACT".to_string(),
             isin: None,
@@ -713,7 +713,7 @@ async fn total_realized_pnl_sums_active_and_closed_holdings() {
     // Closed holding (pnl = 25)
     let asset2 = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Closed".to_string(),
             reference: "CLO".to_string(),
             isin: None,
@@ -787,7 +787,7 @@ async fn holding_detail_unrealized_pnl_is_none_when_no_price() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -832,7 +832,7 @@ async fn holding_detail_unrealized_pnl_computed_same_currency() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -883,7 +883,7 @@ async fn holding_detail_unrealized_pnl_is_none_on_currency_mismatch() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -935,7 +935,7 @@ async fn prf_022a_an_unpriced_holding_shows_its_cost_as_value_and_no_price() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Family Company".to_string(),
             reference: "FAM".to_string(),
             isin: None,
@@ -986,7 +986,7 @@ async fn market_value_present_for_priced_same_currency_holding() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -1264,7 +1264,7 @@ async fn held_asset(
 ) -> String {
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: name.to_string(),
             reference: name.to_string(),
             isin: None,
@@ -1396,7 +1396,7 @@ async fn fxr_034_market_value_is_the_cost_without_a_price_or_a_usable_rate() {
         .unwrap();
     let unpriced = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "NoPrice".to_string(),
             reference: "NOP".to_string(),
             isin: None,
@@ -1410,7 +1410,7 @@ async fn fxr_034_market_value_is_the_cost_without_a_price_or_a_usable_rate() {
         .unwrap();
     let foreign = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "NoRate".to_string(),
             reference: "NOR".to_string(),
             isin: None,
@@ -1500,7 +1500,7 @@ async fn fee_074_holding_detail_carries_active_schedule_rate() {
     for (name, reference) in [("Scheduled Fund", "SFD"), ("Plain Stock", "PLS")] {
         let asset = asset_svc
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 name: name.to_string(),
                 reference: reference.to_string(),
                 isin: None,
@@ -1827,7 +1827,7 @@ async fn holding_detail_performance_pct_is_none_when_cost_basis_zero() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -1876,7 +1876,7 @@ async fn holding_detail_performance_pct_computed_correctly() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -1926,7 +1926,7 @@ async fn holding_detail_unrealized_pnl_is_zero_when_price_equals_average() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -1976,7 +1976,7 @@ async fn holding_detail_performance_pct_is_zero_when_unrealized_pnl_is_zero() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -2045,7 +2045,7 @@ async fn total_unrealized_pnl_sums_qualifying_holdings() {
     // Holding 1: EUR asset, gain 20.00
     let asset1 = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "A1".to_string(),
             reference: "A1".to_string(),
             isin: None,
@@ -2079,7 +2079,7 @@ async fn total_unrealized_pnl_sums_qualifying_holdings() {
     // Holding 2: USD asset (mismatch) — should NOT contribute
     let asset2 = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "A2".to_string(),
             reference: "A2".to_string(),
             isin: None,
@@ -2135,7 +2135,7 @@ async fn holdings_sorted_by_asset_name_ascending() {
     ] {
         let asset = asset_svc
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 name: name.to_string(),
                 reference: reference.to_string(),
                 isin: None,
@@ -2226,7 +2226,7 @@ async fn cash_holding_excluded_from_cost_basis_and_added_to_global_value() {
     // so it contributes 0 to the global value (CSH-094 no-fallback semantic).
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Bond".to_string(),
             reference: "BOND".to_string(),
             isin: None,
@@ -2365,7 +2365,7 @@ async fn seed_account_with_active_holding(
         .unwrap();
     let asset = real_asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -2405,7 +2405,7 @@ async fn seed_account_with_closed_holding(
         .unwrap();
     let asset = real_asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "X".to_string(),
             reference: "X".to_string(),
             isin: None,
@@ -2605,7 +2605,7 @@ async fn foreign_holding_with_rate_computes_converted_pnl_and_global_value() {
     // USD-denominated asset
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "US Stock".to_string(),
             reference: "USX".to_string(),
             isin: None,
@@ -2714,7 +2714,7 @@ async fn fxr_034_foreign_holding_without_rate_has_no_pnl_and_counts_at_cost() {
 
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "US Stock".to_string(),
             reference: "USX".to_string(),
             isin: None,
@@ -2803,7 +2803,7 @@ async fn same_currency_holding_behaviour_unchanged_after_fxr_lift() {
 
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "EUR Bond".to_string(),
             reference: "EURBND".to_string(),
             isin: None,
@@ -2872,7 +2872,7 @@ async fn same_currency_holding_behaviour_unchanged_after_fxr_lift() {
 async fn make_stock(asset_svc: &AssetService, name: &str, currency: &str) -> String {
     asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: name.to_string(),
             reference: name.to_string(),
             isin: None,
@@ -3645,7 +3645,7 @@ async fn fee_052_holding_detail_management_fees_is_zero_when_no_fees() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "No Fee Stock".to_string(),
             reference: "NFS".to_string(),
             isin: None,
@@ -3734,7 +3734,7 @@ async fn fee_053_holding_detail_management_fees_sums_fee_value() {
     let account = enable_management_fees(&account_svc, &account).await;
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Fee Stock".to_string(),
             reference: "FEES".to_string(),
             isin: None,
@@ -3822,7 +3822,7 @@ async fn fee_073_management_fees_converts_foreign_currency_via_fxr() {
     // USD-denominated asset (currency differs from the account currency).
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "US Fee Stock".to_string(),
             reference: "USFEE".to_string(),
             isin: None,
@@ -3907,7 +3907,7 @@ async fn fee_054_management_fees_is_zero_when_no_price_but_quantity_still_reduce
     let account = enable_management_fees(&account_svc, &account).await;
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "No Price Stock".to_string(),
             reference: "NOPX".to_string(),
             isin: None,
@@ -3990,7 +3990,7 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
     let account = enable_management_fees(&account_svc, &account).await;
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "As-Of Fee Stock".to_string(),
             reference: "AOFEE".to_string(),
             isin: None,

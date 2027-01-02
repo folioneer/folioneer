@@ -15,7 +15,7 @@ use folioneer_lib::context::account::{
     Account, AccountError, AccountService, CostBasisMethod, EnteredAmount, FractionEntry,
     FractionPart, TransactionType, TransferEnd, WriteOffReason,
 };
-use folioneer_lib::context::asset::{AssetClass, AssetServiceContract, CreateAssetDTO};
+use folioneer_lib::context::asset::{AssetClass, AssetKind, AssetServiceContract, CreateAssetDTO};
 use folioneer_lib::context::fee_schedule::FeeFrequency;
 use folioneer_lib::context::profile::{
     ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,
@@ -97,7 +97,7 @@ async fn ctx() -> Ctx {
     let share = services
         .asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Acme World".to_string(),
             reference: "ACM".to_string(),
             isin: None,
@@ -1020,7 +1020,7 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
         .services
         .asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Acme Europe".to_string(),
             reference: "ACE".to_string(),
             isin: None,

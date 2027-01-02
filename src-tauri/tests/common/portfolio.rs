@@ -6,7 +6,7 @@ use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use std::sync::Arc;
 
-use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO};
+use folioneer_lib::context::asset::{AssetClass, AssetKind, CreateAssetDTO};
 use folioneer_lib::context::currency::{RateHistoryProvider, RateProvider};
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -78,7 +78,7 @@ impl Portfolio {
         self.services
             .asset_service
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::of(&class, None)),
                 name: reference.into(),
                 reference: reference.into(),
                 isin: None,

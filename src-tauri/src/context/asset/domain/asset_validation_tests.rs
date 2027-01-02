@@ -131,7 +131,8 @@ fn ast_s10_the_refusal_names_each_field_with_its_code() {
     assert_eq!(
         error.to_string(),
         "fields to correct: the currency is not a valid ISO 4217 code (InvalidCurrency); \
-         the ISIN is missing, and a listed asset has one (IsinRequired)"
+         the ISIN is missing: give it, or state the kind Custom for an asset no market lists \
+         (IsinRequired)"
     );
 }
 

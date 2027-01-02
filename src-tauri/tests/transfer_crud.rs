@@ -16,7 +16,8 @@ use folioneer_lib::context::account::{
     TransactionType, WriteOffReason,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -118,7 +119,7 @@ async fn build_ctx() -> Ctx {
 
 fn asset_dto(class: AssetClass) -> CreateAssetDTO {
     CreateAssetDTO {
-        kind: None,
+        kind: Some(AssetKind::of(&class, None)),
         name: "Bitcoin".to_string(),
         reference: "BTC".to_string(),
         isin: None,

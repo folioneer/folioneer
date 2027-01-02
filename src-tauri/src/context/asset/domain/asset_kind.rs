@@ -112,6 +112,16 @@ impl AssetKind {
         }
     }
 
+    /// The kind of an asset added without stating one (AST-034A): the one [`AssetKind::of`]
+    /// makes, but never custom. What is not cash nor crypto is listed, so that one with no
+    /// ISIN is refused for it (AST-031) until the caller gives the ISIN or states `Custom`.
+    pub fn of_added(class: &AssetClass) -> Self {
+        match Self::of(class, None) {
+            AssetKind::Custom => AssetKind::Listed,
+            kind => kind,
+        }
+    }
+
     /// AST-024, AST-037 — whether an asset of this kind may be marked as bearing interest:
     /// a crypto asset never is.
     pub fn may_bear_interest(self) -> bool {

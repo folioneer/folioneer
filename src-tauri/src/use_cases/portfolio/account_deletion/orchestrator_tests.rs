@@ -5,7 +5,8 @@ use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use crate::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use crate::context::fee_schedule::FeeFrequency;
 use crate::shared::domain::iso_date::day;
@@ -194,7 +195,7 @@ fn make_asset_service(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<AssetService> {
 
 fn base_asset_dto() -> CreateAssetDTO {
     CreateAssetDTO {
-        kind: None,
+        kind: Some(AssetKind::Custom),
         name: "Test Asset".to_string(),
         reference: "TST".to_string(),
         isin: None,

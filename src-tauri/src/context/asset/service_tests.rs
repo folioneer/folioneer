@@ -1,7 +1,7 @@
 use super::*;
 use crate::context::asset::{
-    AssetClass, AssetError, AssetInvalidReason, CreateAssetDTO, MockAssetPriceRepository,
-    MockAssetRepository,
+    AssetClass, AssetError, AssetInvalidReason, AssetKind, CreateAssetDTO,
+    MockAssetPriceRepository, MockAssetRepository,
 };
 use std::sync::Arc;
 
@@ -45,7 +45,7 @@ fn make_cash_asset(id: &str) -> Asset {
 
 fn base_dto(name: &str) -> CreateAssetDTO {
     CreateAssetDTO {
-        kind: None,
+        kind: Some(AssetKind::Custom),
         name: name.to_string(),
         reference: "REF-001".to_string(),
         isin: None,
@@ -111,7 +111,7 @@ fn named(name: &str, reference: &str) -> NamedAsset {
     NamedAsset {
         name: name.to_string(),
         reference: reference.to_string(),
-        kind: None,
+        kind: Some(AssetKind::Custom),
         class: AssetClass::ETF,
         currency: "EUR".to_string(),
         isin: None,
@@ -198,10 +198,10 @@ async fn ast_032_creating_the_same_asset_twice_is_refused_naming_the_existing_on
     assert_eq!(other_exchange.kind, AssetKind::Listed);
 }
 
-// AST-034 — a kind left out is the one the class and the ISIN make; a kind given is
+// AST-034A — a kind left out is listed or crypto by the class, never custom; a kind given is
 // held to its rules.
 #[tokio::test]
-async fn ast_034_a_kind_left_out_is_decided_and_a_kind_given_is_checked() {
+async fn ast_034a_a_kind_left_out_is_decided_and_a_kind_given_is_checked() {
     let svc = || {
         let mut ar = MockAssetRepository::new();
         ar.expect_get_all_including_archived()
@@ -220,6 +220,7 @@ async fn ast_034_a_kind_left_out_is_decided_and_a_kind_given_is_checked() {
 
     let crypto = svc()
         .create_asset(CreateAssetDTO {
+            kind: None,
             class: AssetClass::DigitalAsset,
             reference: "btc".to_string(),
             ..base_dto("Bitcoin")
@@ -228,19 +229,23 @@ async fn ast_034_a_kind_left_out_is_decided_and_a_kind_given_is_checked() {
         .expect("the digital-asset class makes it crypto");
     assert_eq!(crypto.kind, AssetKind::Crypto);
 
-    let refused = svc()
-        .create_asset(CreateAssetDTO {
-            isin: None,
-            ..listed_dto("XAMS")
-        })
-        .await
-        .unwrap_err();
-    assert_eq!(
-        refused,
-        AssetError::AssetInvalid {
-            reasons: vec![AssetInvalidReason::IsinRequired]
-        }
-    );
+    for kind in [Some(AssetKind::Listed), None] {
+        let refused = svc()
+            .create_asset(CreateAssetDTO {
+                kind,
+                isin: None,
+                ..listed_dto("XAMS")
+            })
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refused,
+            AssetError::AssetInvalid {
+                reasons: vec![AssetInvalidReason::IsinRequired]
+            },
+            "{kind:?}"
+        );
+    }
 }
 
 // AST-032 — an edit that makes an asset the same as another is refused; an edit of the
@@ -441,6 +446,7 @@ async fn cli_026_a_shared_reference_is_added_and_reported() {
 
         let added = svc
             .add_named_asset(NamedAsset {
+                kind: Some(AssetKind::Listed),
                 isin: Some("IE00B53L3W79".to_string()),
                 ..named("Other listing", reference)
             })
@@ -467,6 +473,7 @@ async fn cli_026_an_exchange_is_found_by_the_code_typed() {
         .add_named_asset(NamedAsset {
             exchange_code: Some("xpar".to_string()),
             risk_level: Some(2),
+            kind: Some(AssetKind::Listed),
             isin: Some("IE00B53L3W79".to_string()),
             ..named("World", "CW8")
         })
@@ -481,6 +488,7 @@ async fn cli_026_an_exchange_is_found_by_the_code_typed() {
 
     let unknown_exchange = svc()
         .add_named_asset(NamedAsset {
+            kind: Some(AssetKind::Listed),
             exchange_code: Some("nope".to_string()),
             isin: Some("US0378331005".to_string()),
             ..named("World", "CW8")
@@ -675,7 +683,7 @@ async fn test_update_archived_asset_is_rejected() {
     let err = svc
         .update_asset(
             UpdateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 asset_id: "asset-id".to_string(),
                 name: "Apple Updated".to_string(),
                 reference: "AAPL".to_string(),
@@ -804,7 +812,7 @@ async fn update_asset_returns_archived_error() {
     let err = svc
         .update_asset(
             UpdateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 asset_id: "a-id".to_string(),
                 name: "New".to_string(),
                 reference: "REF".to_string(),
@@ -839,7 +847,7 @@ async fn ast_042_another_currency_is_refused_before_any_other_check() {
     let refused = svc
         .update_asset(
             UpdateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 asset_id: "a-id".to_string(),
                 name: String::new(),
                 reference: "REF".to_string(),
@@ -919,7 +927,7 @@ async fn test_update_asset_rejects_cash_asset() {
     let err = svc
         .update_asset(
             UpdateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 asset_id: "system-cash-USD".to_string(),
                 name: "Renamed".to_string(),
                 reference: "USD".to_string(),

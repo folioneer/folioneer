@@ -41,8 +41,9 @@ pub enum AssetInvalidReason {
         /// The risk level the caller gave.
         received: u8,
     },
-    /// A listed asset has an ISIN (AST-031).
-    #[error("the ISIN is missing, and a listed asset has one")]
+    /// A listed asset has an ISIN (AST-031), and an asset whose kind is not stated is never
+    /// taken for a custom one (AST-034A).
+    #[error("the ISIN is missing: give it, or state the kind Custom for an asset no market lists")]
     IsinRequired,
     /// A crypto or a custom asset has no ISIN (AST-031).
     #[error("leave the ISIN out: an asset of kind {kind} has none")]

@@ -13,7 +13,8 @@ use std::sync::Arc;
 
 use day::day;
 use folioneer_lib::context::asset::{
-    AssetClass, CreateAssetDTO, DatedClose, PriceProvider, Quote, SqliteAssetPriceRepository,
+    AssetClass, AssetKind, CreateAssetDTO, DatedClose, PriceProvider, Quote,
+    SqliteAssetPriceRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyRateSource, EurSnapshot, RateHistoryProvider, RateProvider,
@@ -174,7 +175,7 @@ async fn held(
     let asset = services
         .asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: symbol.to_string(),
             reference: symbol.to_string(),
             isin: None,

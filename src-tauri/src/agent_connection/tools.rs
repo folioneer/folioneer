@@ -636,7 +636,7 @@ fn optional_kept_text(
 }
 
 /// AGT-064 — `kind` as one of the kinds the core lets a user add an asset of, case ignored;
-/// left out, the core decides it (AST-034).
+/// left out, the core decides it (AST-034A).
 fn asset_kind(arguments: &Value) -> Result<Option<AssetKind>, Refusal> {
     let Some(typed) = optional_text(arguments, "kind")? else {
         return Ok(None);

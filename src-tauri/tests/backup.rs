@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use folioneer_lib::context::asset::{
-    AssetClass, AssetError, AssetPrice, AssetPriceRepository, AssetPriceSource, CreateAssetDTO,
-    SqliteAssetPriceRepository,
+    AssetClass, AssetError, AssetKind, AssetPrice, AssetPriceRepository, AssetPriceSource,
+    CreateAssetDTO, SqliteAssetPriceRepository,
 };
 use folioneer_lib::core::{Database, PortfolioStore, SideEffectEventBus};
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -115,7 +115,7 @@ impl Computer {
         self.services
             .asset_service
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 name: name.into(),
                 reference: name.to_uppercase(),
                 isin: None,

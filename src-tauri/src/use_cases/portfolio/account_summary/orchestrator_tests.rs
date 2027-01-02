@@ -112,7 +112,7 @@ async fn aggregates_cash_and_priced_holdings_per_account() {
         .unwrap();
     let bond = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Bond".to_string(),
             reference: "BOND".to_string(),
             isin: None,
@@ -179,7 +179,7 @@ async fn fxr_034_foreign_currency_holding_without_rate_contributes_its_cost() {
     // USD-denominated asset held in EUR account; no rate recorded → contributes its cost
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "US Stock".to_string(),
             reference: "USX".to_string(),
             isin: None,
@@ -227,7 +227,7 @@ async fn an_unpriced_holding_contributes_its_cost() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Unpriced".to_string(),
             reference: "UNP".to_string(),
             isin: None,
@@ -420,7 +420,7 @@ async fn foreign_holding_with_rate_included_in_total_global_value() {
 
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "US Stock".to_string(),
             reference: "USX".to_string(),
             isin: None,
@@ -485,7 +485,7 @@ async fn same_currency_holding_unchanged_in_summary() {
 
     let bond = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Bond".to_string(),
             reference: "BOND".to_string(),
             isin: None,
@@ -555,7 +555,7 @@ async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_global_val
 
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "US Stock".to_string(),
             reference: "USX".to_string(),
             isin: None,
@@ -610,7 +610,7 @@ async fn closed_holdings_excluded() {
         .unwrap();
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Closed".to_string(),
             reference: "CLS".to_string(),
             isin: None,
@@ -676,7 +676,7 @@ async fn priced_same_currency_holding_has_correct_total_unrealized_pnl() {
         .unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Priced Stock".to_string(),
             reference: "PRC".to_string(),
             isin: None,
@@ -765,7 +765,7 @@ async fn unpriced_holding_account_has_none_total_unrealized_pnl() {
         .unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Unpriced".to_string(),
             reference: "UNP2".to_string(),
             isin: None,

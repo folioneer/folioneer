@@ -3,7 +3,7 @@
 
 use crate::context::account::entered;
 use crate::context::account::{PaidIn, PaymentTerms, Transaction, TransactionType};
-use crate::context::asset::{AssetClass, CreateAssetDTO};
+use crate::context::asset::{AssetClass, AssetKind, CreateAssetDTO};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::Duration;
@@ -171,7 +171,7 @@ async fn agt_s36_a_return_of_capital_paid_in_the_accounts_currency_takes_no_rate
     bench
         .assets
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Dollar Income Fund".to_string(),
             reference: "DIF".to_string(),
             isin: None,

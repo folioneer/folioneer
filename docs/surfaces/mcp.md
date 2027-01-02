@@ -50,13 +50,15 @@ JSON pointer.
 ## add_asset
 
 AGT-064. Input: `name`, `reference` and `currency`; `kind` or `class`, at least one, read
-with case ignored; `isin` and `exchange` (a MIC code, case ignored), each optional;
+with case ignored — a kind left out is `Crypto` or `Listed` by the class, never `Custom`
+(AST-034A); `isin` and `exchange` (a MIC code, case ignored), each optional;
 `interest_bearing`, `true` or `false`, optional, `false` when left out.
 `MissingArgument`: a name, a reference or a currency missing, empty or not text, or neither
 kind nor class. `InvalidArguments`: a kind, a class, an ISIN or an exchange that is not
 text, a kind or a class AGT-064 does not allow (`Cash` included), and every bound it sets on
 the text, and an `interest_bearing` that is not `true` or `false`. `AssetInvalid`: the asset's
-own rules refuse fields (AST-043); the message gives every one of them, each with its code. For
+own rules refuse fields (AST-043); the message gives every one of them, each with its code:
+`IsinRequired` says to give the ISIN or to state the kind `Custom`. For
 example, `interest_bearing` `true` on a crypto asset gives `InterestNotAllowed` (AGT-064A). Answer:
 `{ "status": "added", "asset": …, "reference_shared": … }`, the asset as `list_assets`
 gives it.

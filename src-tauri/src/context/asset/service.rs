@@ -163,11 +163,7 @@ impl AssetService {
             return Err(AssetError::CashAssetNotEditable);
         }
 
-        // AST-034 — a kind left out is the one the asset's class and ISIN make it.
-        let isin = given(dto.isin);
-        let kind = dto
-            .kind
-            .unwrap_or_else(|| AssetKind::of(&dto.class, isin.as_deref()));
+        let kind = dto.kind.unwrap_or_else(|| AssetKind::of_added(&dto.class));
         let asset = Asset::new(
             kind,
             dto.name,
@@ -175,7 +171,7 @@ impl AssetService {
             dto.currency,
             dto.risk_level,
             dto.reference,
-            isin,
+            dto.isin,
             dto.exchange,
             dto.interest_bearing,
         )?;

@@ -26,7 +26,8 @@ use folioneer_lib::context::account_import::{
     Separator, SqliteMapperChoiceRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use folioneer_lib::context::profile::{ProfileService, SqliteProfileRepository};
 use folioneer_lib::core::cash::is_cash_asset;
@@ -130,7 +131,7 @@ async fn asset(
 ) -> String {
     ctx.asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::of(&AssetClass::Stocks, isin)),
             name: name.to_string(),
             reference: reference.to_string(),
             isin: isin.map(str::to_string),

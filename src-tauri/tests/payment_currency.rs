@@ -14,7 +14,8 @@ use folioneer_lib::context::account::{
     SqliteHoldingRepository, SqliteTransactionRepository, Transaction,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
@@ -69,7 +70,7 @@ async fn desk() -> Desk {
         .id;
     let cascade = assets
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Cascade".to_string(),
             reference: "CSC".to_string(),
             isin: None,
