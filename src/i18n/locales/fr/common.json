@@ -1744,7 +1744,7 @@
     "agent_text": "Vous utilisez un agent IA ? Il peut enregistrer vos positions à votre place, à partir d'un relevé ou d'une liste. C'est facultatif, et il ne se connecte qu'avec votre accord.",
     "agent_action": "Connecter un agent IA",
     "prices_title": "Obtenir les prix",
-    "prices_text": "Les prix sont désactivés : Folioneer ne contacte personne tant que vous ne choisissez pas de source des prix. Vous pouvez aussi saisir les prix vous-même.",
+    "prices_text": "Aucun prix n'est téléchargé tant que vous n'avez pas choisi de source des prix. Vous pouvez aussi saisir les prix vous-même.",
     "prices_action": "Choisir une source des prix",
     "backup_title": "Faire une sauvegarde",
     "backup_text": "Tout votre portefeuille dans un fichier, à garder ailleurs que sur cet ordinateur : une clé USB, un autre disque.",
