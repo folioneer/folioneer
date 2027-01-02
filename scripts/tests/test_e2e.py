@@ -26,6 +26,7 @@ class E2eRuntimeFolderTest(unittest.TestCase):
             '#!/usr/bin/env bash\n'
             'touch "$XDG_RUNTIME_DIR/a-socket"\n'
             '{ echo "$XDG_RUNTIME_DIR"; stat -c %a "$XDG_RUNTIME_DIR"; echo "$*"; } > "$SEEN"\n'
+            'echo "$XDG_DATA_HOME:$XDG_CONFIG_HOME:$XDG_CACHE_HOME" > "$SEEN.homes"\n'
             'exit "$SUITE_EXIT"\n'
         )
         bus.chmod(bus.stat().st_mode | stat.S_IXUSR)
@@ -33,6 +34,7 @@ class E2eRuntimeFolderTest(unittest.TestCase):
             **os.environ,
             "PATH": f"{tools}:{os.environ['PATH']}",
             "XDG_RUNTIME_DIR": str(self.session),
+            "XDG_DATA_HOME": str(self.session),
             "SEEN": str(self.seen),
             "USAGE_LOG": str(self.base / "usage.log"),
             "CI": "",
@@ -56,6 +58,14 @@ class E2eRuntimeFolderTest(unittest.TestCase):
         self.assertEqual(mode, "700")
         self.assertFalse(folder.exists())
         self.assertEqual(list(self.session.iterdir()), [])
+
+    def test_the_installed_application_shares_no_folder_with_the_suite(self):
+        _, folder, _, _ = self.run_suite(0)
+
+        homes = (self.base / "seen.homes").read_text(encoding="utf-8").strip().split(":")
+        self.assertEqual(len(set(homes)), 3)
+        for home in homes:
+            self.assertEqual(Path(home).parent, folder)
 
     def test_a_suite_that_fails_keeps_its_exit_code_and_leaves_no_folder(self):
         code, folder, _, _ = self.run_suite(3)

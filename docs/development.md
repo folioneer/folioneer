@@ -76,7 +76,7 @@ E2E tests drive the real Tauri app via WebDriver and need two extra binaries tha
 sudo apt install -y webkit2gtk-driver xvfb
 ```
 
-`webkit2gtk-driver` provides the `WebKitWebDriver` binary that `tauri-driver` proxies to. `xvfb` is only required for headless runs (`npm run test:e2e:ci`); skip it if you only need `npm run test:e2e` against your real display.
+`webkit2gtk-driver` provides the `WebKitWebDriver` binary that `tauri-driver` proxies to. `xvfb` is the virtual screen every run uses.
 
 **2. tauri-driver (user-local, must match the project's Tauri version)**
 
@@ -89,7 +89,6 @@ The version must match the one CI's E2E job installs (phileggel/tauri-ci). Run a
 **3. Run the suite**
 
 ```bash
-npm run test:e2e      # uses your current $DISPLAY
 npm run test:e2e:ci   # uses xvfb-run in its own D-Bus session, as CI does
 ```
 
