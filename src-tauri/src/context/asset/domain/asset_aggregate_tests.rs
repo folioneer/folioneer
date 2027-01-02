@@ -257,7 +257,7 @@ fn update_from_preserves_price_refresh_lock() {
     assert!(updated.price_refresh_blocked);
 }
 
-// ensure_user_managed rejects the system Cash Asset (used by delete service path).
+// ensure_user_managed rejects the system Cash Asset.
 #[test]
 fn ensure_user_managed_rejects_system_cash_asset() {
     assert!(matches!(

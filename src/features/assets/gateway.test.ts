@@ -7,7 +7,6 @@ import type {
   AssetError,
   AssetLookupResult,
   CreateAssetDTO,
-  DeleteAssetTask,
   UpdateAssetDTO,
   UpdateAssetError,
   WebLookupError,
@@ -234,29 +233,6 @@ describe("asset gateway — CRUD", () => {
     const err: AccountError = { code: "DatabaseError" };
     mockInvoke.mockRejectedValue(err);
     const result = await assetGateway.archiveAsset("asset-1");
-    expect(result).toEqual({ status: "error", error: err });
-  });
-
-  // ── deleteAsset ───────────────────────────────────────────────────────────
-
-  it("deleteAsset returns null on success", async () => {
-    mockInvoke.mockResolvedValue(null);
-    const result = await assetGateway.deleteAsset("asset-1");
-    expect(result).toEqual({ status: "ok", data: null });
-    expect(mockInvoke).toHaveBeenCalledWith("delete_asset", { id: "asset-1" });
-  });
-
-  it("deleteAsset surfaces ExistingTransactions via Application leaf", async () => {
-    const err: DeleteAssetTask = { code: "ExistingTransactions" };
-    mockInvoke.mockRejectedValue(err);
-    const result = await assetGateway.deleteAsset("asset-1");
-    expect(result).toEqual({ status: "error", error: err });
-  });
-
-  it("deleteAsset surfaces CashAssetNotEditable propagated through Asset leaf", async () => {
-    const err: AssetError = { code: "CashAssetNotEditable" };
-    mockInvoke.mockRejectedValue(err);
-    const result = await assetGateway.deleteAsset("system-cash-eur");
     expect(result).toEqual({ status: "error", error: err });
   });
 });

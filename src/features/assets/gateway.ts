@@ -6,7 +6,6 @@ import {
   type AssetLookupResult,
   type CreateAssetDTO,
   commands,
-  type DeleteAssetError,
   type Exchange,
   type LookupMode,
   type Result,
@@ -42,10 +41,6 @@ export const assetGateway = {
 
   async unarchiveAsset(id: string): Promise<Result<null, AssetError>> {
     return await commands.unarchiveAsset(id);
-  },
-
-  async deleteAsset(id: string): Promise<Result<null, DeleteAssetError>> {
-    return await commands.deleteAsset(id);
   },
 
   async lookupAsset(

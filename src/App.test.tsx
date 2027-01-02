@@ -17,7 +17,6 @@ vi.mock("./bindings", async (importOriginal) => ({
     getAssets: vi.fn(() => Promise.resolve({ status: "ok", data: [] })),
     getAssetsWithArchived: vi.fn(() => Promise.resolve({ status: "ok", data: [] })),
     addAsset: vi.fn(),
-    deleteAsset: vi.fn(),
     getAccountTypes: vi.fn(() => Promise.resolve({ status: "ok", data: [] })),
     addAccountType: vi.fn(),
     deleteAccountType: vi.fn(),

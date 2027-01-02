@@ -69,7 +69,6 @@
     "success_updated": "Asset updated successfully.",
     "success_archived": "Asset archived.",
     "success_unarchived": "Asset unarchived.",
-    "success_deleted": "Asset deleted.",
     "create_new": "+ New asset",
     "web_lookup": {
       "idle_hint": "Enter an ISIN or a name/ticker to search.",
@@ -1464,9 +1463,8 @@
     "WrapperNotAvailable": "This wrapper is not in the wrapper lists: {{wrapper}}.",
     "AssetAlreadyExists": "You already have this asset: {{existing_name}}.",
     "Archived": "This asset is archived and cannot be edited.",
-    "CashAssetNotEditable": "The system Cash Asset cannot be edited, archived, or deleted.",
+    "CashAssetNotEditable": "The system Cash Asset cannot be edited or archived.",
     "ActiveHoldings": "Cannot archive an asset that still has active holdings.",
-    "ExistingTransactions": "Cannot delete an asset that has existing transactions.",
     "NotPositive": "Price must be strictly positive.",
     "NonFinite": "Price must be a finite number.",
     "DateInFuture": "Date cannot be in the future.",

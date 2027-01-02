@@ -27,7 +27,7 @@ pub enum AssetError {
     /// The asset has a transaction and keeps its currency (AST-042).
     #[error("Cannot change the currency of an asset that has a transaction")]
     CurrencyNotEditable,
-    /// The asset is a system Cash Asset and cannot be edited, archived, unarchived, or deleted (CSH-016).
+    /// The asset is a system Cash Asset and cannot be edited, archived or unarchived (CSH-016).
     #[error("Cannot edit a system Cash Asset")]
     CashAssetNotEditable,
     /// The same asset already exists, archived or not (AST-032).

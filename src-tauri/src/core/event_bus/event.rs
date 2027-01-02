@@ -10,7 +10,7 @@ use serde::Serialize;
 pub enum Event {
     /// Health check event for testing/monitoring
     Health,
-    /// An asset was created, updated, or deleted
+    /// An asset was created, updated, archived or unarchived
     AssetUpdated,
     /// An account was created, updated, or deleted
     AccountUpdated,

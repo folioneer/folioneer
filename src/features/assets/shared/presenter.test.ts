@@ -136,7 +136,6 @@ describe("assetMutationErrorToI18n", () => {
     "DatabaseError",
     "NameAlreadyExists",
     "ActiveHoldings",
-    "ExistingTransactions",
   ] as const)("%s unit variant maps to its flat error key", (code) => {
     expect(assetMutationErrorToI18n({ code })).toEqual({ key: `error.${code}` });
   });

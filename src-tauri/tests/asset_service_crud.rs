@@ -145,20 +145,6 @@ async fn test_unarchive_asset_publishes_asset_updated_event() {
     assert_eq!(event, Event::AssetUpdated);
 }
 
-/// delete_asset() fires AssetUpdated on the event bus.
-#[tokio::test]
-async fn test_delete_asset_publishes_asset_updated_event() {
-    let (svc, bus) = setup().await;
-
-    let asset = svc.create_asset(base_create_dto("ToDelete")).await.unwrap();
-    let mut rx = bus.subscribe();
-
-    svc.delete_asset(&asset.id).await.unwrap();
-
-    let event = rx.drain().pop().expect("event not received within 200ms");
-    assert_eq!(event, Event::AssetUpdated);
-}
-
 // ── Exchange field (AST-001, AST-022) ────────────────────────────────────────
 
 /// add_asset with exchange = Some(canonical) persists and round-trips (AST-022 set).

@@ -30,7 +30,6 @@ vi.mock("../useAssets", () => ({
     addAsset: vi.fn(),
     archiveAsset: vi.fn(),
     unarchiveAsset: vi.fn(),
-    deleteAsset: vi.fn(),
   }),
 }));
 

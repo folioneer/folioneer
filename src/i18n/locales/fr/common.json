@@ -69,7 +69,6 @@
     "success_updated": "Actif modifié avec succès.",
     "success_archived": "Actif archivé.",
     "success_unarchived": "Actif désarchivé.",
-    "success_deleted": "Actif supprimé.",
     "create_new": "+ Nouvel actif",
     "web_lookup": {
       "idle_hint": "Saisissez un ISIN ou un nom/ticker pour rechercher.",
@@ -1464,9 +1463,8 @@
     "WrapperNotAvailable": "Cette enveloppe n'existe pas dans les listes : {{wrapper}}.",
     "AssetAlreadyExists": "Vous avez déjà cet actif : {{existing_name}}.",
     "Archived": "Cet actif est archivé et ne peut pas être modifié.",
-    "CashAssetNotEditable": "L'actif Cash système ne peut être ni modifié, ni archivé, ni supprimé.",
+    "CashAssetNotEditable": "L'actif Cash système ne peut être ni modifié, ni archivé.",
     "ActiveHoldings": "Impossible d'archiver un actif qui possède encore des positions actives.",
-    "ExistingTransactions": "Impossible de supprimer un actif qui possède des transactions.",
     "NotPositive": "Le prix doit être strictement positif.",
     "NonFinite": "Le prix doit être un nombre fini.",
     "DateInFuture": "La date ne peut pas être dans le futur.",

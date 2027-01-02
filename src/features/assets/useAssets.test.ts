@@ -11,7 +11,6 @@ const {
   mockUpdateAsset,
   mockArchiveAsset,
   mockUnarchiveAsset,
-  mockDeleteAsset,
   mockFetchAssets,
   mockShowSnackbar,
 } = vi.hoisted(() => ({
@@ -19,7 +18,6 @@ const {
   mockUpdateAsset: vi.fn(),
   mockArchiveAsset: vi.fn(),
   mockUnarchiveAsset: vi.fn(),
-  mockDeleteAsset: vi.fn(),
   mockFetchAssets: vi.fn(),
   mockShowSnackbar: vi.fn(),
 }));
@@ -30,7 +28,6 @@ vi.mock("./gateway", () => ({
     updateAsset: mockUpdateAsset,
     archiveAsset: mockArchiveAsset,
     unarchiveAsset: mockUnarchiveAsset,
-    deleteAsset: mockDeleteAsset,
   },
 }));
 
@@ -70,7 +67,6 @@ describe("useAssets", () => {
     mockUpdateAsset.mockReset();
     mockArchiveAsset.mockReset();
     mockUnarchiveAsset.mockReset();
-    mockDeleteAsset.mockReset();
     mockFetchAssets.mockReset();
     mockShowSnackbar.mockReset();
     // Override the store's fetchAssets with the mock so we can spy on calls
@@ -258,32 +254,5 @@ describe("useAssets", () => {
     expect(mockUnarchiveAsset).toHaveBeenCalledWith("a2");
     expect(mockShowSnackbar).toHaveBeenCalledWith("asset.success_unarchived", "success");
     expect(ret.error).toBeNull();
-  });
-
-  // ── deleteAsset ───────────────────────────────────────────────────────────────
-
-  it("deleteAsset calls gateway and shows info snackbar on success", async () => {
-    mockDeleteAsset.mockResolvedValue({ status: "ok", data: null });
-    const { result } = renderHook(() => useAssets());
-    let ret: { error: I18nMessage | null } = { error: null };
-    await act(async () => {
-      ret = await result.current.deleteAsset("a1");
-    });
-    expect(mockDeleteAsset).toHaveBeenCalledWith("a1");
-    expect(mockShowSnackbar).toHaveBeenCalledWith("asset.success_deleted", "info");
-    expect(ret.error).toBeNull();
-  });
-
-  it("deleteAsset returns error code on failure", async () => {
-    mockDeleteAsset.mockResolvedValue({
-      status: "error",
-      error: { code: "ExistingTransactions" },
-    });
-    const { result } = renderHook(() => useAssets());
-    let ret: { error: I18nMessage | null } = { error: null };
-    await act(async () => {
-      ret = await result.current.deleteAsset("a1");
-    });
-    expect(ret.error).toEqual({ key: "error.ExistingTransactions" });
   });
 });
