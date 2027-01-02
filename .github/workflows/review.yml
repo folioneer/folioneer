@@ -4,11 +4,12 @@ name: Review
 # touches, through the plugin's actions at one pinned commit of a release (its
 # README § A reviewer's session in CI): `lanes` maps the diff to lanes with the base
 # branch's .claude/daneel.json, `review` runs one lane's session once (daneel's loop.md
-# § 5), posts its report as a lane comment and fails the check on any 🔴 critical; on a
-# later push the job passes once every 🔴 and 🟡 is graded in a newer comment. The
-# model, its turns, the tools and the prompt are the release's; this project adds its
-# own tools and prompt lines. The `adr` and `guides` lanes run locally only, and the
-# `spec` lane never fires: the spec lives in folioneer/folioneer-spec (docs/workflow.md
+# § 5), posts its report as a lane comment, or sets the label `reviewed:<lane>` when it
+# finds nothing, and fails the check on any 🔴 critical; on a later push the job passes
+# once every 🔴 and 🟡 is graded in a newer comment. The model, its turns, the tools and
+# the prompt are the release's; this project adds its own tools and prompt lines. The
+# `adr` and `guides` lanes run locally only, and the `spec` lane never fires: the spec
+# lives in folioneer/folioneer-spec (docs/workflow.md
 # § The spec). Runs on the owner's Claude subscription through the
 # CLAUDE_CODE_OAUTH_TOKEN repository secret (minted with `claude setup-token`), never on
 # API billing; the check fails closed without it rather than reporting a review that did
@@ -49,7 +50,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: lanes
-        uses: phileggel/daneel/plugins/app/actions/lanes@6de5eacdfd0e0bc815777a60feefffdd2d903257  # app--v0.32.0
+        uses: phileggel/daneel/plugins/app/actions/lanes@fb8091c769f4474771159adbaa6b4b6cdaf48c22  # app--v0.34.0
 
   rules:
     name: Common rules
@@ -60,7 +61,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: phileggel/daneel/plugins/app/actions/checks@6de5eacdfd0e0bc815777a60feefffdd2d903257  # app--v0.32.0
+      - uses: phileggel/daneel/plugins/app/actions/checks@fb8091c769f4474771159adbaa6b4b6cdaf48c22  # app--v0.34.0
 
   review:
     name: reviewer-${{ matrix.lane }}
@@ -70,7 +71,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      # The report is a lane comment on the pull request; the lanes job
+      # The report is a lane comment or a label on the pull request; the lanes job
       # only reads the diff.
       pull-requests: write
     strategy:
@@ -85,7 +86,7 @@ jobs:
           # The session gets a broad shell over the pull request's content.
           persist-credentials: false
 
-      - uses: phileggel/daneel/plugins/app/actions/review@6de5eacdfd0e0bc815777a60feefffdd2d903257  # app--v0.32.0
+      - uses: phileggel/daneel/plugins/app/actions/review@fb8091c769f4474771159adbaa6b4b6cdaf48c22  # app--v0.34.0
         if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
         with:
           lane: ${{ matrix.lane }}
