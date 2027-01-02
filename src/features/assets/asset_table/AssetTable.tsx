@@ -3,12 +3,14 @@ import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
+import { SortButton } from "@/ui/components/button/SortButton";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
-import { SortIcon } from "@/ui/components/SortIcon";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useAssets } from "../useAssets";
 import { AssetRow } from "./AssetRow";
 import { type SortConfig, useAssetTable } from "./useAssetTable";
+
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
 
 /** AST-007 — every column but the actions gives an order. */
 const COLUMNS: { key: SortConfig["key"]; label: string; isFigure: boolean }[] = [
@@ -108,14 +110,24 @@ export function AssetTable({ searchTerm, showArchived, heldOnly }: AssetTablePro
         <thead className="sticky top-0 bg-m3-surface-container z-10">
           <tr>
             {!readOnly && <th className="m3-th !px-3 w-px">{t("asset.column_actions")}</th>}
-            {COLUMNS.map(({ key, label, isFigure }) => (
-              <th key={key} className="m3-th !px-3" onClick={() => handleSort(key)}>
-                <div className={`flex items-center ${isFigure ? "justify-end" : ""}`}>
-                  {t(label)}
-                  <SortIcon active={sortConfig.key === key} direction={sortConfig.direction} />
-                </div>
-              </th>
-            ))}
+            {COLUMNS.map(({ key, label, isFigure }) => {
+              const direction = sortConfig.key === key ? sortConfig.direction : null;
+              return (
+                <th
+                  key={key}
+                  className="m3-th !px-3"
+                  aria-sort={direction ? ARIA_SORT[direction] : "none"}
+                >
+                  <SortButton
+                    id={`sort-assets-${key}`}
+                    label={t(label)}
+                    direction={direction}
+                    onClick={() => handleSort(key)}
+                    className={isFigure ? "justify-end" : ""}
+                  />
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asset, AssetListings, AssetListLine } from "@/bindings";
 import { AssetTable } from "./AssetTable";
@@ -87,7 +88,7 @@ const expectEditNavigation = (assetId: string) => {
   expect(arg.search({})).toEqual({ modal: "edit-asset", editAssetId: assetId });
 };
 
-// AST-017 — a click on a column's name sorts by it.
+// AST-017 — a column's name sorts by it, from the keyboard too.
 describe("AssetTable — sorting", () => {
   it.each(["asset.column_last_price", "asset.column_quantity"])("sorts by %s", async (column) => {
     mockAssets = [
@@ -102,7 +103,10 @@ describe("AssetTable — sorting", () => {
     await waitFor(() =>
       expect(document.getElementById("asset-quantity-dear")?.textContent).toBe("9"),
     );
-    fireEvent.click(screen.getByText(column));
+    const header = screen.getByRole("button", { name: column });
+    header.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(header.closest("th")).toHaveAttribute("aria-sort", "ascending");
     const names = screen.getAllByText(/^(Ardent|Zinc)$/).map((name) => name.textContent);
     expect(names).toEqual(["Zinc", "Ardent"]);
   });
