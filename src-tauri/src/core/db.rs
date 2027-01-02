@@ -24,13 +24,8 @@ pub struct Database {
 }
 
 impl Database {
-    /// Whether a portfolio has been created in `app_data_dir` (CLI-032).
-    pub fn exists_in(app_data_dir: &std::path::Path) -> bool {
-        app_data_dir.join(DATABASE_FILENAME).is_file()
-    }
-
-    /// Opens the existing database for reading only (CLI-018): it is neither created nor
-    /// migrated and no data is written, so it can be read while the window owns it. SQLite
+    /// Opens the existing database for reading only (DEM-012): it is neither created nor
+    /// migrated and no data is written, so nothing of it changes. SQLite
     /// may leave its own empty side files beside it.
     pub async fn open_read_only(app_data_dir: &std::path::Path) -> anyhow::Result<Self> {
         let db_path = app_data_dir.join(DATABASE_FILENAME);

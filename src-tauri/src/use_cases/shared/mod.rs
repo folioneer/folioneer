@@ -7,7 +7,7 @@
 
 /// The AI agents a restore or another profile disconnects (BAK-027, AGT-100D).
 pub mod agents_connected;
-/// What the agent and the command line ask by name, turned into what a use case takes (CLI-011).
+/// What the agent asks by name, turned into what a use case takes (AGT-044A).
 pub mod by_name;
 /// A date typed at the edge, with the day it is entered on (TRX-020).
 pub(crate) mod entered_today;
@@ -17,7 +17,7 @@ pub mod global_performance;
 /// Global Value arithmetic (PMV-023) shared by `account_summary` and the Price
 /// Movement report so the two never diverge into separate valuation paths.
 pub mod global_value;
-/// The account and the asset named by what was typed (CLI-011).
+/// The account and the asset named by what was typed (AGT-044A).
 pub mod name_lookup;
 pub mod performance;
 /// The bridge from one period's value to the next.

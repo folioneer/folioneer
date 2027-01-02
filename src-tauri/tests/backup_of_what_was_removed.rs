@@ -115,7 +115,7 @@ async fn restored(folder: &Path, version: i64, portfolio: &'static str) -> Sqlit
 
 /// Each account's name and Global Value, in millionths.
 async fn values(pool: &SqlitePool) -> Vec<(String, i64)> {
-    let services = AppContainer::for_headless(pool.clone());
+    let services = AppContainer::build(pool.clone(), None, None, None);
     let summaries = AccountSummaryUseCase::new(
         services.account_service,
         services.asset_service,
@@ -165,7 +165,7 @@ async fn bak_s20_a_backup_with_categories_is_restored_whole_without_them() {
     assert_eq!(values(&pool).await, [("PEA".to_string(), 5_100_000_000)]);
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM transactions").await, 2);
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM asset_prices").await, 2);
-    let mut assets = AppContainer::for_headless(pool.clone())
+    let mut assets = AppContainer::build(pool.clone(), None, None, None)
         .asset_service
         .get_non_cash_assets()
         .await

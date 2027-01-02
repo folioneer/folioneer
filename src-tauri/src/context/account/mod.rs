@@ -5,7 +5,7 @@ mod api;
 mod domain;
 /// Flat BC error enum (`AccountError`).
 mod error;
-/// The free functions the agent and the command line call (AGT-040, CLI-018).
+/// The free functions the agent calls (AGT-040).
 mod headless_api;
 /// Account repository implementations.
 mod repository;

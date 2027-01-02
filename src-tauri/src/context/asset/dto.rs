@@ -1,4 +1,4 @@
-//! Inputs the asset service accepts from any adapter (the Tauri commands, a command line).
+//! Inputs the asset service accepts from any adapter (the Tauri commands, an agent's tools).
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -55,7 +55,7 @@ pub struct UpdateAssetDTO {
     pub interest_bearing: bool,
 }
 
-/// An asset described the way a person names things (CLI-026): its
+/// An asset described the way a person names things (AGT-064): its
 /// exchange by code, and whatever is left out decided here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedAsset {
@@ -79,7 +79,7 @@ pub struct NamedAsset {
     pub interest_bearing: bool,
 }
 
-/// An asset added by name, and what the user should know about it (CLI-026).
+/// An asset added by name, and what the user should know about it (AGT-064).
 #[derive(Debug, Clone)]
 pub struct AddedAsset {
     /// The asset as created.

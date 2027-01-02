@@ -23,7 +23,7 @@ src-tauri/src/
 │
 ├── context/{bc}/                           ← bounded contexts
 │   ├── api.rs                              ← boundary (Tauri commands, single-BC scope)
-│   ├── headless_api.rs                     ← the agent's and the command line's entry, when they have one (B50)
+│   ├── headless_api.rs                     ← the agent's entry, when it has one (B50)
 │   ├── error.rs                            ← {BC}Error (one flat enum — every variant the BC can raise)
 │   ├── application/                        ← Application layer
 │   │   └── service.rs                      ← {BC}Service (orchestrates aggregate)
@@ -35,7 +35,7 @@ src-tauri/src/
 │
 └── use_cases/{theme}/{use case}/           ← cross-BC orchestrators (B49)
     ├── api.rs                              ← cross-BC Tauri commands
-    ├── headless_api.rs                     ← the agent's and the command line's entry, when they have one (B50)
+    ├── headless_api.rs                     ← the agent's entry, when it has one (B50)
     ├── orchestrator.rs
     └── error.rs                            ← {UseCase}Error composite (wraps BC enums + flat guards)
 ```
@@ -50,9 +50,9 @@ src-tauri/src/
 
 **B38** — Layer folders symmetric. The three layer-named folders (`application/`, `domain/`, `infrastructure/`) MUST appear everywhere DDD layering applies — both inside each BC and inside `shared/`. The DDD canonical trio is visible at every level.
 
-**B49** — Use cases are grouped by theme: `use_cases/{theme}/{use case}/`. A theme folder holds only its `mod.rs`, its use cases and its `shared/`; there is no sub use case. A `shared/` folder is not a use case: a use case imports contexts and the `shared/` of its own theme or of `use_cases/`, never another use case (BE-3), its tests included; `use_cases/shared/` holds only what serves two themes, or what the agent and the command line enter every theme through (`by_name.rs`, `name_lookup.rs`). A use case keeps its name when it moves, and no re-export keeps an old path.
+**B49** — Use cases are grouped by theme: `use_cases/{theme}/{use case}/`. A theme folder holds only its `mod.rs`, its use cases and its `shared/`; there is no sub use case. A `shared/` folder is not a use case: a use case imports contexts and the `shared/` of its own theme or of `use_cases/`, never another use case (BE-3), its tests included; `use_cases/shared/` holds only what serves two themes, or what the agent enters every theme through (`by_name.rs`, `name_lookup.rs`). A use case keeps its name when it moves, and no re-export keeps an old path.
 
-**B50** — The window enters a use case or a context through its `api.rs`; the agent and the command line through `headless_api.rs` beside it: free functions with DTOs of their own, only those these two surfaces use. They turn what was typed (a name, an optional date) into what the core takes, call it, and hold no business rule. The use case's fields stay private to its `orchestrator.rs`; a tool of `agent_connection/tools/` records under the agent's mark (`record_marked`). See `transaction/cash/`.
+**B50** — The window enters a use case or a context through its `api.rs`; the agent through `headless_api.rs` beside it: free functions with DTOs of their own, only those the agent uses. They turn what was typed (a name, an optional date) into what the core takes, call it, and hold no business rule. The use case's fields stay private to its `orchestrator.rs`; a tool of `agent_connection/tools/` records under the agent's mark (`record_marked`). See `transaction/cash/`.
 
 **B39** — `api.rs` MUST be a single file at the boundary (BC root, use-case root). Don't fold into a `presentation/` folder — the boundary surface (Tauri commands + DTOs + error mapping) is small enough that one file at the root is more discoverable than a folder.
 
@@ -149,7 +149,7 @@ re-fetches.
 (the composition root of the window), the command registry, the logger's frontend command and the
 updater. Everything else — contexts, use cases, persistence, the headless entry — is the application
 core and builds without it (`cargo check --lib --no-default-features`), so any other adapter (the
-command line, a server) reuses it. A type an adapter and the core both need lives in the core (e.g.
+agent connection, a server) reuses it. A type an adapter and the core both need lives in the core (e.g.
 `context/asset/dto.rs`). CI's "Core builds without Tauri" step fails when a Tauri crate enters the
 core's dependency tree.
 
@@ -158,8 +158,7 @@ figures, flags saying what may be done, a draft check returning the first proble
 figures recording would store (`validate_*_draft`). A sort or a filter is the core's only when
 every consumer needs it (ADR-027): then it is a query parameter; every list the core returns
 comes in a stable order, and a paginated list is sorted and filtered by the core. The frontend
-side of this rule is F32; the command line and any later interface get the same decisions
-from the same place.
+side of this rule is F32.
 
 **B16** — `api.rs` is the framework boundary — the only layer that knows Tauri exists.
 Its sole responsibilities are:

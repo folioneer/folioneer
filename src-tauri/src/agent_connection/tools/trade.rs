@@ -41,7 +41,7 @@ pub(in crate::agent_connection) fn target(arguments: &Value) -> Result<Target, R
     })
 }
 
-/// A purchase or a sale: a unit price or an all-in total, never both (CLI-013).
+/// A purchase or a sale: a unit price or an all-in total, never both (AGT-044).
 pub(in crate::agent_connection) fn trade(arguments: &Value) -> Result<Trade, Refusal> {
     let amount = match (figure(arguments, "price")?, figure(arguments, "total")?) {
         (Some(price), None) => TradeAmount::Price(price),

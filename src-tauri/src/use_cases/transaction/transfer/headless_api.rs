@@ -304,7 +304,7 @@ fn refusal_from_agent_transfer(error: &AgentTransferError) -> Refusal {
     }
 }
 
-/// AGT-065A / AGT-090 — the transfer's refusals keep their codes (CLI-021).
+/// AGT-065A / AGT-090 — the transfer's refusals keep their codes (AGT-048).
 pub fn refusal_from_transfer(error: &TransferError) -> Refusal {
     match error {
         TransferError::Account(error) => refusal_from_account(error),

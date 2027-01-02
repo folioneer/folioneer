@@ -128,12 +128,6 @@ impl AppContainer {
             fee_schedules: Arc::new(fee_schedules),
         }
     }
-
-    /// The services of a headless entry (CLI-018, CLI-031): no event bus, no currency
-    /// provider.
-    pub fn for_headless(pool: Pool<Sqlite>) -> Self {
-        Self::build(pool, None, None, None)
-    }
 }
 
 /// ACC-041A — the account context's port on the portfolio's country, answered by the portfolio

@@ -40,7 +40,7 @@ A problem, a question, an idea: [contact@folioneer.com](mailto:contact@folioneer
 
 ## For developers
 
-Built with Tauri 2, React 19 and Rust. [Build it from source](docs/development.md) · [Architecture](ARCHITECTURE.md) · [Command line](docs/command-line.md)
+Built with Tauri 2, React 19 and Rust. [Build it from source](docs/development.md) · [Architecture](ARCHITECTURE.md)
 
 ## License
 

@@ -1,11 +1,5 @@
 {
-  "build": {
-    "beforeBuildCommand": "npm run build && npm run build:cli-sidecar"
-  },
   "bundle": {
-    "externalBin": [
-      "binaries/folioneer-cli"
-    ],
     "windows": {
       "nsis": {
         "languages": [
@@ -13,7 +7,8 @@
           "French",
           "German"
         ],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "installerHooks": "windows/installer-hooks.nsh"
       }
     }
   }

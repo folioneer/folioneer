@@ -19,7 +19,7 @@ costly to reverse, so the type is chosen once, before the migration (#1047).
 A date in the domain and the services is jiff's `civil::Date`. It is parsed from and
 formatted to its written form, ISO `YYYY-MM-DD`, in one place only; the written form
 stays where a date leaves the core or enters it — the database, the commands and their
-bindings, an AI agent's tools, the command line and the export.
+bindings, an AI agent's tools and the export.
 
 - **jiff** (chosen): maintained, stable since 1.0 and already in the dependency tree; its
   calendar arithmetic adds months, quarters and years with an explicit end-of-month rule,

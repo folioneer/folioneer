@@ -6,7 +6,7 @@
 mod api;
 /// Use-case-owned typed errors (composite + application leaf).
 mod error;
-/// The free functions the agent and the command line call (CLI-011, AGT-044, AGT-072).
+/// The free functions the agent calls (AGT-044, AGT-072).
 mod headless_api;
 /// Cross-BC orchestrator.
 mod orchestrator;

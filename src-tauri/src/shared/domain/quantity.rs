@@ -1,7 +1,7 @@
 //! The scale of a quantity of a non-cash asset (TRX-024): hundred-millionths of a unit.
 //! Money, prices, rates, a split's factor and the Cash Holding's balance stay in millionths.
 //!
-//! The window, the agent connection and the command line exchange quantities as decimal text
+//! The window and the agent connection exchange quantities as decimal text
 //! (TRX-024B). A CSV import still reads a file's figures in millionths: `from_surface`.
 
 use crate::core::cash::is_cash_asset;

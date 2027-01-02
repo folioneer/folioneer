@@ -1,5 +1,5 @@
-//! AGT-014, CLI-021 — what an agent and the command line's JSON read: every figure as exact
-//! decimal text, as they write it, so neither of them sees a scale; and a figure read from
+//! AGT-014 — what an agent reads: every figure as exact
+//! decimal text, as it writes it, so it never sees a scale; and a figure read from
 //! and written as decimal text.
 
 use serde_json::Value;

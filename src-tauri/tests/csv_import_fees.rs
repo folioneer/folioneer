@@ -49,7 +49,7 @@ async fn portfolio() -> Portfolio {
         .await
         .expect("migrations");
     let mappers = tempfile::tempdir().expect("folder");
-    let services = AppContainer::for_headless(pool.clone());
+    let services = AppContainer::build(pool.clone(), None, None, None);
     let (accounts, assets): (Arc<AccountService>, Arc<AssetService>) =
         (services.account_service, services.asset_service);
     Portfolio {

@@ -34,7 +34,7 @@ pub struct OpeningBalanceDraft {
 /// What the user should know about an opening balance that can be recorded (TRX-066).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
 pub struct OpeningBalancePreview {
-    /// TRX-065 — the total cost is 0: the form and the command line warn, never block.
+    /// TRX-065 — the total cost is 0: the form warns, it never blocks.
     pub zero_cost: bool,
 }
 

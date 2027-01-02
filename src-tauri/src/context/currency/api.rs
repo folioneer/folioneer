@@ -148,7 +148,7 @@ pub async fn set_reference_currency(
 }
 
 /// ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters. The
-/// window's only: no AI agent tool nor command line sets it (ACC-041G).
+/// window's only: no AI agent tool sets it (ACC-041G).
 #[tauri::command]
 #[specta::specta]
 pub async fn set_portfolio_country(

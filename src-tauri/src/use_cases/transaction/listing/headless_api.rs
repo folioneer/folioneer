@@ -1,5 +1,5 @@
 //! The two reads for the AI agent, the account and the asset by their names (AGT-070, AGT-076),
-//! refused as a recording refuses a name it cannot read (CLI-011).
+//! refused as a recording refuses a name it cannot read (AGT-044B).
 
 use jiff::civil::Date;
 

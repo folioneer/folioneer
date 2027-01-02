@@ -1,9 +1,9 @@
 use super::*;
 use crate::context::account::AccountError;
 
-// CLI-021 — a dividend's rejections keep their code, each with its sentence.
+// AGT-048 — a dividend's rejections keep their code, each with its sentence.
 #[test]
-fn cli_021_dividend_rejections_keep_their_code() {
+fn agt_048_dividend_rejections_keep_their_code() {
     for (task, code, message) in [
         (
             DividendTask::AssetNotHeld,

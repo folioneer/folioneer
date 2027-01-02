@@ -63,7 +63,7 @@ async fn application_with_accounts(
     let database = Database::new(data_dir.to_path_buf())
         .await
         .expect("database");
-    let container = AppContainer::for_headless(database.pool);
+    let container = AppContainer::build(database.pool, None, None, None);
     let accounts = Arc::clone(&container.account_service);
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&container.asset_service) as _;
     if accounts.get_all().await.expect("accounts").is_empty() {
@@ -1076,7 +1076,7 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
         .await
         .expect("database");
     let pool = database.pool.clone();
-    let container = AppContainer::for_headless(database.pool);
+    let container = AppContainer::build(database.pool, None, None, None);
     let accounts = Arc::clone(&container.account_service);
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&container.asset_service) as _;
     let connections = Arc::new(AgentConnections::new(|| {}));
@@ -1618,7 +1618,7 @@ async fn agt_062_a_session_records_a_price() {
         .remove(0);
     bench
         .assets
-        .record_asset_price_in_micros(&asset.id, day("2020-12-31"), 700 * M)
+        .record_asset_price(&asset.id, day("2020-12-31"), 700.0)
         .await
         .expect("typed");
     for (date, price) in [("2019-12-31", 600), ("2020-12-31", 710)] {
@@ -1649,7 +1649,7 @@ async fn agt_062_a_session_records_a_price() {
     // The owner's next write wins in turn.
     bench
         .assets
-        .record_asset_price_in_micros(&asset.id, day("2020-12-31"), 705 * M)
+        .record_asset_price(&asset.id, day("2020-12-31"), 705.0)
         .await
         .expect("typed again");
     let latest = bench
@@ -3542,7 +3542,7 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
         .await
         .expect("an account");
 
-    let container = AppContainer::for_headless(bench.pool.clone());
+    let container = AppContainer::build(bench.pool.clone(), None, None, None);
     let rows = crate::use_cases::portfolio::account_summary::AccountSummaryUseCase::new(
         Arc::clone(&container.account_service),
         Arc::clone(&container.asset_service) as _,
@@ -5214,7 +5214,7 @@ async fn agt_071_a_session_reads_the_price_of_an_asset_at_a_date() {
         .remove(0);
     bench
         .assets
-        .record_asset_price_in_micros(&asset.id, day("2019-12-31"), 500 * M)
+        .record_asset_price(&asset.id, day("2019-12-31"), 500.0)
         .await
         .expect("typed by the owner");
     call(
@@ -5339,7 +5339,7 @@ async fn agt_075_an_agent_lists_an_assets_prices_over_a_period() {
     for (index, on) in days.iter().enumerate().rev() {
         bench
             .assets
-            .record_asset_price_in_micros(&asset.id, day(on), (index as i64 + 1) * M)
+            .record_asset_price(&asset.id, day(on), index as f64 + 1.0)
             .await
             .expect("typed by the owner");
     }

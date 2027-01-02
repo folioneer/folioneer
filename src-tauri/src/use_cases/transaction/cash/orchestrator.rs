@@ -1,5 +1,5 @@
 //! The cash of an account, moved in and out (CSH-022, CSH-032): a deposit and a withdrawal,
-//! recorded from the window, by name for the agent and the command line, and previewed.
+//! recorded from the window, by name for the agent, and previewed.
 
 use crate::context::account::EntryDate;
 use std::sync::Arc;

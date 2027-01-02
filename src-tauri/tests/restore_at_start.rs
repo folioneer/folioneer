@@ -56,7 +56,7 @@ async fn open(folder: &Path) -> SqlitePool {
 
 /// Records an account holding `deposits` deposits.
 async fn record(pool: &SqlitePool, name: &str, deposits: u32) {
-    let services = AppContainer::for_headless(pool.clone());
+    let services = AppContainer::build(pool.clone(), None, None, None);
     services
         .asset_service
         .seed_cash_asset("EUR")

@@ -1,6 +1,6 @@
-//! The assets and their prices for the AI agent and the command line: an asset added by name and
-//! listed (CLI-019, CLI-026, AGT-064), and a price, the asset by its name: recorded
-//! as the owner's (CLI-029) or with the source `Agent` (AGT-062), previewed (AGT-072), read at
+//! The assets and their prices for the AI agent: an asset added by name and
+//! listed (AGT-040, AGT-064), and a price, the asset by its name: recorded
+//! with the source `Agent` (AGT-062), previewed (AGT-072), read at
 //! a date (AGT-071) and over a period, one page at a time (AGT-075). What `api.rs` is to the
 //! window.
 
@@ -53,7 +53,7 @@ pub struct PricePreviewed {
     pub replaced: Option<RecordedPrice>,
 }
 
-/// CLI-011 — the one asset `typed` names; a Cash Asset is never matched. Nothing is written.
+/// AGT-044A — the one asset `typed` names; a Cash Asset is never matched. Nothing is written.
 pub async fn find_asset_by_name(
     assets: &dyn AssetServiceContract,
     typed: &str,
@@ -61,7 +61,7 @@ pub async fn find_asset_by_name(
     assets.find_asset_by_name(typed).await
 }
 
-/// CLI-026, AGT-064 — adds an asset described by name; the core decides what was left out.
+/// AGT-064 — adds an asset described by name; the core decides what was left out.
 pub async fn add_asset_by_name(
     assets: &dyn AssetServiceContract,
     named: NamedAsset,
@@ -69,7 +69,7 @@ pub async fn add_asset_by_name(
     assets.add_named_asset(named).await
 }
 
-/// AGT-041, CLI-019 — the assets but cash by name, the archived ones with `archived`.
+/// AGT-040 — the assets but cash by name, the archived ones with `archived`.
 pub async fn assets_by_name(
     assets: &dyn AssetServiceContract,
     archived: bool,
@@ -91,20 +91,6 @@ pub async fn splits_reported(
     asset_id: &str,
 ) -> Result<Vec<ReportedSplit>, AssetError> {
     assets.reported_splits(asset_id).await
-}
-
-/// CLI-029 — records the price the owner typed for the asset named: it replaces a price
-/// already at that date, as in the window (MKT-025).
-pub async fn record_price_named(
-    assets: &dyn AssetServiceContract,
-    typed: PriceAt,
-    today: Date,
-) -> Result<RecordedPrice, AssetError> {
-    let (asset, date) = priced(assets, &typed, today).await?;
-    let price = assets
-        .record_asset_price_in_micros(&asset.id, date, typed.price)
-        .await?;
-    Ok(RecordedPrice::of(price, asset))
 }
 
 /// AGT-062 — records the price an agent gave for the asset named, with the source
@@ -161,7 +147,7 @@ pub async fn prices_listed(
     assets.prices_listed(asset, from, to, page).await
 }
 
-/// CLI-011 — the asset a price names and the date it is for.
+/// AGT-044A — the asset a price names and the date it is for.
 async fn priced(
     assets: &dyn AssetServiceContract,
     typed: &PriceAt,

@@ -16,7 +16,7 @@ use crate::shared::domain::quantity::non_cash_quantity_text;
 pub struct HeldAsOf {
     /// The asset's reference.
     pub asset: String,
-    /// The asset's name, which tells apart two assets sharing a reference (CLI-041).
+    /// The asset's name, which tells apart two assets sharing a reference (AGT-044B).
     pub name: String,
     /// The quantity held, as decimal text.
     pub quantity: String,

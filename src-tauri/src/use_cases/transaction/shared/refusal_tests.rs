@@ -2,9 +2,9 @@ use super::*;
 use crate::context::asset::AssetError;
 use crate::use_cases::shared::name_lookup::NameLookupError;
 
-// CLI-021 — a recording rejection keeps its code; the sentence names the reason.
+// AGT-048 — a recording rejection keeps its code; the sentence names the reason.
 #[test]
-fn cli_021_recording_rejections_keep_their_code() {
+fn agt_048_recording_rejections_keep_their_code() {
     let cases = [
         (
             AccountError::Oversell {
@@ -134,10 +134,10 @@ fn cli_021_recording_rejections_keep_their_code() {
     }
 }
 
-// CLI-011 / AGT-042 — what was typed is repeated with its control characters escaped:
-// the sentence reaches a terminal and an agent.
+// AGT-042 — what was typed is repeated with its control characters escaped:
+// the sentence reaches an agent.
 #[test]
-fn cli_011_a_lookup_refusal_escapes_what_was_typed() {
+fn agt_042_a_lookup_refusal_escapes_what_was_typed() {
     let typed = "PEA\u{1b}[2J\nRecorded:".to_string();
     for error in [
         NameLookupError::AccountNotFound {
@@ -159,9 +159,9 @@ fn cli_011_a_lookup_refusal_escapes_what_was_typed() {
     }
 }
 
-// CLI-021 — a price's rejections keep their code, each with its sentence.
+// AGT-048 — a price's rejections keep their code, each with its sentence.
 #[test]
-fn cli_021_price_rejections_keep_their_code() {
+fn agt_048_price_rejections_keep_their_code() {
     for (error, code, message) in [
         (
             AssetError::NotPositive,
@@ -199,10 +199,10 @@ fn cli_021_price_rejections_keep_their_code() {
     }
 }
 
-// CLI-011 — a name the use case could not resolve keeps its code and names only what was
+// AGT-044B — a name the use case could not resolve keeps its code and names only what was
 // typed.
 #[test]
-fn cli_011_lookup_refusals_name_only_what_was_typed() {
+fn agt_044b_lookup_refusals_name_only_what_was_typed() {
     let typed = || "PEA".to_string();
     let cases = [
         (
@@ -223,7 +223,7 @@ fn cli_011_lookup_refusals_name_only_what_was_typed() {
         (
             NameLookupError::AssetAmbiguous { typed: typed() },
             "AssetAmbiguous",
-            "\"PEA\" matches more than one asset — use its name, its ISIN, or its reference with its exchange (ASML@XAMS)",
+            "\"PEA\" matches more than one asset — name it by what it alone has: its name, its reference, its ISIN, or its reference with its exchange (ASML@XAMS)",
         ),
         (
             NameLookupError::DatabaseError,

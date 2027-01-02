@@ -1,5 +1,5 @@
-//! Cash moved on an account asked by its name, as the AI agent and the command line enter it
-//! (CLI-027, AGT-072), over real in-memory SQLite. The portfolio is invented data.
+//! Cash moved on an account asked by its name, as the AI agent enters it
+//! (AGT-060, AGT-072), over real in-memory SQLite. The portfolio is invented data.
 
 #[path = "common/day.rs"]
 mod day;
@@ -30,7 +30,7 @@ async fn bench() -> (CashUseCase, ByName, Arc<AccountService>) {
         .run(&pool)
         .await
         .expect("migrations");
-    let services = AppContainer::for_headless(pool);
+    let services = AppContainer::build(pool, None, None, None);
     let accounts = services.account_service;
     accounts
         .create("PEA".to_string(), String::new(), "EUR".to_string(), false)
@@ -55,9 +55,9 @@ fn typed(account: &str, amount: i64) -> CashAmount {
     }
 }
 
-// CLI-027 — by name: the account found by what was typed, either way.
+// AGT-060 — by name: the account found by what was typed, either way.
 #[tokio::test]
-async fn cli_027_cash_is_moved_on_the_account_named() {
+async fn agt_060_cash_is_moved_on_the_account_named() {
     let (cash, by_name, _) = bench().await;
     let paid_in = record_cash(
         &by_name,
@@ -88,9 +88,9 @@ async fn cli_027_cash_is_moved_on_the_account_named() {
     );
 }
 
-// CLI-021 — an account no name matches is refused with its code.
+// AGT-048 — an account no name matches is refused with its code.
 #[tokio::test]
-async fn cli_021_an_unknown_account_is_refused() {
+async fn agt_048_an_unknown_account_is_refused() {
     let (cash, by_name, _) = bench().await;
     let refusal = record_cash(
         &by_name,

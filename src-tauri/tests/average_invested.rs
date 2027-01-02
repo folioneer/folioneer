@@ -60,7 +60,7 @@ impl Ctx {
             .run(&pool)
             .await
             .expect("migrations");
-        let services = AppContainer::for_headless(pool);
+        let services = AppContainer::build(pool, None, None, None);
         let ardent = services
             .asset_service
             .create_asset(CreateAssetDTO {
@@ -82,10 +82,10 @@ impl Ctx {
         ctx
     }
 
-    async fn priced(&self, date: &str, price: i64) {
+    async fn priced(&self, date: &str, micros: i64) {
         self.services
             .asset_service
-            .record_asset_price_in_micros(&self.ardent, day(date), price)
+            .record_asset_price(&self.ardent, day(date), micros as f64 / 1e6)
             .await
             .expect("price");
     }

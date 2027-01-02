@@ -14,9 +14,9 @@ const IN_ORDER: [&str; 6] = ["Assurance", "Épargne", "Nord", "Œuvres", "Paris"
 /// The same, recorded in another order.
 const RECORDED: [&str; 6] = ["zurich", "Œuvres", "Nord", "Épargne", "Paris", "Assurance"];
 
-// CLI-018 — the accounts listed to the command line and to an AI agent.
+// AGT-040 — the accounts listed to an AI agent.
 #[tokio::test]
-async fn cli_018_the_accounts_come_by_name() {
+async fn agt_040_the_accounts_come_by_name() {
     let p = Portfolio::new().await;
     for name in RECORDED {
         p.account(name, "EUR").await;

@@ -10,7 +10,7 @@ mod ensure_cash_asset;
 /// The rate a transaction is recorded at (TRX-014, TRX-015), and the currency of what an asset
 /// pays (DIV-029).
 mod exchange_rate;
-/// Every figure as decimal text, and a figure read from it (AGT-014, CLI-021).
+/// Every figure as decimal text, and a figure read from it (AGT-014).
 mod figures_as_text;
 /// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
 /// `split` and `share_exchange`.
@@ -21,7 +21,7 @@ mod held_asset;
 mod holding;
 /// What a recording by name recorded.
 mod recorded;
-/// A refusal told to whoever asked (CLI-021, AGT-044).
+/// A refusal told to whoever asked (AGT-048).
 mod refusal;
 /// What a sale and a Fraction both check of their asset (SEL-037).
 mod sellable_asset;

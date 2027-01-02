@@ -1,10 +1,10 @@
-//! CLI-011 — the asset a person names by what they typed.
+//! AGT-044A — the asset a person names by what they typed.
 
 use super::asset::Asset;
 use crate::context::asset::error::AssetError;
 use crate::shared::domain::name::same_name;
 
-/// CLI-011 — whether `typed` names this asset: its name, its reference, its ISIN, or its
+/// AGT-044A — whether `typed` names this asset: its name, its reference, its ISIN, or its
 /// reference with the code of its exchange (`ASML@XAMS`).
 fn names_asset(asset: &Asset, typed: &str) -> bool {
     same_name(&asset.name, typed)
@@ -22,7 +22,7 @@ fn names_asset(asset: &Asset, typed: &str) -> bool {
         })
 }
 
-/// CLI-011 — the one asset `typed` names, among assets that are not cash (CSH-018, TRX-064).
+/// AGT-044A — the one asset `typed` names, among assets that are not cash (CSH-018, TRX-064).
 pub fn asset_named<'a>(assets: &'a [Asset], typed: &str) -> Result<&'a Asset, AssetError> {
     let mut matches = assets
         .iter()

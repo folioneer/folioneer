@@ -17,7 +17,7 @@ use super::{
 impl AgentTools {
     /// AGT-044 / AGT-049 — `run` records under the agent's mark, both written as one, to its
     /// end whatever becomes of the connection; the session's limit checked, the recording counted
-    /// (AGT-045); the refusals are the recording's own (CLI-011, CLI-012).
+    /// (AGT-045); the refusals are the recording's own (AGT-044A, AGT-048).
     pub(super) async fn record_marked<F, Fut>(
         &self,
         granted: &Granted,

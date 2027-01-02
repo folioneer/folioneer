@@ -8,7 +8,7 @@ pub use dto::{AddedAsset, CreateAssetDTO, NamedAsset, UpdateAssetDTO};
 mod domain;
 /// Flat BC error enum (error-model.md).
 pub mod error;
-/// The free functions the agent and the command line call (CLI-029, AGT-062).
+/// The free functions the agent calls (AGT-062).
 mod headless_api;
 /// Data persistence implementations.
 mod repository;
