@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2027-01-02
+
+### Added
+
+- [cash] a new account and the first steps say where to enter the cash it already holds
+- [asset] the asset form says what an ISIN is and where to find it
+- [import] a row refused for lack of cash says how much there was, and on which date
+- [transaction] the question before a deletion names the transaction
+- [performance] a holding with no price says that it is counted at its cost
+- [holding] a price and a value in another currency than the account's show it
+- [cash] an account's cash shows under Current value, no longer under Quantity
+
+### Fixed
+
+- [transaction] scrolling a wide table sideways no longer moves the whole window
+- [price] first steps no longer says that nothing is contacted while prices are off
+- [price] a crypto asset gets its own price, not that of a fund of the same name
+- [price] the price of a session still open is no longer recorded as the day's close
+- [transaction] the question before a cash transfer is deleted gives its amount once
+- [settings] the figures shown follow a change of language at once
+- [account] the holder filter shows from two holders on
+- [asset] the assets sort along the alphabet, whatever the case and the accents
+- [transaction] an asset's transactions ask for an asset, and a failed read says so
+- [price] the list of assets without a price opens above Settings, no longer behind
+- [dividend] the total return no longer counts the dividends of shares that are gone
+- [cash] a cash line at zero no longer offers a list with nothing to do in it
+- an open menu, a calendar and a list of choices stand out from the page
+
 ## [0.32.0] - 2026-12-28
 
 ### Added
