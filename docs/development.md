@@ -89,7 +89,6 @@ The version must match the one CI's E2E job installs (phileggel/tauri-ci). Run a
 **3. Run the suite**
 
 ```bash
-npm run test:e2e      # uses your current $DISPLAY
 npm run test:e2e:ci   # uses xvfb-run in its own D-Bus session, as CI does
 ```
 

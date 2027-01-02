@@ -8,7 +8,6 @@
 //   sudo apt-get install -y webkit2gtk-driver   # Linux: provides WebKitWebDriver
 //
 // Run:
-//   npm run test:e2e          # local (headed window)
 //   npm run test:e2e:ci       # Linux with virtual framebuffer (no display), in its own D-Bus session
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
@@ -68,13 +67,13 @@ export const config: Options.Testrunner = {
   reporters: ["spec"],
   mochaOpts: { timeout: 60000 },
 
-  // The webview's localStorage lives in the default WebKit profile and survives
-  // across E2E runs — FOLIONEER_E2E_DATA_DIR redirects only the SQLite data
-  // dir. If the app version bumped since the last run, the stored What's-new
-  // last-seen version would open the WNW dialog over the UI and intercept every
-  // click (WNW-020). Seeding a sentinel above any real
-  // version leaves no changelog section in the (stored, current] interval, so
-  // the launch silently re-seeds the current version (WNW-070) and shows nothing.
+  // FOLIONEER_E2E_DATA_DIR redirects only the SQLite data dir: the webview's
+  // localStorage is in the folders scripts/e2e.sh gives the run, fresh each time.
+  // On a profile kept since an older version, the stored What's-new last-seen
+  // version would open the WNW dialog over the UI and intercept every click
+  // (WNW-020). Seeding a sentinel above any real version leaves no changelog
+  // section in the (stored, current] interval, so the launch silently re-seeds the
+  // current version (WNW-070) and shows nothing.
   before: async () => {
     // @ts-expect-error browser is injected by @wdio/globals into the runner scope
     await browser.execute(() => localStorage.setItem("whats_new_last_seen_version", "999.999.999"));

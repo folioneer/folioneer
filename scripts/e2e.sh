@@ -10,6 +10,9 @@
 # desktop portal among them) put their sockets and mounts in XDG_RUNTIME_DIR, and in the
 # session's they take the place of the desktop's.
 #
+# Its data, settings and cache are its own too: in the session's, the window would write its
+# preferences over the installed application's, which FOLIONEER_E2E_DATA_DIR does not move.
+#
 # No `-e`: the suite's exit code is kept, and the folder is removed after a failure too.
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/usage-log.sh"
@@ -31,5 +34,7 @@ args=()
 for spec in "$@"; do
     args+=(--spec "$spec")
 done
-env -u WAYLAND_DISPLAY GDK_BACKEND=x11 XDG_RUNTIME_DIR="$runtime" dbus-run-session -- \
+env -u WAYLAND_DISPLAY GDK_BACKEND=x11 XDG_RUNTIME_DIR="$runtime" \
+    XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache" \
+    dbus-run-session -- \
     xvfb-run --auto-servernum npx wdio run wdio.conf.ts "${args[@]}"
