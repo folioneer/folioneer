@@ -1744,6 +1744,7 @@
     "holdings_import": "Import a file",
     "holdings_by_hand": "By hand",
     "agent_text": "Do you use an AI agent? It can record your holdings for you, from a statement or a list. Optional, and it connects only with your yes.",
+    "agent_text_no_account": "Do you use an AI agent? It can create the account and record your holdings for you, from a statement or a list. Optional, and it connects only with your yes.",
     "agent_action": "Connect an AI agent",
     "prices_title": "Get prices",
     "prices_text": "No price is downloaded until you choose a price source. You can also type prices yourself.",

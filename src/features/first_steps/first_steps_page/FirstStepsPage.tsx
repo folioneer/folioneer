@@ -98,6 +98,18 @@ function FirstStepsView({ steps, progress, readOnly, open, hide }: UseFirstSteps
   const actions = (children: ReactNode) =>
     readOnly ? null : <div className="mt-2 flex flex-wrap items-center gap-2">{children}</div>;
 
+  /** #1680 (the validated mock) — in the account's step until there is one, then in the holdings'. */
+  const agent = (text: string) => (
+    <div
+      id="first-steps-agent"
+      className="mt-2 flex w-full flex-wrap items-center gap-3 rounded-2xl bg-m3-secondary-container/50 p-3"
+    >
+      <Bot size={20} aria-hidden="true" className="shrink-0 text-m3-primary" />
+      <p className="min-w-0 flex-1 text-sm text-m3-on-surface">{t(text)}</p>
+      {action("agent", t("first_steps.agent_action"), "outline")}
+    </div>
+  );
+
   return (
     <div className="p-6">
       <section
@@ -139,7 +151,10 @@ function FirstStepsView({ steps, progress, readOnly, open, hide }: UseFirstSteps
               done={steps.account}
               keepTextWhenDone
               actions={actions(
-                action("create-account", t("first_steps.account_action"), "primary"),
+                <>
+                  {action("create-account", t("first_steps.account_action"), "primary")}
+                  {agent("first_steps.agent_text_no_account")}
+                </>,
               )}
             />
             <Step
@@ -169,16 +184,7 @@ function FirstStepsView({ steps, progress, readOnly, open, hide }: UseFirstSteps
                   )}
                   {action("import", t("first_steps.holdings_import"), "ghost", !steps.account)}
                   {action("by-hand", t("first_steps.holdings_by_hand"), "ghost", !steps.account)}
-                  <div
-                    id="first-steps-agent"
-                    className="mt-2 flex w-full flex-wrap items-center gap-3 rounded-2xl bg-m3-secondary-container/50 p-3"
-                  >
-                    <Bot size={20} aria-hidden="true" className="shrink-0 text-m3-primary" />
-                    <p className="min-w-0 flex-1 text-sm text-m3-on-surface">
-                      {t("first_steps.agent_text")}
-                    </p>
-                    {action("agent", t("first_steps.agent_action"), "outline", !steps.account)}
-                  </div>
+                  {steps.account && agent("first_steps.agent_text")}
                 </>,
               )}
             />

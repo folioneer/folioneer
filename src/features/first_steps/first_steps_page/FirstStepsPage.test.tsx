@@ -57,9 +57,24 @@ describe("FirstStepsPage (#1030, the validated mock)", () => {
     mockPage = page({ account: true, holdings: false, prices: false, backup: false });
     render(<FirstStepsPage />);
     const line = element("first-steps-agent") as HTMLElement;
-    expect(line).toHaveTextContent("first_steps.agent_text");
+    expect(line).toHaveTextContent(/first_steps\.agent_text(?!_)/);
     expect(element("first-steps-holdings")).toContainElement(line);
     expect(document.querySelectorAll("#first-steps li")).toHaveLength(4);
+    fireEvent.click(element("first-steps-action-agent") as HTMLElement);
+    expect(open).toHaveBeenCalledWith("agent");
+  });
+
+  // FST-S1, #1680 (the validated mock) — an AI agent can create the account: with none, its line is
+  // in the first step and can be used; the holdings' own actions still wait.
+  it("offers an AI agent in the account step while there is no account", () => {
+    mockPage = page({ account: false, holdings: false, prices: false, backup: false });
+    render(<FirstStepsPage />);
+    const line = element("first-steps-agent") as HTMLElement;
+    expect(element("first-steps-account")).toContainElement(line);
+    expect(line).toHaveTextContent("first_steps.agent_text_no_account");
+    for (const waiting of ["opening-balance", "available-cash", "import", "by-hand"]) {
+      expect(element(`first-steps-action-${waiting}`)).toBeDisabled();
+    }
     fireEvent.click(element("first-steps-action-agent") as HTMLElement);
     expect(open).toHaveBeenCalledWith("agent");
   });

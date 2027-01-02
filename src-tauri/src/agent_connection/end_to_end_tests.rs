@@ -1063,8 +1063,8 @@ pub(super) struct Workbench {
     /// The portfolio's database, for a test that makes it unreadable.
     pub(super) pool: sqlx::SqlitePool,
     /// The units of work of the window's account creation (ADR-006).
-    transactions: Arc<dyn crate::shared::infrastructure::uow::TransactionManager>,
-    fee_schedules: Arc<crate::context::fee_schedule::FeeScheduleService>,
+    pub(super) transactions: Arc<dyn crate::shared::infrastructure::uow::TransactionManager>,
+    pub(super) fee_schedules: Arc<crate::context::fee_schedule::FeeScheduleService>,
     /// The window's currency rates, which the owner types (FXR-025).
     currencies: Arc<crate::context::currency::CurrencyService>,
 }
