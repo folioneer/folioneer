@@ -140,6 +140,11 @@ export function useAssetTable(
     patchModalSearch(navigate, { modal: "edit-asset", editAssetId: assetId });
   };
 
+  // MKT-070 — the asset's prices, in the window the shell mounts.
+  const openPrices = (assetId: string) => {
+    patchModalSearch(navigate, { modal: "asset-prices", pricesAssetId: assetId });
+  };
+
   const sortedAndFilteredAssets = useMemo(() => {
     // R7/R19: filter by archive state first
     const unarchived = showArchived ? assets : assets.filter((a) => !a.is_archived);
@@ -177,5 +182,6 @@ export function useAssetTable(
     sortConfig,
     handleSort,
     openEditAsset,
+    openPrices,
   };
 }

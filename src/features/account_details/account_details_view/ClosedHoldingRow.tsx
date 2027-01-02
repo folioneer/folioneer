@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarSync, ScrollText } from "lucide-react";
+import { LineChart, ScrollText } from "lucide-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@/ui/components/button/IconButton";
@@ -17,18 +17,11 @@ import { AssetLabel } from "./AssetLabel";
 type ClosedHoldingRowProps = {
   row: ClosedHoldingRowViewModel;
   accountId: string;
-  /** MKT-190 — fill the price history of the held period; absent where nothing is recorded. */
-  onBackfillPriceHistory?: (assetId: string) => void;
-  /** MKT-190 — true while this holding's backfill runs. */
-  isBackfillingPriceHistory?: boolean;
+  /** MKT-070 — opens the asset's prices; absent where nothing is recorded. */
+  onPriceHistory?: (assetId: string) => void;
 };
 
-export function ClosedHoldingRow({
-  row,
-  accountId,
-  onBackfillPriceHistory,
-  isBackfillingPriceHistory = false,
-}: ClosedHoldingRowProps) {
+export function ClosedHoldingRow({ row, accountId, onPriceHistory }: ClosedHoldingRowProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
@@ -38,10 +31,6 @@ export function ClosedHoldingRow({
       params: { accountId, assetId: row.assetId },
     });
   }, [navigate, accountId, row.assetId]);
-
-  const handleBackfillPriceHistory = useCallback(() => {
-    onBackfillPriceHistory?.(row.assetId);
-  }, [onBackfillPriceHistory, row.assetId]);
 
   // TODO-019 — a closed line is set apart by muting its figures and its asset text. The
   // Actions cell stays at full strength so an enabled button looks enabled, and the pinned
@@ -61,18 +50,16 @@ export function ClosedHoldingRow({
             aria-label={t("transaction.list_title")}
             onClick={handleViewTransactions}
           />
-          {/* MKT-190 — fill the price history of the period the position was held */}
-          {onBackfillPriceHistory && (
+          {/* MKT-070 — its asset's prices, and the history to fill (MKT-190) */}
+          {onPriceHistory && (
             <IconButton
-              icon={<CalendarSync size={16} />}
+              icon={<LineChart size={16} />}
               size="xs"
               shape="round"
               tooltip
-              id={`action-backfill-closed-price-history-${row.assetId}`}
-              aria-label={t("mkt.backfill.action")}
-              onClick={handleBackfillPriceHistory}
-              disabled={isBackfillingPriceHistory}
-              className={isBackfillingPriceHistory ? "animate-pulse" : ""}
+              id={`action-closed-price-history-${row.assetId}`}
+              aria-label={t("holding_menu.prices")}
+              onClick={() => onPriceHistory(row.assetId)}
             />
           )}
         </div>

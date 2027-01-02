@@ -129,14 +129,15 @@ export function AccountDetailsView() {
         <PriceHistoryModal
           isOpen
           onClose={view.handleHistoryClose}
-          holding={view.historyTarget}
-          accountId={accountId}
-          priceableAssets={view.priceableAssets}
+          asset={view.historyTarget}
+          // MKT-075A — a closed position gives a price for its asset alone.
+          accountId={view.historyTarget.isHeld ? accountId : null}
+          priceableAssets={view.historyTarget.isHeld ? view.priceableAssets : [view.historyTarget]}
           onTogglePriceRefreshBlocked={
             hasExternalProvider ? view.handleTogglePriceRefreshBlocked : undefined
           }
           onBackfillPriceHistory={hasExternalProvider ? view.handleBackfillPriceHistory : undefined}
-          isBackfilling={view.backfillingAssetIds.includes(view.historyTarget.asset_id)}
+          isBackfilling={view.backfillingAssetIds.includes(view.historyTarget.assetId)}
         />
       )}
 

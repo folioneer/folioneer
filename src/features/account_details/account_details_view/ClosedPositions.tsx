@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { selectHasExternalProvider, useAppStore } from "@/lib/store";
 import { FoldButton } from "@/ui/components/button/FoldButton";
 import { FIGURE_HEADER, PINNED_ACTIONS_HEADER, PINNED_ASSET_HEADER } from "../shared/pinnedColumns";
 import { ClosedHoldingRow } from "./ClosedHoldingRow";
@@ -20,8 +19,6 @@ interface ClosedPositionsProps {
  */
 export function ClosedPositions({ accountId, view, scrollbar }: ClosedPositionsProps) {
   const { t } = useTranslation();
-  // MKT-212 — without an External provider nothing here may start a fetch.
-  const hasExternalProvider = useAppStore(selectHasExternalProvider);
   const { closedSectionOpen, toggleClosedSection } = useClosedSection(accountId);
   return (
     <div
@@ -60,12 +57,7 @@ export function ClosedPositions({ accountId, view, scrollbar }: ClosedPositionsP
                 key={row.assetId}
                 row={row}
                 accountId={accountId}
-                onBackfillPriceHistory={
-                  view.readOnly || !hasExternalProvider
-                    ? undefined
-                    : view.handleBackfillPriceHistory
-                }
-                isBackfillingPriceHistory={view.backfillingAssetIds.includes(row.assetId)}
+                onPriceHistory={view.readOnly ? undefined : view.handlePriceHistory}
               />
             ))}
           </tbody>

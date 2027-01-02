@@ -29,15 +29,12 @@ const baseRow: ClosedHoldingRowViewModel = {
 
 const renderInTable = (
   row: ClosedHoldingRowViewModel,
-  backfill: {
-    onBackfillPriceHistory?: (assetId: string) => void;
-    isBackfillingPriceHistory?: boolean;
-  } = {},
+  prices: { onPriceHistory?: (assetId: string) => void } = {},
 ) =>
   render(
     <table>
       <tbody>
-        <ClosedHoldingRow row={row} accountId="account-1" {...backfill} />
+        <ClosedHoldingRow row={row} accountId="account-1" {...prices} />
       </tbody>
     </table>,
   );
@@ -139,26 +136,18 @@ describe("ClosedHoldingRow", () => {
   });
 });
 
-describe("ClosedHoldingRow — price history backfill (MKT-190)", () => {
-  it("calls the handler with the asset id from its stable-id button, after the transactions button", () => {
-    const onBackfill = vi.fn();
-    renderInTable(baseRow, { onBackfillPriceHistory: onBackfill });
-    const button = document.querySelector("#action-backfill-closed-price-history-asset-1");
-    expect(button).toBeInTheDocument();
-    expect(button?.getAttribute("aria-label")).toBe("mkt.backfill.action");
-    expect(button?.previousElementSibling?.id).toBe("action-view-closed-transactions-asset-1");
-    fireEvent.click(button as Element);
-    expect(onBackfill).toHaveBeenCalledWith("asset-1");
+// ACD-049 — the asset's prices, where the history is filled.
+describe("ClosedHoldingRow — its asset's prices", () => {
+  it("opens the prices of its asset", () => {
+    const onPriceHistory = vi.fn();
+    renderInTable(baseRow, { onPriceHistory });
+    fireEvent.click(screen.getByRole("button", { name: "holding_menu.prices" }));
+    expect(onPriceHistory).toHaveBeenCalledWith("asset-1");
   });
 
-  it("disables the button while the backfill runs", () => {
-    renderInTable(baseRow, { onBackfillPriceHistory: vi.fn(), isBackfillingPriceHistory: true });
-    expect(document.querySelector("#action-backfill-closed-price-history-asset-1")).toBeDisabled();
-  });
-
-  it("renders no button without a handler (where nothing is recorded)", () => {
+  it("offers them only with a handler (where something is recorded)", () => {
     renderInTable(baseRow);
-    expect(document.querySelector("#action-backfill-closed-price-history-asset-1")).toBeNull();
+    expect(screen.queryByRole("button", { name: "holding_menu.prices" })).toBeNull();
   });
 });
 

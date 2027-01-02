@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AssetPrice, HoldingDetail } from "@/bindings";
+import type { AssetPrice } from "@/bindings";
 import { i18n } from "@/i18n";
 import { useSnackbarStore } from "@/ui/components/snackbar/snackbarStore";
 import { formatIsoDateNumeric } from "@/ui/format/date";
@@ -24,11 +24,12 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-const HOLDING = {
-  asset_id: "asset-1",
-  asset_name: "Invented Corp",
-  asset_currency: "EUR",
-} as HoldingDetail;
+const ASSET = {
+  assetId: "asset-1",
+  assetName: "Invented Corp",
+  assetCurrency: "EUR",
+  isArchived: false,
+};
 
 const APRIL: AssetPrice = {
   asset_id: "asset-1",
@@ -55,7 +56,7 @@ async function renderHistory(
     <PriceHistoryModal
       isOpen
       onClose={vi.fn()}
-      holding={HOLDING}
+      asset={ASSET}
       accountId="account-1"
       priceableAssets={[{ assetId: "asset-1", assetName: "Invented Corp", assetCurrency: "EUR" }]}
       {...fetching}
@@ -164,6 +165,32 @@ describe("PriceHistoryModal, where prices are fetched", () => {
     await renderHistory([APRIL]);
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(document.getElementById("price-history-backfill")).toBeNull();
+  });
+});
+
+// MKT-070A — read, never changed; where the price comes from can still be chosen.
+describe("PriceHistoryModal, for an archived asset", () => {
+  const archived = { asset: { ...ASSET, isArchived: true } };
+
+  it("mkt_s19 shows the prices, and offers to record, correct or delete none", async () => {
+    await renderHistory([APRIL], archived);
+    expect(screen.getByText("100.50")).toBeInTheDocument();
+    for (const id of ["add", "edit-2026-04-01", "delete-2026-04-01"]) {
+      expect(document.getElementById(`price-history-${id}`)).toBeNull();
+    }
+  });
+
+  it("offers no first price either", async () => {
+    await renderHistory([], archived);
+    expect(screen.getByText("No prices recorded")).toBeInTheDocument();
+    expect(document.getElementById("price-history-empty-add")).toBeNull();
+  });
+
+  it("mkt_s20 keeps the choice of a price typed by hand", async () => {
+    const onTogglePriceRefreshBlocked = vi.fn();
+    await renderHistory([APRIL], { ...archived, onTogglePriceRefreshBlocked });
+    fireEvent.click(element("price-history-fetch-automatically"));
+    expect(onTogglePriceRefreshBlocked).toHaveBeenCalledWith("asset-1", false);
   });
 });
 

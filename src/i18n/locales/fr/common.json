@@ -65,6 +65,7 @@
     "unarchive_confirm_message": "L'actif reviendra dans les listes actives et pourra à nouveau être modifié et recevoir de nouveaux prix.",
     "action_archive": "Archiver",
     "action_unarchive": "Désarchiver",
+    "action_prices": "Prix de l'actif",
     "action_edit": "Modifier",
     "open_edit": "Modifier l'actif {{name}}",
     "error_load": "Impossible de charger les actifs.",

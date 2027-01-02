@@ -5,6 +5,7 @@ import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { DateField } from "@/ui/components/field/DateField";
+import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { sortedByName } from "@/ui/format/choiceOptions";
 import { messageText } from "@/ui/format/i18n";
@@ -18,8 +19,9 @@ interface PriceModalProps {
   assets: PriceableAsset[];
   /** Asset pre-selected when the modal opens. */
   initialAssetId: string;
-  /** Account whose stored last-operation date seeds the date field. */
-  accountId: string;
+  /** Account whose stored last-operation date seeds the date field; null for the initial asset
+   * alone, from today (MKT-075A). */
+  accountId: string | null;
   onSubmitSuccess: () => void;
   /** Refresh-only callback for "record & add another" — keeps the modal open (MKT-014). */
   onRecorded: (assetId: string) => void;
@@ -107,18 +109,30 @@ export function PriceModal({
       maxWidth="max-w-md"
     >
       <form id="price-modal-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
-        {/* Asset — fuzzy-search combobox, pre-selected to the launched holding (MKT-011) */}
-        <ComboboxField
-          id="price-modal-asset"
-          label={t("price_modal.asset_label")}
-          items={sortedAssets}
-          displayKey="assetName"
-          idKey="assetId"
-          value={assetId}
-          onChange={handleAssetChange}
-          searchKeys={["assetName"]}
-          placeholder={t("price_modal.asset_placeholder")}
-        />
+        {/* Asset — fuzzy-search combobox, pre-selected to the launched holding (MKT-011); that asset alone
+            where no active holding gives it (MKT-075A) */}
+        {accountId === null ? (
+          <TextField
+            id="price-modal-asset"
+            label={t("price_modal.asset_label")}
+            type="text"
+            value={assets.find((asset) => asset.assetId === assetId)?.assetName ?? ""}
+            readOnly
+            aria-readonly="true"
+          />
+        ) : (
+          <ComboboxField
+            id="price-modal-asset"
+            label={t("price_modal.asset_label")}
+            items={sortedAssets}
+            displayKey="assetName"
+            idKey="assetId"
+            value={assetId}
+            onChange={handleAssetChange}
+            searchKeys={["assetName"]}
+            placeholder={t("price_modal.asset_placeholder")}
+          />
+        )}
 
         {/* Date — editable, pre-filled with the account's stored last-operation date (MKT-011) */}
         <DateField

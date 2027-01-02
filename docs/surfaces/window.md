@@ -64,7 +64,7 @@ For an account an AI agent created, the header ends with a line that names the a
 time its session started; the owner's accounts have none.
 
 - Mocks: #1601 `1601/` (a holding with no price), #1600 `1600/` (a holding in another currency), #1380 `1380/` (who created the account), #1223 `1223/` (an archived account), #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
-  (the row's fraction action), #1528 `1528/` (the rows, their list of actions, the prices window), #864 `864/` (of this mock, only the header's Global Value), #734 `734/` (the header), #551 `551/` (a removal on the row),
+  (the row's fraction action), #1528 `1528/` (the rows, their list of actions, the prices window), #1546 `1546/` (a closed position's actions), #864 `864/` (of this mock, only the header's Global Value), #734 `734/` (the header), #551 `551/` (a removal on the row),
   #529 `529/` (a split the provider reports), #515 `515/` (a holding's lots).
 - Rules: ACD-010 to ACD-012, ACD-034 to ACD-042, ACD-047 to ACD-052, ACD-059; DIV-013; FEE-074 to FEE-076; MKT-070, MKT-140, MKT-142, MKT-158, MKT-190, MKT-207, MKT-222, MKT-231, MKT-235; AGT-069.
 - Variants: `account-details-holdings-scrolled`, `account-details-refresh`.
@@ -244,8 +244,8 @@ No E2E screenshot yet: a removal without proceeds.
 
 ## assets-list
 
-- Mocks: #1541 `1541/` (the label beside the name), #1628 `1628/` (the last price, the quantity held, one-line rows).
-- Rules: CSH-015, CSH-016, AST-045, AST-046.
+- Mocks: #1541 `1541/` (the label beside the name), #1628 `1628/` (the last price, the quantity held, one-line rows), #1546 `1546/` (the prices window, without the history to fill).
+- Rules: CSH-015, CSH-016, AST-045, AST-046, MKT-070, MKT-070A, MKT-075A.
 - The window's own (ADR-027): the text search over the page, the assets held shown alone and the archived ones shown on
   demand hide rows of the list the core returned; the page shows no total.
 

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { AddTransactionModalMount } from "@/features/shell/AddTransactionModalMount";
 import { AssetCreationMount } from "@/features/shell/AssetCreationMount";
 import { AssetEditModalMount } from "@/features/shell/AssetEditModalMount";
+import { AssetPricesMount } from "@/features/shell/AssetPricesMount";
 import { AgentConnectionMount } from "@/features/shell/agent_connection/AgentConnectionMount";
 import { CashTransactionEditMount } from "@/features/shell/CashTransactionEditMount";
 import { CurrencyRateEditMount } from "@/features/shell/CurrencyRateEditMount";
@@ -35,6 +36,7 @@ export function AppShell() {
       <Outlet />
       <AssetCreationMount />
       <AssetEditModalMount />
+      <AssetPricesMount />
       <CashTransactionEditMount />
       <CurrencyRateEditMount />
       <DividendEditModalMount />

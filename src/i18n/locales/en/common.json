@@ -65,6 +65,7 @@
     "unarchive_confirm_message": "The asset will become active again and can be edited and receive new prices.",
     "action_archive": "Archive",
     "action_unarchive": "Unarchive",
+    "action_prices": "Asset's price",
     "action_edit": "Edit",
     "open_edit": "Edit asset {{name}}",
     "error_load": "Failed to load assets.",

@@ -664,7 +664,7 @@ describe("AccountDetailsView — without an External provider (MKT-212)", () => 
   const withHoldings = () =>
     makeView({
       holdings: [{ assetId: "a1" }],
-      historyTarget: { asset_id: "a1" },
+      historyTarget: { assetId: "a1", isHeld: true },
       closedHoldings: [{ assetId: "c1" }],
       summary: { ...makeView().summary, hasClosedHoldings: true },
       hasClosedHoldings: true,
@@ -688,7 +688,6 @@ describe("AccountDetailsView — without an External provider (MKT-212)", () => 
     expect(document.querySelector("#account-details-refresh-prices")).toBeInTheDocument();
     expect(priceWindowProps.at(-1)?.onBackfillPriceHistory).toBeTypeOf("function");
     expect(priceWindowProps.at(-1)?.onTogglePriceRefreshBlocked).toBeTypeOf("function");
-    expect(closedRowProps.at(-1)?.onBackfillPriceHistory).toBeTypeOf("function");
   });
 
   it("offers none of them with none chosen", () => {
@@ -699,6 +698,35 @@ describe("AccountDetailsView — without an External provider (MKT-212)", () => 
     expect(document.querySelector("#account-details-refresh-prices")).toBeNull();
     expect(priceWindowProps.at(-1)?.onBackfillPriceHistory).toBeUndefined();
     expect(priceWindowProps.at(-1)?.onTogglePriceRefreshBlocked).toBeUndefined();
-    expect(closedRowProps.at(-1)?.onBackfillPriceHistory).toBeUndefined();
+    expect(closedRowProps.at(-1)?.onPriceHistory).toBeTypeOf("function");
+  });
+});
+
+// MKT-075A — MKT-011's list and date are an active holding's.
+describe("AccountDetailsView — whose prices are shown", () => {
+  const asset = { assetId: "c1", assetName: "Ardent", assetCurrency: "EUR", isArchived: false };
+
+  it.each([
+    [true, "acc-1", ["a1", "a2"]],
+    [false, null, ["c1"]],
+  ])("gives a price among the holdings only for one of them (held: %s)", (isHeld, account, ids) => {
+    const view = makeView({
+      historyTarget: { ...asset, isHeld },
+      priceableAssets: [{ assetId: "a1" }, { assetId: "a2" }],
+    });
+    mockUseAccountDetailsView.mockReturnValue(view);
+    render(<AccountDetailsView />);
+    const shown = priceWindowProps.at(-1);
+    expect(shown?.accountId).toBe(account);
+    expect(shown?.priceableAssets).toEqual(
+      ids.map((assetId) => expect.objectContaining({ assetId })),
+    );
+  });
+
+  it("gives a closed position no prices where nothing is recorded", () => {
+    const view = { closedHoldings: [{ assetId: "c1" }], hasClosedHoldings: true, readOnly: true };
+    mockUseAccountDetailsView.mockReturnValue(makeView(view));
+    render(<AccountDetailsView />);
+    expect(closedRowProps.at(-1)?.onPriceHistory).toBeUndefined();
   });
 });

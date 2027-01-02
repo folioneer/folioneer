@@ -248,6 +248,21 @@ describe("AssetTable — router-driven edit", () => {
   });
 });
 
+// MKT-070 — a row opens its asset's prices, an archived one's too.
+describe("AssetTable — an asset's prices", () => {
+  beforeEach(() => {
+    navigateMock.mockClear();
+  });
+
+  it.each([false, true])("asks for the row's asset (archived: %s)", (is_archived) => {
+    mockAssets = [makeAsset({ is_archived })];
+    render(<AssetTable searchTerm="" showArchived heldOnly={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "asset.action_prices" }));
+    const arg = navigateMock.mock.calls.at(-1)?.[0] as { search: (prev: object) => object };
+    expect(arg.search({})).toEqual({ modal: "asset-prices", pricesAssetId: "a1" });
+  });
+});
+
 describe("AssetTable — the class", () => {
   it("shows the class through the translations", () => {
     mockAssets = [makeAsset()];
@@ -271,6 +286,7 @@ describe("AssetTable — kinds", () => {
 
     expect(document.getElementById("asset-badge-system-cash-eur")).not.toBeNull();
     expect(document.getElementById("action-edit-asset-system-cash-eur")).toBeNull();
+    expect(document.getElementById("action-prices-asset-system-cash-eur")).toBeNull();
     expect(document.getElementById("action-archive-asset-system-cash-eur")).toBeNull();
 
     const row = document.getElementById("asset-row-system-cash-eur") as HTMLElement;

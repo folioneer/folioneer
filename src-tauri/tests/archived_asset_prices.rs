@@ -1,5 +1,7 @@
 //! An archived asset bought again: the window's fetches price it, a price typed by hand is
-//! refused (AST-006, AST-044, AST-S12). The scheduled fetch is in `scheduled_fetch_crud.rs`.
+//! refused (AST-006, AST-044, AST-S12).
+//! Its prices are read, and its price can be set to be typed by hand (MKT-070A, MKT-150).
+//! The scheduled fetch is in `scheduled_fetch_crud.rs`.
 
 #[path = "common/day.rs"]
 mod day;
@@ -12,7 +14,7 @@ use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::{
-    AssetPriceFetchUseCase, FetchGuard, FetchTrigger,
+    AssetPriceFetchUseCase, FetchAllAssetPricesError, FetchGuard, FetchPriceTask, FetchTrigger,
 };
 use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use portfolio::{Outside, Portfolio};
@@ -130,4 +132,56 @@ async fn mkt_122_the_fetch_of_every_account_prices_an_asset_bought_while_archive
     let prices = held.prices();
     held.fetched(prices.fetch_all(FetchTrigger::Launch)).await;
     assert_eq!(held.value().await, Some(520 * EURO));
+}
+
+// MKT-S19 — an archived asset's prices are read, none changed until it is unarchived.
+#[tokio::test]
+async fn mkt_s19_an_archived_assets_prices_are_read_and_corrected_once_unarchived() {
+    let p = Portfolio::new().await;
+    let ardent = p.stock("ARDENT", "EUR").await;
+    p.priced(&ardent, TODAY, 60.0).await;
+    let assets = &p.services.asset_service;
+    assets.archive_asset(&ardent).await.expect("archived");
+
+    let read = assets.get_asset_prices(&ardent).await.expect("readable");
+    assert_eq!(read.len(), 1);
+    let corrected = || assets.update_asset_price(&ardent, day(TODAY), day(TODAY), 50.0);
+    let refused = corrected().await;
+    assert!(matches!(refused, Err(AssetError::Archived)), "{refused:?}");
+    let deleted = assets.delete_asset_price(&ardent, day(TODAY)).await;
+    assert!(matches!(deleted, Err(AssetError::Archived)), "{deleted:?}");
+
+    assets.unarchive_asset(&ardent).await.expect("unarchived");
+    corrected().await.expect("corrected");
+    let read = assets.get_asset_prices(&ardent).await.expect("readable");
+    assert_eq!(read[0].price, 50 * EURO);
+}
+
+// MKT-S20 — the price is set to be typed by hand while the asset is archived, and corrected once
+// it is unarchived.
+#[tokio::test]
+async fn mkt_s20_a_price_corrected_by_hand_stays_after_the_refresh() {
+    let held = BoughtWhileArchived::new().await;
+    let prices = held.prices();
+    held.fetched(prices.fetch_for_account(&held.account)).await;
+    assert_eq!(held.value().await, Some(520 * EURO));
+
+    let assets = &held.p.services.asset_service;
+    let by_hand = assets.block_price_refresh(&held.ardent).await;
+    by_hand.expect("typed by hand");
+    assets
+        .unarchive_asset(&held.ardent)
+        .await
+        .expect("unarchived");
+    held.p.priced(&held.ardent, TODAY, 88.10).await;
+    let refreshed = prices.fetch_all(FetchTrigger::Launch).await;
+    let asked_for_nothing = matches!(
+        refreshed,
+        Err(FetchAllAssetPricesError::Failure(
+            FetchPriceTask::NoFetchableHoldings
+        ))
+    );
+    assert!(asked_for_nothing, "{refreshed:?}");
+
+    assert_eq!(held.value().await, Some(881 * EURO));
 }
