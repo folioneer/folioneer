@@ -66,7 +66,7 @@ jobs:
       # that read documents run here, on every pull request.
       - name: Assert each rule has one home
         run: python3 scripts/rule-homes.py
-      - uses: phileggel/tauri-ci/actions/setup-node@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9 # v0.8.0
+      - uses: phileggel/tauri-ci/actions/setup-node@566239df0736633ff49899e5836fc37803656793 # v0.9.0
       - name: Assert the documents are formatted
         # The command of scripts/check.py.
         run: npx prettier --check "**/*.md" --ignore-path .gitignore
@@ -89,13 +89,13 @@ jobs:
           base=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null) || base=$(git rev-list --max-parents=0 HEAD)
           bash scripts/commit-check.sh "$base..HEAD"
 
-  # phileggel/tauri-ci's Frontend, Backend and E2E, through the ci-* recipes of the justfile,
+  # phileggel/tauri-ci's Frontend, Backend, Coverage and E2E, through the ci-* recipes of the justfile,
   # the application built on Windows, and the security audit when a lockfile changed, summed
   # up in `quality / Quality`: the check main requires and the release waits for. A pull
   # request that changes only documents (`*.md`, `docs/`) skips them all; on any other,
   # Windows waits for the run of main, or for a run started by hand on its branch.
   quality:
-    uses: phileggel/tauri-ci/.github/workflows/quality.yml@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9 # v0.8.0
+    uses: phileggel/tauri-ci/.github/workflows/quality.yml@566239df0736633ff49899e5836fc37803656793 # v0.9.0
     permissions:
       contents: read
     with:

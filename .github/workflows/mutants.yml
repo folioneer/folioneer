@@ -63,7 +63,7 @@ jobs:
         shell: bash
         run: |
           echo "spec: \`$(git -C docs/spec rev-parse HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
-      - uses: phileggel/tauri-ci/actions/setup-linux@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9 # v0.8.0
+      - uses: phileggel/tauri-ci/actions/setup-linux@566239df0736633ff49899e5836fc37803656793 # v0.9.0
       - name: Setup Rust
         # The version and its components: rust-toolchain.toml.
         shell: bash

@@ -147,7 +147,7 @@ _core-without-tauri:
         exit 1
     fi
 
-# Backend job, after ci-backend (cargo-llvm-cov installed): the Rust tests under coverage, then their floor
+# Coverage job, next to the Backend job (the same set-up, cargo-llvm-cov installed): the Rust tests under coverage, then their floor
 ci-coverage: coverage-be
     python3 scripts/coverage-gate.py --backend
 
