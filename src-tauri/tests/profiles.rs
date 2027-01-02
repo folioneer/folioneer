@@ -15,7 +15,8 @@ use folioneer_lib::context::account::{
     SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -261,7 +262,7 @@ async fn pfl_033_no_transfer_across_profiles() {
     let acme = ctx
         .assets
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Acme".into(),
             reference: "ACM".into(),
             isin: None,

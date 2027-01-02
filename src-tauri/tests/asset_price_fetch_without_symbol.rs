@@ -12,8 +12,8 @@ use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, PriceProvider, Quote, SqliteAssetPriceRepository,
-    SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, PriceProvider, Quote,
+    SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -123,7 +123,7 @@ impl Ctx {
         let asset = self
             .assets
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 name: name.to_string(),
                 reference: reference.to_string(),
                 isin: None,

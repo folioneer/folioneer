@@ -42,6 +42,7 @@ export async function seedAsset(
           dto: {
             name: n,
             reference: ref,
+            kind: "Custom",
             class: cls,
             currency: "EUR",
             risk_level: 3,

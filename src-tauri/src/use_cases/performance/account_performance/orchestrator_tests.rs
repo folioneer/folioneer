@@ -351,7 +351,7 @@ async fn trf_076_a_cash_transfer_is_an_asset_flow_of_each_account() {
         .unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Bought With The Cash".to_string(),
             reference: "BWC".to_string(),
             isin: None,
@@ -534,7 +534,7 @@ async fn simple_dietz_pct_is_some_when_value_appreciates() {
     // Record a EUR-denominated stock so we can give it a price that makes end_value = 13_500 EUR.
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Test Stock".to_string(),
             reference: "TST".to_string(),
             isin: None,
@@ -823,7 +823,7 @@ async fn bridge_terms_on_the_active_year_row() {
         .unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Snap Stock".to_string(),
             reference: "SNP".to_string(),
             isin: None,
@@ -973,7 +973,7 @@ async fn asset_flow_captures_opening_balance() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Open Stock".to_string(),
             reference: "OPN".to_string(),
             isin: None,
@@ -1041,7 +1041,7 @@ async fn opening_balance_is_windowed_neutral_but_keeps_lifetime_gain() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Transferred Stock".to_string(),
             reference: "TRF".to_string(),
             isin: None,
@@ -1126,7 +1126,7 @@ async fn split_is_performance_neutral() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Split Stock".to_string(),
             reference: "SPL".to_string(),
             isin: None,
@@ -1229,7 +1229,7 @@ async fn opening_balance_latent_pnl_after_entry_counts_in_performance() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Transferred Stock".to_string(),
             reference: "TRF".to_string(),
             isin: None,
@@ -1309,7 +1309,7 @@ async fn opening_balance_without_entry_price_falls_back_to_cost() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Unpriced Stock".to_string(),
             reference: "UNP".to_string(),
             isin: None,
@@ -1371,7 +1371,7 @@ async fn free_shares_are_a_gain_not_an_in_out_flow() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Free Stock".to_string(),
             reference: "FRE".to_string(),
             isin: None,
@@ -1542,7 +1542,7 @@ async fn an_unpriced_holding_is_worth_its_cost() {
     // Buy an asset with no price history; fund with a deposit first
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Unpriced Stock".to_string(),
             reference: "UNP".to_string(),
             isin: None,
@@ -1603,7 +1603,7 @@ async fn fxr_034_foreign_currency_holding_without_rate_contributes_its_cost_to_e
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let usd_stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "USD Stock".to_string(),
             reference: "USX".to_string(),
             isin: None,
@@ -1679,7 +1679,7 @@ async fn purchase_and_sell_excluded_from_net_external_flow() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Flow Stock".to_string(),
             reference: "FLW".to_string(),
             isin: None,
@@ -1769,7 +1769,7 @@ async fn dividend_credits_end_value_but_excluded_from_net_external_flow() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Div Stock".to_string(),
             reference: "DVS".to_string(),
             isin: None,
@@ -1860,7 +1860,7 @@ async fn free_shares_excluded_from_net_flow_but_units_enter_valuation() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "FSD Stock".to_string(),
             reference: "FSD".to_string(),
             isin: None,
@@ -1953,7 +1953,7 @@ async fn opening_balance_included_in_net_external_flow() {
         .unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "OB Stock".to_string(),
             reference: "OBS".to_string(),
             isin: None,
@@ -2019,7 +2019,7 @@ async fn carry_forward_price_used_when_no_price_in_period() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Carry Stock".to_string(),
             reference: "CRY".to_string(),
             isin: None,
@@ -2096,7 +2096,7 @@ async fn intermediate_months_included_in_monthly_span() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Gap Stock".to_string(),
             reference: "GAP".to_string(),
             isin: None,
@@ -2382,7 +2382,7 @@ async fn foreign_holding_contributes_converted_market_value_to_period_end_value(
 
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "US Stock".to_string(),
             reference: "USX".to_string(),
             isin: None,
@@ -2461,7 +2461,7 @@ async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_period_end
 
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "US Stock 2".to_string(),
             reference: "USX2".to_string(),
             isin: None,
@@ -2536,7 +2536,7 @@ async fn setup_single_stock_account(
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "CAGR Stock".to_string(),
             reference: "CGR".to_string(),
             isin: None,
@@ -2770,7 +2770,7 @@ async fn annualized_yield_none_on_total_loss() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Wipeout".to_string(),
             reference: "WIP".to_string(),
             isin: None,
@@ -2870,7 +2870,7 @@ async fn setup_two_stock_account() -> (
     for (name, reference) in [("Stock A", "STA"), ("Stock B", "STB")] {
         let stock = asset_svc
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(crate::context::asset::AssetKind::Custom),
                 name: name.to_string(),
                 reference: reference.to_string(),
                 isin: None,
@@ -2952,7 +2952,7 @@ async fn closed_position_cumulative_metrics_freeze_at_the_close_date() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Closed Stock".to_string(),
             reference: "CLS".to_string(),
             isin: None,
@@ -3074,7 +3074,7 @@ async fn rebuy_after_close_resumes_period_end_metrics() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Reopened Stock".to_string(),
             reference: "ROP".to_string(),
             isin: None,
@@ -3417,7 +3417,7 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
     for (name, reference) in [("Div A", "DVA"), ("Div B", "DVB")] {
         let stock = asset_svc
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(crate::context::asset::AssetKind::Custom),
                 name: name.to_string(),
                 reference: reference.to_string(),
                 isin: None,
@@ -3565,7 +3565,7 @@ async fn scoped_free_shares_are_a_gain_of_the_position() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Scoped FSD".to_string(),
             reference: "SFS".to_string(),
             isin: None,
@@ -3664,7 +3664,7 @@ async fn credit_disposed_within_period_carries_no_phantom_pnl() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Disposed FSD".to_string(),
             reference: "DFS".to_string(),
             isin: None,
@@ -3773,7 +3773,7 @@ async fn scoped_asset_with_no_transactions_returns_empty_response() {
     let (account_svc, asset_svc, account_id, _stock_a, _stock_b) = setup_two_stock_account().await;
     let untraded = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "Never Traded".to_string(),
             reference: "NVT".to_string(),
             isin: None,

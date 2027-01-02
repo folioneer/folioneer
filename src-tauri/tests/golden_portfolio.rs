@@ -32,8 +32,8 @@ use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, PriceProvider, Quote, SqliteAssetPriceRepository,
-    SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, PriceProvider, Quote,
+    SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -202,7 +202,7 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
     ] {
         let asset = asset_service
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::of(&class, None)),
                 name: name.into(),
                 reference: reference.into(),
                 isin: None,

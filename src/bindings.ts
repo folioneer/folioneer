@@ -3102,7 +3102,8 @@ export type AssetInvalidReason =
  */
 { code: "InvalidRiskLevel"; received: number } | 
 /**
- * A listed asset has an ISIN (AST-031).
+ * A listed asset has an ISIN (AST-031), and an asset whose kind is not stated is never
+ * taken for a custom one (AST-034A).
  */
 { code: "IsinRequired" } | 
 /**
@@ -3837,8 +3838,8 @@ holder?: string | null }
  */
 export type CreateAssetDTO = { 
 /**
- * How the asset is identified and priced (AST-030). Left out: the kind its class and
- * ISIN make it (AST-034).
+ * How the asset is identified and priced (AST-030). Left out: crypto or listed,
+ * by its class, never custom (AST-034A).
  */
 kind: AssetKind | null; 
 /**

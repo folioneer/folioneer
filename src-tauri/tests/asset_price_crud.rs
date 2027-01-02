@@ -1,5 +1,6 @@
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 /// Integration tests for the price history CRUD feature (MKT-072, MKT-083, MKT-084, MKT-090).
@@ -41,7 +42,7 @@ async fn setup_over_its_database() -> (AssetService, Arc<SideEffectEventBus>, Sq
 
 async fn create_asset(svc: &AssetService) -> String {
     svc.create_asset(CreateAssetDTO {
-        kind: None,
+        kind: Some(AssetKind::Custom),
         name: "Apple".to_string(),
         reference: "AAPL".to_string(),
         isin: None,
@@ -87,7 +88,7 @@ async fn get_asset_prices_returns_all_sorted_descending_and_scoped() {
     let asset_a = create_asset(&svc).await;
     let asset_b = svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Google".to_string(),
             reference: "GOOG".to_string(),
             isin: None,

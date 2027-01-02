@@ -5,8 +5,8 @@ use crate::context::account::{
     SqliteTransactionRepository,
 };
 use crate::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, DatedSplitFactor, SqliteAssetPriceRepository,
-    SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, DatedSplitFactor,
+    SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use crate::context::currency::{
     CurrencyService, MockCurrencyPairRepository, MockCurrencyRateRepository,
@@ -61,7 +61,7 @@ async fn fixture() -> Fixture {
     let account_id = new_account(&accounts, "PEA").await;
     let asset_id = assets
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "ACME".to_string(),
             reference: "ACME".to_string(),
             isin: None,

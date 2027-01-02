@@ -32,7 +32,7 @@ export function useAssets() {
           showSnackbar(t("asset.success_created"), "success");
           return { data: res.data, refusal: null };
         }
-        // AST-034 — the core decides a kind left out; the asset forms always give one.
+        // AST-034A — the core decides a kind left out; the asset forms always give one.
         return { data: null, refusal: assetRefusalToI18n(res.error, dto.kind ?? "Custom", assets) };
       } catch (e) {
         logger.error("Failed to add asset", { error: e });

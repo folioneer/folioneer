@@ -8,7 +8,7 @@ use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, JournalFilter, Transaction, TransactionType,
 };
-use folioneer_lib::context::asset::{AssetClass, AssetServiceContract, CreateAssetDTO};
+use folioneer_lib::context::asset::{AssetClass, AssetKind, AssetServiceContract, CreateAssetDTO};
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
@@ -397,7 +397,7 @@ async fn afe_s5_a_fee_typed_as_a_withdrawal_before() {
         .services
         .asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Ardent".to_string(),
             reference: "ARD".to_string(),
             isin: None,

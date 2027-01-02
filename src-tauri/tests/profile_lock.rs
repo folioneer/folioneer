@@ -16,7 +16,7 @@ use day::day;
 use folioneer_lib::context::account::{
     AccountError, FractionEntry, JournalFilter, TransactionType,
 };
-use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO};
+use folioneer_lib::context::asset::{AssetClass, AssetKind, CreateAssetDTO};
 use folioneer_lib::context::fee_schedule::{FeeFrequency, FeeScheduleError};
 use folioneer_lib::context::profile::{across_profiles, DEFAULT_PROFILE_ID};
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -58,7 +58,7 @@ impl Ctx {
         let fund = services
             .asset_service
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 name: "World Fund".to_string(),
                 reference: "WORLD".to_string(),
                 isin: None,

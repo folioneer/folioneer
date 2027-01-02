@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use day::day;
 use folioneer_lib::context::account::AccountError;
-use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO};
+use folioneer_lib::context::asset::{AssetClass, AssetKind, CreateAssetDTO};
 use folioneer_lib::core::today::reading_at;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
@@ -64,7 +64,7 @@ impl Ctx {
         let ardent = services
             .asset_service
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 name: "Ardent".to_string(),
                 reference: "ARD".to_string(),
                 isin: None,

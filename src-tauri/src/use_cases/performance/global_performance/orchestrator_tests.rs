@@ -100,7 +100,7 @@ async fn create_account(
 async fn create_stock(asset_svc: &AssetService, name: &str, reference: &str) -> String {
     asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: name.to_string(),
             reference: reference.to_string(),
             isin: None,
@@ -890,7 +890,7 @@ async fn foreign_free_shares_are_a_gain_in_the_reference_currency() {
     // conversion, so the only FX leg is USD→EUR (GPF-020/030/040).
     let stock = asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(crate::context::asset::AssetKind::Custom),
             name: "US Stock".to_string(),
             reference: "UST".to_string(),
             isin: None,

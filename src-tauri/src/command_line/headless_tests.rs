@@ -3,7 +3,7 @@ use crate::command_line::args::{parse, Invocation};
 use crate::command_line::output::{REFUSED, WRONG_USAGE};
 use crate::context::account::entered;
 use crate::context::account::AccountEntry;
-use crate::context::asset::{AssetClass, CreateAssetDTO};
+use crate::context::asset::{AssetClass, AssetKind, CreateAssetDTO};
 use crate::shared::infrastructure::window_lock::WindowLock;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use std::sync::Arc;
@@ -33,7 +33,7 @@ async fn asset(container: &AppContainer, name: &str, reference: &str) {
     container
         .asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: name.to_string(),
             reference: reference.to_string(),
             isin: None,
@@ -509,7 +509,7 @@ async fn cli_011_refuses_what_it_cannot_find_naming_only_what_was_typed() {
 #[tokio::test]
 async fn cli_013_an_opening_balance_takes_its_rate() {
     let dir = portfolio().await;
-    let add = "asset add --name Ardent --reference ARD --class Stocks --currency USD";
+    let add = "asset add --name Ardent --reference ARD --kind custom --class Stocks --currency USD";
     assert_eq!(run_line(&dir, add).await.exit_code, RECORDED);
     let open = "holding open --account PEA --asset ARD --quantity 10 --total-cost 800";
 
@@ -545,7 +545,7 @@ async fn recorded(dir: &TempDir) -> usize {
 async fn trx_s6_a_script_that_forgets_the_rate_records_nothing() {
     let dir = portfolio().await;
     for line in [
-        "asset add --name Ardent --reference ARD --class Stocks --currency USD",
+        "asset add --name Ardent --reference ARD --kind custom --class Stocks --currency USD",
         "holding open --account PEA --asset ARD --quantity 10 --total-cost 800 --rate 0.9 --date 2026-02-01",
     ] {
         assert_eq!(run_line(&dir, line).await.exit_code, RECORDED, "{line}");
@@ -784,7 +784,7 @@ async fn trx_065_a_zero_cost_opening_balance_is_recorded_with_a_warning() {
 #[tokio::test]
 async fn cli_026_adds_an_asset_with_the_core_defaults() {
     let dir = portfolio().await;
-    let line = "asset add --name ASML --reference asml --class stocks --currency EUR";
+    let line = "asset add --kind custom --name ASML --reference asml --class stocks --currency EUR";
     {
         let _window = WindowLock::acquire(dir.path())
             .expect("acquire")
@@ -1172,7 +1172,7 @@ async fn acc_s8_the_command_line_records_in_an_archived_account() {
 async fn div_029_a_script_says_the_currency_of_a_dividend() {
     let dir = portfolio().await;
     for line in [
-        "asset add --name Ardent --reference ARD --class Stocks --currency USD",
+        "asset add --name Ardent --reference ARD --kind custom --class Stocks --currency USD",
         "holding open --account PEA --asset ARD --quantity 10 --total-cost 800 --rate 0.9 --date 2026-02-01",
     ] {
         assert_eq!(run_line(&dir, line).await.exit_code, RECORDED, "{line}");

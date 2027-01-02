@@ -8,8 +8,8 @@ use super::domain::{Asset, AssetClass, AssetKind, Exchange};
 /// Parameters for creating a new asset.
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct CreateAssetDTO {
-    /// How the asset is identified and priced (AST-030). Left out: the kind its class and
-    /// ISIN make it (AST-034).
+    /// How the asset is identified and priced (AST-030). Left out: crypto or listed,
+    /// by its class, never custom (AST-034A).
     pub kind: Option<AssetKind>,
     /// Display name.
     pub name: String,
@@ -63,7 +63,7 @@ pub struct NamedAsset {
     pub name: String,
     /// Ticker or reference.
     pub reference: String,
-    /// Kind; decided from the class and the ISIN when left out (AST-034).
+    /// Kind; decided from the class when left out, never custom (AST-034A).
     pub kind: Option<AssetKind>,
     /// Classification.
     pub class: AssetClass,

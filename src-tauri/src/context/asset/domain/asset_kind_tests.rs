@@ -123,6 +123,23 @@ fn ast_034_the_class_then_the_isin_decide_the_kind_of_an_asset_that_carries_none
     );
 }
 
+// AST-034A — an asset added without its kind is crypto or listed by its class, never custom.
+#[test]
+fn ast_034a_an_asset_added_without_its_kind_is_never_custom() {
+    assert_eq!(
+        AssetKind::of_added(&AssetClass::DigitalAsset),
+        AssetKind::Crypto
+    );
+    for class in [
+        AssetClass::Stocks,
+        AssetClass::Bonds,
+        AssetClass::MutualFunds,
+        AssetClass::RealEstate,
+    ] {
+        assert_eq!(AssetKind::of_added(&class), AssetKind::Listed, "{class}");
+    }
+}
+
 // R3 — the risk level a new asset of each class starts at.
 #[test]
 fn each_class_has_its_default_risk() {

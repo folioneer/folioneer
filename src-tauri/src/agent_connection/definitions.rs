@@ -430,7 +430,7 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
                     "name": { "type": "string", "description": "The asset's name." },
                     "reference": { "type": "string", "description": "Its ticker, its symbol for a crypto asset, or a short reference of your choice for a custom one." },
                     "currency": { "type": "string", "description": "The ISO code of the currency it is priced in: EUR, USD." },
-                    "kind": { "type": "string", "description": "Listed, Crypto or Custom. Left out, it follows from the class and the ISIN." },
+                    "kind": { "type": "string", "description": "Listed, Crypto or Custom. Left out, the asset is a crypto one by its class, otherwise a listed one. Say Custom for an asset no market lists: it is never assumed." },
                     "class": { "type": "string", "description": "RealEstate, Stocks, Bonds, ETF, ETP, MutualFunds, DigitalAsset or Derivatives. Left out, the usual class of the kind: Stocks for Listed, DigitalAsset for Crypto, RealEstate for Custom." },
                     "isin": { "type": "string", "description": "Its ISIN: required for a listed asset, refused for the others." },
                     "exchange": { "type": "string", "description": "The MIC code of its exchange (XPAR), for a listed asset. Optional." },

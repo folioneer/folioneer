@@ -38,7 +38,7 @@ async fn setup() -> (AssetService, Arc<SideEffectEventBus>) {
 
 fn base_create_dto(name: &str) -> CreateAssetDTO {
     CreateAssetDTO {
-        kind: None,
+        kind: Some(AssetKind::Custom),
         name: name.to_string(),
         reference: "REF".to_string(),
         isin: None,
@@ -71,7 +71,7 @@ async fn test_update_asset_rejected_when_archived() {
     let err = svc
         .update_asset(
             UpdateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 asset_id: asset.id,
                 name: "NewName".to_string(),
                 reference: "REF".to_string(),
@@ -241,7 +241,7 @@ async fn test_create_asset_with_no_exchange_persists_and_round_trips() {
 
     let asset = svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "AAPL".to_string(),
             reference: "AAPL".to_string(),
             isin: None,
@@ -468,7 +468,7 @@ async fn test_interest_bearing_round_trips_through_create_and_update() {
     let updated = svc
         .update_asset(
             UpdateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 asset_id: asset.id.clone(),
                 name: "EuroFund".to_string(),
                 reference: "REF".to_string(),

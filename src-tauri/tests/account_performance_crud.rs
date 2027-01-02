@@ -164,7 +164,7 @@ async fn get_account_performance_priced_stock_included_in_end_value() {
     let stock = ctx
         .asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(folioneer_lib::context::asset::AssetKind::Custom),
             name: "Blue Chip".to_string(),
             reference: "BLU".to_string(),
             isin: None,
@@ -258,7 +258,7 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
     let stock = ctx
         .asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(folioneer_lib::context::asset::AssetKind::Custom),
             name: "Granted Stock".to_string(),
             reference: "GRT".to_string(),
             isin: None,
@@ -427,7 +427,7 @@ async fn prf_022a_an_unpriced_holding_is_worth_its_cost() {
     let asset = ctx
         .asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(folioneer_lib::context::asset::AssetKind::Custom),
             name: "Family Company".to_string(),
             reference: "FAM".to_string(),
             isin: None,

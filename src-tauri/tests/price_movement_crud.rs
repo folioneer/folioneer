@@ -18,7 +18,8 @@ use folioneer_lib::context::account::{
 };
 use folioneer_lib::context::asset::AssetPriceRepository;
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -123,7 +124,7 @@ where
 
     let asset = asset_service
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Apple".to_string(),
             reference: "AAPL".to_string(),
             isin: None,

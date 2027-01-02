@@ -7,7 +7,8 @@ use crate::context::account::{
     SqliteTransactionRepository, TransactionType,
 };
 use crate::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
+    AssetClass, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use crate::context::fee_schedule::{FeeFrequency, FeeScheduleError};
 use crate::shared::domain::iso_date::day;
@@ -92,7 +93,7 @@ async fn seed_stock(asset_svc: &AssetService) -> String {
 async fn seed_stock_as(asset_svc: &AssetService, reference: &str) -> String {
     asset_svc
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: format!("Fee Stock {reference}"),
             reference: reference.to_string(),
             isin: None,

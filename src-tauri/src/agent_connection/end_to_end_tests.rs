@@ -16,7 +16,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::context::account::AccountService;
-use crate::context::asset::{AssetClass, AssetServiceContract, CreateAssetDTO};
+use crate::context::asset::{AssetClass, AssetKind, AssetServiceContract, CreateAssetDTO};
 use crate::core::event_bus::{Event, EventReceiver, SideEffectEventBus};
 use crate::core::Database;
 use crate::shared::infrastructure::container::AppContainer;
@@ -95,7 +95,7 @@ async fn application_with_accounts(
         container
             .asset_service
             .create_asset(CreateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Custom),
                 name: "Amundi MSCI World".to_string(),
                 reference: "CW8".to_string(),
                 isin: None,
@@ -2330,7 +2330,7 @@ async fn agt_066_a_session_records_interest_and_a_management_fee() {
     let fund = bench
         .assets
         .create_asset(CreateAssetDTO {
-            kind: None,
+            kind: Some(AssetKind::Custom),
             name: "Fonds euros".to_string(),
             reference: "FEUR".to_string(),
             isin: None,
@@ -3001,6 +3001,62 @@ async fn ast_s10_an_agent_learns_every_field_to_correct_in_one_answer() {
     assert_eq!(after, before);
 }
 
+// AGT-S46, AST-034A — a share with neither its ISIN nor its kind is refused, the agent told what
+// to give, and nothing is added; with its ISIN it is added, listed.
+#[tokio::test]
+async fn agt_s46_a_share_without_its_isin_is_never_added_as_a_custom_asset() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let call = |tool: &'static str, arguments: Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move { tools.call(granted, tool, &arguments).await }
+    };
+    let before = call("list_assets", json!({})).await.expect("listed");
+    let mut ardent =
+        json!({ "name": "Ardent", "reference": "ARD", "currency": "EUR", "class": "stocks" });
+
+    let refused = call("add_asset", ardent.clone())
+        .await
+        .expect_err("neither an ISIN nor a kind");
+
+    assert_eq!(refused.code, "AssetInvalid");
+    for told in ["(IsinRequired)", "give it", "kind Custom"] {
+        assert!(refused.message.contains(told), "{}", refused.message);
+    }
+    assert_eq!(
+        call("list_assets", json!({})).await.expect("listed"),
+        before
+    );
+
+    ardent["isin"] = json!("FR0000120073");
+    let added = call("add_asset", ardent).await.expect("with its ISIN");
+    assert_eq!(added["asset"]["kind"], "Listed");
+}
+
+/// The kind of the asset a session adds with `arguments`.
+async fn kind_added(arguments: Value) -> Value {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let added = bench.tools.call(&granted, "add_asset", &arguments).await;
+    added.expect("added")["asset"]["kind"].clone()
+}
+
+// AGT-S47, AST-034A — an asset stated custom needs no ISIN.
+#[tokio::test]
+async fn agt_s47_an_asset_stated_custom_needs_no_isin() {
+    let bakery = json!({ "name": "Bakery", "reference": "BAKERY", "currency": "EUR", "kind": "custom", "class": "stocks" });
+    assert_eq!(kind_added(bakery).await, "Custom");
+}
+
+// AGT-S48, AST-034A — a crypto asset is known by its class alone.
+#[tokio::test]
+async fn agt_s48_a_crypto_asset_is_known_by_its_class() {
+    let bitcoin = json!({ "name": "Bitcoin", "reference": "BTC", "currency": "EUR", "class": "digitalasset" });
+    assert_eq!(kind_added(bitcoin).await, "Crypto");
+}
+
 // AGT-064 — a session adds the assets a statement names, of each kind, through the rules
 // of the window's form: the same asset is refused twice, each added asset takes a place
 // of the session's limit, and the window is told how many and the last.
@@ -3036,7 +3092,7 @@ async fn agt_064_a_session_adds_an_asset_of_each_kind() {
     assert_eq!(crypto["asset"]["class"], "DigitalAsset");
     let custom = call(
         "add_asset",
-        json!({ "name": "Flat in Lyon", "reference": "LYON", "currency": "EUR", "class": "realestate" }),
+        json!({ "name": "Flat in Lyon", "reference": "LYON", "currency": "EUR", "kind": "custom", "class": "realestate" }),
     )
     .await
     .expect("a custom asset");
