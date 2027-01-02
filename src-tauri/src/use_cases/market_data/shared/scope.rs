@@ -5,9 +5,7 @@
 //! (`build_scope`). An archived asset an account holds is priced as any other (AST-044).
 
 use crate::context::account::{AccountError, AccountService};
-use crate::context::asset::{
-    derive_yahoo_symbol_with_exchange, Asset, AssetError, AssetServiceContract,
-};
+use crate::context::asset::{provider_symbol, Asset, AssetError, AssetServiceContract};
 use crate::context::currency::CurrencyPair;
 use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
@@ -35,7 +33,7 @@ impl FetchScope {
 
 /// Loads every asset in `asset_ids` once and returns the fetchable `scope`
 /// (assets with a derivable Yahoo symbol and an unlocked price refresh, MKT-110,
-/// MKT-151, ADR-014) alongside an `asset_id → currency` map covering all loaded
+/// MKT-123, MKT-151, ADR-014) alongside an `asset_id → currency` map covering all loaded
 /// assets — including locked and non-derivable ones, which are excluded from
 /// scope but still needed by FX-pair derivation (FXR-071). System cash assets
 /// (MKT-116) never enter the map at all. An asset with no symbol is left out, as the
@@ -48,7 +46,7 @@ pub async fn build_scope(
     Ok((scope.asked, scope.currency_by_asset))
 }
 
-/// MKT-110/114/116/151 — the scope of an in-app fetch: `build_scope`'s, with the assets that
+/// MKT-110/123/114/116/151 — the scope of an in-app fetch: `build_scope`'s, with the assets that
 /// have no symbol kept apart rather than left out.
 pub async fn build_fetch_scope(
     asset_service: &dyn AssetServiceContract,
@@ -81,7 +79,7 @@ pub async fn build_fetch_scope(
         if asset.price_refresh_blocked {
             continue;
         }
-        match derive_yahoo_symbol_with_exchange(&asset.reference, asset.exchange.as_ref()) {
+        match provider_symbol(&asset) {
             Some(symbol) => asked.push((asset, symbol)),
             None => without_symbol.push(asset),
         }

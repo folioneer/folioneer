@@ -178,7 +178,7 @@ async fn fetch_all_returns_fetch_already_running_while_guard_held() {
     );
 }
 
-/// MKT-110 — fetch_for_account uses derive_yahoo_symbol_with_exchange so an asset
+/// MKT-110 — fetch_for_account asks by the symbol derived so an asset
 /// carrying `exchange = Some(XPAR)` resolves to `<REF>.PA` (exchange-qualified)
 /// rather than the bare-ticker legacy form. Guards the wiring of the picker-driven
 /// exchange field into the actual Yahoo fetch symbol.
