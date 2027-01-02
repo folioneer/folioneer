@@ -51,5 +51,7 @@ pub mod specta_types;
 /// Tauri-Specta builder configuration.
 #[cfg(feature = "app")]
 mod specta_builder;
+#[cfg(all(feature = "app", debug_assertions))]
+pub(crate) use specta_builder::export_bindings_at_start;
 #[cfg(feature = "app")]
-pub use specta_builder::{create_specta_builder, export_bindings};
+pub use specta_builder::{bindings_path, create_specta_builder, export_bindings};

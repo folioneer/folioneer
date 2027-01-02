@@ -23,18 +23,35 @@ use crate::{
     },
 };
 
+use anyhow::Context as _;
 use specta_typescript::{BigIntExportBehavior, Typescript};
+use std::path::{Path, PathBuf};
 
-/// Writes the TypeScript bindings of `builder` to `path`.
+/// Where the generated bindings go: `src/bindings.ts` of the repository this build comes from,
+/// whatever folder it is started from.
+pub fn bindings_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/bindings.ts")
+}
+
+/// Writes the TypeScript bindings of `builder` to `path`, whose folder must exist.
 pub fn export_bindings(
     builder: &tauri_specta::Builder<tauri::Wry>,
-    path: &str,
+    path: &Path,
 ) -> anyhow::Result<()> {
-    // The debug app started from another folder has no `../src` there.
-    if let Some(folder) = std::path::Path::new(path).parent() {
-        std::fs::create_dir_all(folder)?;
+    std::fs::write(path, typescript_bindings(builder)?)
+        .with_context(|| format!("cannot write the bindings to {}", path.display()))
+}
+
+/// The same when the debug app starts, skipped when the folder of `path` is gone: a debug build
+/// may outlive the worktree it was built in.
+#[cfg(any(test, debug_assertions))]
+pub(crate) fn export_bindings_at_start(
+    builder: &tauri_specta::Builder<tauri::Wry>,
+    path: &Path,
+) -> anyhow::Result<()> {
+    if path.parent().is_some_and(Path::is_dir) {
+        export_bindings(builder, path)?;
     }
-    std::fs::write(path, typescript_bindings(builder)?)?;
     Ok(())
 }
 

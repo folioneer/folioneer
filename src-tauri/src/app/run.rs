@@ -11,7 +11,7 @@ use crate::context::account_import::{
 };
 use crate::core::event_bus::Event;
 #[cfg(debug_assertions)]
-use crate::core::export_bindings;
+use crate::core::{bindings_path, export_bindings_at_start};
 use crate::core::{create_specta_builder, Database, PortfolioStore, SideEffectEventBus, BACKEND};
 use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
 use crate::refused_start;
@@ -78,7 +78,8 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     #[expect(clippy::expect_used, reason = "a debug build without its bindings")]
-    export_bindings(&builder, "../src/bindings.ts").expect("Failed to export typescript bindings");
+    export_bindings_at_start(&builder, &bindings_path())
+        .expect("Failed to export typescript bindings");
 
     let invoke_handler = builder.invoke_handler();
 
