@@ -93,7 +93,7 @@ export function AccountRow({
               tooltip
               id={`action-edit-account-${account.id}`}
               aria-label={t("action.edit")}
-              // ACC-061 — an archived account is neither edited nor deleted.
+              // ACC-061 — an archived account is not edited.
               disabled={account.archived}
               onClick={() => onEdit(account)}
             />
@@ -115,7 +115,7 @@ export function AccountRow({
                 {
                   id: `action-delete-account-${account.id}`,
                   label: t("action.delete"),
-                  disabled: isDeleteOpening || account.archived,
+                  disabled: isDeleteOpening,
                   onSelect: () => onDelete(account),
                 },
               ]}

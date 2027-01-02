@@ -324,6 +324,9 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         AccountError::DatabaseError => {
             "the portfolio could not be read or written".to_string()
         }
+        AccountError::AccountHasTransfers { .. } => {
+            "the account has transfers with other accounts: delete them first".to_string()
+        }
         AccountError::AccountNotEmpty => {
             "the account still holds assets or cash: it must be emptied before it is archived"
                 .to_string()

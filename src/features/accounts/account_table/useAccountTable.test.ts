@@ -37,11 +37,11 @@ const noopDelete = vi.fn().mockResolvedValue({ error: null });
 const noopAccountClick = vi.fn();
 
 function makeEmptySummary(): AccountDeletionSummary {
-  return { holding_count: 0, transaction_count: 0 };
+  return { holding_count: 0, transaction_count: 0, fee_schedule_count: 0, transfers: [] };
 }
 
 function makeNonEmptySummary(holdings = 2, transactions = 5): AccountDeletionSummary {
-  return { holding_count: holdings, transaction_count: transactions };
+  return { ...makeEmptySummary(), holding_count: holdings, transaction_count: transactions };
 }
 
 const noopSummary = vi.fn().mockResolvedValue({ data: makeEmptySummary(), error: null });
@@ -233,6 +233,19 @@ describe("useAccountTable", () => {
     });
 
     expect(result.current.deleteDialog).toBe("standard");
+  });
+
+  // ACC-019B — the transfers to delete first come before the history that would be lost.
+  it("opens the list of the transfers to delete first for an account that has some", async () => {
+    const summary = { ...makeEmptySummary(), transaction_count: 2, transfers: [{}] };
+    const getSummary = vi.fn().mockResolvedValue({ data: summary, error: null });
+    const { result } = renderHook(() =>
+      useAccountTable(accounts, noopDelete, getSummary, noopAccountClick),
+    );
+    await act(async () => {
+      await result.current.handleDeleteClick(accounts[0]);
+    });
+    expect(result.current.deleteDialog).toBe("blocked");
   });
 
   // ACC-014 (#446) — a refused delete keeps its dialog open and is told inside it, not in

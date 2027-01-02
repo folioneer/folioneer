@@ -99,6 +99,8 @@ interface ConfirmationDialogProps {
   /** What the question is about, shown above it. */
   above?: React.ReactNode;
   message: string;
+  /** What is asked before confirming, shown under the message. */
+  below?: React.ReactNode;
   confirmLabel: string;
   cancelLabel: string;
   variant?: "default" | "danger";
@@ -108,8 +110,8 @@ interface ConfirmationDialogProps {
   error?: string | null;
   /** A second way to confirm, between cancelling and confirming (`{confirmId}-secondary`). */
   secondary?: { label: string; onClick: () => void | Promise<unknown> };
-  /** While an action the dialog does not see is on its way: both ways to confirm are
-   *  disabled. */
+  /** While an action the dialog does not see is on its way, or what it asks `below` is not
+   *  done: both ways to confirm are disabled. */
   busy?: boolean;
 }
 
@@ -120,6 +122,7 @@ export function ConfirmationDialog({
   title,
   above,
   message,
+  below,
   confirmLabel,
   cancelLabel,
   variant = "default",
@@ -183,6 +186,7 @@ export function ConfirmationDialog({
     >
       {above}
       <p className="text-m3-on-surface-variant leading-relaxed">{message}</p>
+      {below}
     </Dialog>
   );
 }

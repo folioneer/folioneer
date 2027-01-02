@@ -217,6 +217,8 @@ describe("useAccounts", () => {
     const summary: AccountDeletionSummary = {
       holding_count: 2,
       transaction_count: 5,
+      fee_schedule_count: 0,
+      transfers: [],
     };
     mockGetSummary.mockResolvedValue({ status: "ok", data: summary });
     const { result } = renderHook(() => useAccounts());

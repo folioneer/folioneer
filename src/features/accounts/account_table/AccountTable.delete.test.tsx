@@ -63,7 +63,7 @@ describe("AccountTable — a refused delete (ACC-014)", () => {
 
   it("keeps the delete dialog open with the refusal inside it", async () => {
     getSummaryMock.mockResolvedValue({
-      data: { holding_count: 0, transaction_count: 3 },
+      data: { holding_count: 0, transaction_count: 3, fee_schedule_count: 0, transfers: [] },
       error: null,
     });
     deleteAccountMock.mockResolvedValue({ error: { key: "error.DatabaseError" } });
@@ -74,6 +74,7 @@ describe("AccountTable — a refused delete (ACC-014)", () => {
     await waitFor(() =>
       expect(document.querySelector("#confirm-delete-account-dialog")).not.toBeNull(),
     );
+    fireEvent.click(document.querySelector("#delete-account-acknowledge") as Element);
     fireEvent.click(document.querySelector("#confirm-delete-account") as Element);
 
     await waitFor(() =>

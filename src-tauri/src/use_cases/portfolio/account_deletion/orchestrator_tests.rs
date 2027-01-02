@@ -372,3 +372,27 @@ async fn get_summary_translates_repo_failure_to_database_error() {
     let err = uc.get_summary("any-id").await.unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
 }
+
+// ACC-020 / ACC-019B — what the database cannot give is refused, never read as nothing to lose.
+#[tokio::test]
+async fn acc_020_a_summary_that_cannot_be_read_is_refused() {
+    for table in ["fee_schedules", "transactions"] {
+        let pool = setup_pool().await;
+        let (accounts, account_id) = funded_account(&pool).await;
+        let uc = deletion(&pool, Arc::clone(&accounts));
+        sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE {table}")))
+            .execute(&pool)
+            .await
+            .expect("dropped");
+
+        let summary = uc.get_summary(&account_id).await;
+        assert!(
+            matches!(summary, Err(AccountError::DatabaseError)),
+            "{table}"
+        );
+        if table == "transactions" {
+            let transfers = accounts.transfers_to_delete(&account_id).await;
+            assert!(matches!(transfers, Err(AccountError::DatabaseError)));
+        }
+    }
+}

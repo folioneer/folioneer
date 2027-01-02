@@ -1,4 +1,5 @@
 import type {
+  AccountDeletionSummary,
   AccountError,
   FetchAccountAssetPricesError,
   FetchAllAssetPricesError,
@@ -89,6 +90,8 @@ export function accountMutationErrorToI18n(err: AccountError | ProfileMoveError)
     case "NameAlreadyExists":
     // ACC-060 / ACC-064 — an account still holding something, a name an archived one has.
     case "AccountNotEmpty":
+    // ACC-019B — a transfer recorded since the deletion was asked.
+    case "AccountHasTransfers":
     case "NameOfArchivedAccount":
     // ACC-002A — an account's currency is fixed once created.
     case "CurrencyNotChangeable":
@@ -253,4 +256,13 @@ export function profileMoveWarning(
       from: move.from?.name ?? defaultName,
     },
   };
+}
+
+/** ACC-019 — what an account with a history loses with it, each kind only when there is some. */
+export function lostWithHistory(summary: AccountDeletionSummary): { key: string; count: number }[] {
+  return [
+    { key: "account.delete_history_holdings", count: summary.holding_count },
+    { key: "account.delete_history_transactions", count: summary.transaction_count },
+    { key: "account.delete_history_fee_schedules", count: summary.fee_schedule_count },
+  ].filter(({ count }) => count > 0);
 }

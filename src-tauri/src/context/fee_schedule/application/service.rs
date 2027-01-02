@@ -160,6 +160,14 @@ impl FeeScheduleService {
             .map_err(|e| database("active_of_account", e))
     }
 
+    /// How many schedules the account has, those not active included (ACC-020).
+    pub(crate) async fn count_of_account(&self, account_id: &str) -> Result<u32, FeeScheduleError> {
+        self.schedules
+            .count_by_account(account_id)
+            .await
+            .map_err(|e| database("count_of_account", e))
+    }
+
     /// AGT-066 — the identity the pair's schedule gives the deduction of the period `date`
     /// falls in (FEE-042, FEE-048); none without a schedule.
     pub async fn deduction_id_on(

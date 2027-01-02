@@ -24,6 +24,7 @@ pub use transfer_replacement::ShownReplacement;
 
 /// ACC-060 to ACC-065 — an emptied account archived, and refused every write.
 mod account_archiving;
+mod account_deletion;
 /// AFE-010 to AFE-020 — a charge taken from an account's cash.
 mod account_fee;
 /// ACC, CBM-030, PFL-031 — an account created, changed, moved and deleted.

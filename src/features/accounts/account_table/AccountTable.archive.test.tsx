@@ -88,12 +88,13 @@ describe("AccountTable — archived accounts (ACC-060 to ACC-065)", () => {
     expect($("#account-table-all-archived")?.textContent).toBe("account.all_archived");
   });
 
-  it("offers neither edit nor deletion on an archived account", () => {
+  // ACC-061 — it is deleted as any other.
+  it("offers no edit on an archived account, and its deletion", () => {
     show(true);
     expect(($("#action-edit-account-old") as HTMLButtonElement).disabled).toBe(true);
     expect(($("#action-edit-account-open") as HTMLButtonElement).disabled).toBe(false);
     click("#action-menu-account-old");
-    expect(($("#action-delete-account-old") as HTMLButtonElement).disabled).toBe(true);
+    expect(($("#action-delete-account-old") as HTMLButtonElement).disabled).toBe(false);
   });
 
   // #1634 (the validated mock) — the list names them; neither is an icon of the row.

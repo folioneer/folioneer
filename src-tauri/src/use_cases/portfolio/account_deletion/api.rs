@@ -5,10 +5,7 @@ use super::{AccountDeletionSummary, AccountDeletionUseCase};
 use crate::context::account::AccountError;
 use tauri::State;
 
-/// Returns the number of active holdings and transactions for an account (ACC-020).
-///
-/// Used by the frontend to decide whether to show the standard or reinforced
-/// delete confirmation dialog (ACC-018 vs ACC-019).
+/// What deleting the account would take, and the transfers to delete first (ACC-020).
 #[tauri::command]
 #[specta::specta]
 pub async fn get_account_deletion_summary(
@@ -19,7 +16,7 @@ pub async fn get_account_deletion_summary(
 }
 
 /// Permanently deletes an account and everything it holds, all of it or none (ACC-006A,
-/// ACC-006).
+/// ACC-006); refused while it has a transfer with another account (ACC-019B).
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_account(

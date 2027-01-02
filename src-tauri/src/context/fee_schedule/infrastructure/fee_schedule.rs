@@ -115,6 +115,17 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
         rows.into_iter().map(FeeSchedule::try_from).collect()
     }
 
+    async fn count_by_account(&self, account_id: &str) -> Result<u32> {
+        let count = sqlx::query_scalar!(
+            r#"SELECT COUNT(*) AS "count!: i64" FROM fee_schedules WHERE account_id = ?"#,
+            account_id
+        )
+        .fetch_one(&self.pool)
+        .await
+        .context("count_by_account fee schedules")?;
+        u32::try_from(count).context("count_by_account fee schedules")
+    }
+
     async fn insert(&self, schedule: &FeeSchedule) -> Result<()> {
         let frequency = schedule.frequency.to_string();
         let active = schedule.active as i64;
@@ -264,5 +275,26 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(left, ["acc-2"]);
+    }
+
+    // ACC-020 — every schedule of the account, active or not, and no other account's.
+    #[tokio::test]
+    async fn acc_020_counts_the_schedules_of_one_account() {
+        let pool = make_pool().await;
+        seed_account_and_asset(&pool).await;
+        let repo = SqliteFeeScheduleRepository::new(pool.clone());
+        let none = repo.count_by_account("acc-1").await.unwrap();
+        assert_eq!(none, 0);
+        for account_id in ["acc-1", "acc-2"] {
+            repo.insert(&schedule(account_id)).await.unwrap();
+        }
+        let counted = repo.count_by_account("acc-1").await.unwrap();
+        assert_eq!(counted, 1);
+        sqlx::query("UPDATE fee_schedules SET active = 0")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let counted = repo.count_by_account("acc-1").await.unwrap();
+        assert_eq!(counted, 1);
     }
 }
