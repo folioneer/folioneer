@@ -38,7 +38,7 @@ pub use exchange::Exchange;
 pub use outdated_price::is_price_outdated;
 pub use price_reading::{date_to_read, price_page, PricePage, PRICES_PER_PAGE};
 pub use reported_split::{DatedSplitFactor, ReportedSplit};
-pub use yahoo_symbol::{derive_yahoo_symbol, derive_yahoo_symbol_with_exchange};
+pub(crate) use yahoo_symbol::provider_symbol;
 
 #[cfg(test)]
 pub use asset::MockAssetRepository;

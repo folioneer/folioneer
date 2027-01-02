@@ -10,8 +10,8 @@ use jiff::ToSpan;
 
 use crate::context::account::{AccountError, AccountService};
 use crate::context::asset::{
-    derive_yahoo_symbol_with_exchange, AssetError, AssetServiceContract, DatedClose,
-    PriceHistoryBackfillOutcome, PriceProvider,
+    provider_symbol, AssetError, AssetServiceContract, DatedClose, PriceHistoryBackfillOutcome,
+    PriceProvider,
 };
 use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
@@ -85,8 +85,7 @@ impl PriceHistoryBackfillUseCase {
                 already_priced: 0,
             });
         };
-        let symbol = derive_yahoo_symbol_with_exchange(&asset.reference, asset.exchange.as_ref())
-            .ok_or(PriceHistoryBackfillTask::TickerNotResolved)?;
+        let symbol = provider_symbol(&asset).ok_or(PriceHistoryBackfillTask::TickerNotResolved)?;
         let closes = self.fetch_closes(&symbol, from, to).await?;
         // MKT-196 — a period of a week or more always holds a trading day, so a known
         // symbol without any close there has no history with the provider.

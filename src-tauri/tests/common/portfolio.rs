@@ -66,6 +66,15 @@ impl Portfolio {
 
     /// A stock known by `reference`; its id.
     pub async fn stock(&self, reference: &str, currency: &str) -> String {
+        self.asset(AssetClass::Stocks, reference, currency).await
+    }
+
+    /// A crypto asset known by `symbol`; its id.
+    pub async fn crypto(&self, symbol: &str, currency: &str) -> String {
+        self.asset(AssetClass::DigitalAsset, symbol, currency).await
+    }
+
+    async fn asset(&self, class: AssetClass, reference: &str, currency: &str) -> String {
         self.services
             .asset_service
             .create_asset(CreateAssetDTO {
@@ -73,7 +82,7 @@ impl Portfolio {
                 name: reference.into(),
                 reference: reference.into(),
                 isin: None,
-                class: AssetClass::Stocks,
+                class,
                 currency: currency.into(),
                 risk_level: 3,
                 exchange: None,

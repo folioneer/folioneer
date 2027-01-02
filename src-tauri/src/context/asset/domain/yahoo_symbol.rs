@@ -1,3 +1,29 @@
+use super::asset::Asset;
+use super::asset_kind::AssetKind;
+
+/// The symbol the provider is asked for an asset's prices with: a crypto asset's pair
+/// (MKT-123), any other's as MKT-110 derives it. `None`: the asset is skipped (MKT-114).
+pub(crate) fn provider_symbol(asset: &Asset) -> Option<String> {
+    match asset.kind {
+        AssetKind::Crypto => crypto_pair(&asset.reference, &asset.currency),
+        AssetKind::Listed | AssetKind::Custom | AssetKind::Cash => {
+            derive_yahoo_symbol_with_exchange(&asset.reference, asset.exchange.as_ref())
+        }
+    }
+}
+
+/// `BTC` in euros is `BTC-EUR`; a symbol that already ends with its currency after a separator
+/// is the pair (MKT-123).
+fn crypto_pair(reference: &str, currency: &str) -> Option<String> {
+    let symbol = derive_yahoo_symbol(reference)?;
+    let quoted_in = format!("-{currency}");
+    if symbol.ends_with(&quoted_in) {
+        Some(symbol)
+    } else {
+        Some(symbol + &quoted_in)
+    }
+}
+
 /// Derives the Yahoo Finance provider symbol using the MKT-110 precedence rule.
 ///
 /// Precedence:
@@ -10,7 +36,7 @@
 /// `BASE` is the trimmed reference with a class-share `/` translated to Yahoo's
 /// `-` convention (`BRK/B` → `BRK-B`). Returns `None` for empty or non-ASCII
 /// references regardless of the exchange.
-pub fn derive_yahoo_symbol_with_exchange(
+fn derive_yahoo_symbol_with_exchange(
     reference: &str,
     exchange: Option<&super::exchange::Exchange>,
 ) -> Option<String> {
@@ -36,7 +62,7 @@ pub fn derive_yahoo_symbol_with_exchange(
 /// clean ticker of `[A-Z0-9.-]` only — this allow-list rejects any reference
 /// carrying URL path/query characters (`?`, `#`, `%`, `@`, …) so they cannot be
 /// interpolated into the fetch URL.
-pub fn derive_yahoo_symbol(reference: &str) -> Option<String> {
+fn derive_yahoo_symbol(reference: &str) -> Option<String> {
     let symbol = reference.trim().replace('/', "-").to_uppercase();
     if symbol.is_empty()
         || !symbol
@@ -51,6 +77,7 @@ pub fn derive_yahoo_symbol(reference: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context::asset::AssetClass;
 
     fn xpar_exchange() -> crate::context::asset::Exchange {
         crate::context::asset::exchange::lookup("XPAR").expect("XPAR must be in the curated set")
@@ -68,6 +95,62 @@ mod tests {
         crate::context::asset::Exchange {
             code: "XBOG".to_string(),
             label: "Bogus Exchange".to_string(),
+        }
+    }
+
+    fn asset_of(kind: AssetKind, class: AssetClass, reference: &str, currency: &str) -> Asset {
+        let isin = (kind == AssetKind::Listed).then(|| "US0378331005".to_string());
+        Asset::new(
+            kind,
+            "Some asset".to_string(),
+            class,
+            currency.to_string(),
+            3,
+            reference.to_string(),
+            isin,
+            None,
+            false,
+        )
+        .expect("an asset")
+    }
+
+    // MKT-123 — a crypto asset is asked for as symbol-currency, unless its symbol already ends
+    // with its currency after a separator; what MKT-110 refuses in a symbol is refused.
+    #[test]
+    fn mkt_123_a_crypto_asset_is_asked_for_as_its_pair() {
+        for (reference, currency, symbol) in [
+            ("BTC", "EUR", Some("BTC-EUR")),
+            ("btc", "EUR", Some("BTC-EUR")),
+            ("BTC-EUR", "EUR", Some("BTC-EUR")),
+            ("btc/eur", "EUR", Some("BTC-EUR")),
+            ("TUSD", "USD", Some("TUSD-USD")),
+            ("BTC-USD", "EUR", Some("BTC-USD-EUR")),
+            ("BT C", "EUR", None),
+            ("BTC?x=1", "EUR", None),
+        ] {
+            let asset = asset_of(
+                AssetKind::Crypto,
+                AssetClass::DigitalAsset,
+                reference,
+                currency,
+            );
+            assert_eq!(
+                provider_symbol(&asset).as_deref(),
+                symbol,
+                "{reference} in {currency}"
+            );
+        }
+    }
+
+    // MKT-110 — a listed or a custom asset is asked for by its reference, its currency unused.
+    #[test]
+    fn mkt_110_any_other_asset_is_asked_for_by_its_reference() {
+        for (kind, class) in [
+            (AssetKind::Listed, AssetClass::Stocks),
+            (AssetKind::Custom, AssetClass::RealEstate),
+        ] {
+            let asset = asset_of(kind, class, "BTC", "USD");
+            assert_eq!(provider_symbol(&asset).as_deref(), Some("BTC"), "{kind:?}");
         }
     }
 
